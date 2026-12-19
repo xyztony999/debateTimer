@@ -31,6 +31,15 @@ const REASON_VALUES = new Set(['invalid_credentials', 'account_disabled']);
 const METHOD_VALUES = new Set(['code', 'recovery_code']);
 // How a two-factor change was made…
 const TOTP_CHANNEL_VALUES = new Set(['self', 'forced_enrollment', 'admin', 'cli']);
+// …where a password-reset link came from (EP-IDENT-10, R23): the password
+// reset events narrow `channel` to this vocabulary, the totp_* events to the
+// one above.
+const PASSWORD_RESET_CHANNEL_VALUES = new Set(['admin', 'email', 'script']);
+// First binding vs. change of an email address (EP-IDENT-11, R23).
+const EMAIL_ACTION_VALUES = new Set(['bind', 'change']);
+// The only email form audit details may hold: first local-part character +
+// "***@" + a dotted domain. A full address must never reach the log (R23 D98).
+const MASKED_ADDRESS_RE = /^.\*\*\*@[^\s@]+\.[^\s@]+$/;
 // …versus where an agreement to the privacy notice was given.
 const CONSENT_CHANNEL_VALUES = new Set(['register', 'login_gate']);
 const UNPUBLISH_BY_VALUES = new Set(['owner', 'admin']);
@@ -51,8 +60,16 @@ const FIELD_VALIDATORS = {
     reason: (v) => REASON_VALUES.has(v),
     method: (v) => METHOD_VALUES.has(v),
     channel: (v, type) => (
-        type === 'privacy_consented' ? CONSENT_CHANNEL_VALUES.has(v) : TOTP_CHANNEL_VALUES.has(v)
+        type === 'privacy_consented'
+            ? CONSENT_CHANNEL_VALUES.has(v)
+            : type.startsWith('password_reset_')
+                ? PASSWORD_RESET_CHANNEL_VALUES.has(v)
+                : TOTP_CHANNEL_VALUES.has(v)
     ),
+    // Recovery & email events (R23): only the masked address may be stored —
+    // the validator makes a full address un-storable in the first place.
+    maskedAddress: (v) => typeof v === 'string' && MASKED_ADDRESS_RE.test(v),
+    action: (v) => EMAIL_ACTION_VALUES.has(v),
     version: (v) => typeof v === 'string' && /^[0-9A-Za-z.-]{1,32}$/.test(v),
     attemptedUsername: (v) => typeof v === 'string' && ATTEMPTED_USERNAME_RE.test(v),
     rebind: (v) => typeof v === 'boolean',
@@ -105,6 +122,14 @@ export const AUDIT_DETAIL_KEYS = Object.freeze({
     announce_updated: ['level', 'hasLink', 'textLength', 'hasOfflineAt'],
     announce_withdrawn: [],
     audit_scrubbed: ['deleted', 'anonymized'],
+    // Recovery & email (R23, EP-AUDIT-01 #21~#25). All success-class: a
+    // high-entropy token has no brute-force surface, so no failure events
+    // exist (D98). Only masked addresses — never a token or a full address.
+    password_reset_issued: ['channel'],
+    password_reset_email_requested: ['maskedAddress'],
+    password_reset_completed: ['channel'],
+    email_bind_requested: ['action', 'maskedAddress'],
+    email_bind_completed: ['action', 'maskedAddress'],
 });
 
 export const AUDIT_EVENT_TYPES = Object.freeze(Object.keys(AUDIT_DETAIL_KEYS));
@@ -118,6 +143,12 @@ export const AUDIT_SELF_TYPES = Object.freeze([
     'totp_succeeded',
     'totp_failed',
     'recovery_code_used',
+    // R23 (D98): facts about the account's own safety are visible to its
+    // owner — a link was issued FOR me, my password was reset, my email
+    // changed. The two request-type events stay out as noise.
+    'password_reset_issued',
+    'password_reset_completed',
+    'email_bind_completed',
 ]);
 
 export const AUDIT_ADMIN_MAX_PAGE_SIZE = 100;
@@ -362,12 +393,16 @@ export function toAuditItem(doc, usernames = {}) {
 /** Own sign-in history item: full IP on success, masked on failure. */
 export function toLoginItem(doc) {
     const ip = doc.ip ?? null;
+    // R23 D107 exception: `password_reset_issued` is a success event, but the
+    // IP belongs to the ISSUER (the administrator), not to the account that
+    // reads its own history — so it is masked like a failure.
+    const masked = doc.result === 'failure' || doc.type === 'password_reset_issued';
     return {
         id: String(doc._id),
         type: doc.type,
         result: doc.result,
         at: doc.at instanceof Date ? doc.at.getTime() : doc.at,
-        ip: doc.result === 'failure' ? maskIp(ip) : ip,
+        ip: masked ? maskIp(ip) : ip,
         detail: doc.detail ?? {},
     };
 }

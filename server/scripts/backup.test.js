@@ -111,6 +111,8 @@ test('restoreInto puts the backup back, with the dates revived that the TTL inde
     const expireAt = new Date(at.getTime() + 184 * 86400000);
     const consentedAt = new Date('2026-11-01T09:00:00.000Z');
     const pendingExpiry = new Date('2026-11-20T10:10:00.000Z');
+    const resetExpiry = new Date('2026-11-21T10:00:00.000Z');
+    const verifiedAt = new Date('2026-11-19T08:00:00.000Z');
     const event = {
         _id: new ObjectId(), type: 'login_succeeded', result: 'success', at, expireAt,
         actorUserId: liveId, subjectUserId: liveId, ip: '203.0.113.7', detail: {},
@@ -122,6 +124,12 @@ test('restoreInto puts the backup back, with the dates revived that the TTL inde
             createdAt: 1761978000000,
             privacy: { version: '2026.11.1', consentedAt },
             totp: { pending: { secretEnc: 'cipher-text', expiresAt: pendingExpiry } },
+            // R23 sub-documents: both expiries and the verification date are
+            // ISO text in the file and must come back as BSON dates, or the
+            // routes' "not expired yet" comparisons misjudge them.
+            passwordReset: { tokenHash: 'a'.repeat(64), channel: 'email', expiresAt: resetExpiry, requestedAt: '2026-11-20T10:00:00.000Z' },
+            email: { address: 'alice@example.com', verifiedAt },
+            emailPending: { address: 'late@example.com', tokenHash: 'b'.repeat(64), expiresAt: pendingExpiry, requestedAt: '2026-11-20T10:00:00.000Z' },
         }]),
         'audit_logs.ndjson': docsToNdjson([event]),
     }, async (dir) => {
@@ -146,6 +154,11 @@ test('restoreInto puts the backup back, with the dates revived that the TTL inde
         expect(user.privacy.consentedAt).toBeInstanceOf(Date);
         expect(user.privacy.consentedAt.getTime()).toBe(consentedAt.getTime());
         expect(user.totp.pending.expiresAt).toBeInstanceOf(Date);
+        expect(user.passwordReset.expiresAt).toBeInstanceOf(Date);
+        expect(user.passwordReset.expiresAt.getTime()).toBe(resetExpiry.getTime());
+        expect(user.emailPending.expiresAt).toBeInstanceOf(Date);
+        expect(user.email.verifiedAt).toBeInstanceOf(Date);
+        expect(user.email.verifiedAt.getTime()).toBe(verifiedAt.getTime());
 
         const restored = await collections.audit_logs.find({}).toArray();
         expect(restored).toHaveLength(1);

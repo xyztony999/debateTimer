@@ -10,12 +10,22 @@ import {
 import { destroyUserSessions } from '../lib/session.js';
 import { parseAllowRegistration, publicUser, REGISTRATION_SETTING_ID } from '../lib/authPolicy.js';
 import { consentOf, createAuditRecorder, scrubUserAuditLogs } from '../lib/auditLog.js';
+import { describeDeliveryError } from '../lib/mailer.js';
 import { removeTotp } from '../lib/totpStore.js';
+import {
+    buildLinkBase,
+    buildTokenLink,
+    hashToken,
+    issueToken,
+    maskEmail,
+    PASSWORD_RESET_TTL_MS,
+    RESET_LINK_PATH,
+} from '../lib/resetTokens.js';
 
-function sendError(res, error, fallback) {
+function sendError(res, error, fallback, { redact = false } = {}) {
     const status = error.status || 500;
     if (status >= 500) {
-        console.error(fallback, error);
+        console.error(fallback, redact ? describeDeliveryError(error) : error);
     }
     res.status(status).json({ success: false, message: error.message || fallback });
 }
@@ -27,6 +37,11 @@ function toAdminUser(user) {
         createdAt: user.createdAt,
         // Boolean only: nothing else about the second factor leaves the server.
         totpEnabled: Boolean(user.totp?.enabled),
+        // Masked at read time, never stored (R23 DA-12). The verified address
+        // is the only one that exists on the account — a pending candidate is
+        // nobody's data yet and does not show up here. No admin endpoint ever
+        // returns the full address.
+        emailMasked: user.email?.address ? maskEmail(user.email.address) : null,
     };
 }
 
@@ -409,6 +424,77 @@ export function createAdminRouter({
             });
         } catch (error) {
             sendError(res, error, 'POST /api/admin/totp/reset');
+        }
+    });
+
+    // One-time password-reset link for ANOTHER account (R23 A8). The link is
+    // handed to the account holder by the administrator; the holder completes
+    // the reset themselves through POST /api/auth/password/reset, which is
+    // where the password changes and the sessions die. Issuing changes no
+    // password and ends no session, and works for disabled accounts and
+    // accounts without an email alike — the link travels by hand, not by mail.
+    router.post('/password-reset/issue', async (req, res) => {
+        try {
+            const userId = parseObjectId(req.body?.userId);
+            if (!userId) {
+                res.status(400).json({ success: false, message: 'Invalid user id' });
+                return;
+            }
+            // Same guard as the two-factor reset: the administrator's own
+            // password has no self-service lane here — the server script
+            // (scripts/reset-password.js) is the break-glass path.
+            if (String(userId) === String(req.user.id)) {
+                res.status(400).json({
+                    success: false,
+                    message: 'You cannot reset your own password; use the server script if you lost yours',
+                });
+                return;
+            }
+            const user = await users.findOne({ _id: userId });
+            if (!user) {
+                res.status(404).json({ success: false, message: 'User not found' });
+                return;
+            }
+
+            const token = issueToken();
+            // One active token per account: this $set overwrites any earlier
+            // link from either channel, which invalidates the old one (I16).
+            await users.updateOne({ _id: userId }, {
+                $set: {
+                    passwordReset: {
+                        tokenHash: hashToken(token),
+                        channel: 'admin',
+                        expiresAt: new Date(Date.now() + PASSWORD_RESET_TTL_MS),
+                        requestedAt: new Date(),
+                    },
+                },
+            });
+            await audit.record({
+                type: 'password_reset_issued',
+                result: 'success',
+                ...auditContext(req),
+                subjectUserId: userId,
+                detail: { channel: 'admin' },
+            });
+            // The plain token exists exactly once, in this response. The base
+            // is PUBLIC_ORIGIN when set, otherwise this request's Host; no
+            // application path prefix. Never logged. Unlike the two email
+            // channels (which must not trust a caller-controlled Host header,
+            // M-4), the fallback is fine here: the administrator issuing the
+            // link is looking at the address of this very request in their
+            // own browser, so the base they see is the base they hand over.
+            res.json({
+                success: true,
+                data: {
+                    resetLink: buildTokenLink(buildLinkBase(req), RESET_LINK_PATH, token),
+                    expiresIn: PASSWORD_RESET_TTL_MS / 1000,
+                },
+            });
+        } catch (error) {
+            // Redacted summary only: unique-index conflicts echo the
+            // duplicate key value — a full address (the endpoint reads email
+            // sub-documents and writes passwordReset in one turn).
+            sendError(res, error, 'POST /api/admin/password-reset/issue', { redact: true });
         }
     });
 

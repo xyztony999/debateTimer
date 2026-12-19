@@ -135,6 +135,24 @@ node scripts/reset-totp.js --username <用户名>
 
 按提示再输入一遍用户名确认。该账号会在所有设备上下线，下次登录时重新绑定验证器。
 
+## 忘记密码与邮箱的 SMTP 配置（可选）
+
+「忘记密码」有两条通道：管理员在后台签发一次性重置链接（不需要任何配置，装好就能用），以及已验证邮箱的自助重置邮件。第二条通道走通用 SMTP，把下面的键和 `PUBLIC_ORIGIN`（见下方说明）写进 `server/.env` 再重启 API 即可启用；**`SMTP_HOST`、`SMTP_FROM`、`PUBLIC_ORIGIN` 三个键都有值且合法才算已配置**，缺一按未配置处理——界面上邮件入口整体不出现，接口返回 503，找回仍走管理员通道。
+
+```ini
+SMTP_HOST=smtp.example.com                    # 服务商的 SMTP 服务器地址
+SMTP_PORT=587                                 # 缺省 587（STARTTLS）；可按服务商说明改 465
+SMTP_USER=用于登录 SMTP 的账号                 # 无鉴权内网中继可留空
+SMTP_PASS=用于登录 SMTP 的密码                 # 建议用服务商的「应用专用密码」
+SMTP_FROM="Debate Match Timer <noreply@example.com>"
+```
+
+- `SMTP_PASS` 只存 `server/.env`：不进 Git、不进备份、不写进文档或工单；泄露时到服务商侧作废重发即可。
+- `PUBLIC_ORIGIN=https://debatetimer.tonyxyz.com`：重置与验证邮件里链接的基址。**启用邮件通道必填**——邮件里的链接只认这个配置，不认请求的 Host 头（伪造的 Host 会把链接指到别处，收件人一点令牌就交出去）；格式非法（没写协议、带路径等）按未配置处理，邮件通道与没配 SMTP 时一样整体收起。管理员签发的链接不需要它：后台签发时未配置就用请求的 Host 头，签发人看到的就是自己这次请求的地址。
+- 找回与邮箱限流可用 `AUTH_PASSWORD_RESET_RATE_*`（每 IP，1 小时 10 次）、`AUTH_PASSWORD_RESET_EMAIL_RATE_*`（每邮箱，1 小时 5 次）、`EMAIL_BIND_RATE_*`（每账号，1 小时 5 次）调整，默认值即可。
+- 配好后的验证方法：登录后进设置页绑定一个邮箱，能收到验证邮件即投递链路通；收不到时先查服务商的发件日志与域名的 SPF/DKIM 配置。
+- 服务器上的 `node scripts/reset-password.js --username <用户名>` 是管理员本人忘记口令时的自救通道（后台不能对自己签发链接）：按提示交互输入新口令（不回显、不进命令行参数），执行后该账号在所有设备上下线。自动化用法：加 `--yes` 并从标准输入管道喂两行（第一行新口令、第二行再输一遍），例如 `printf '%s\n%s\n' "$NEW_PASS" "$NEW_PASS" | node scripts/reset-password.js --username <用户名> --yes`——退出码为 0 才表示口令已重置；账号不存在、两次输入不一致、口令不合要求、确认没通过或输入行数不够，都以非零退出码结束且不做任何修改。
+
 ### api 域名保持「仅 DNS」
 
 审计日志记录的来源 IP，以及按 IP 的限流，都依赖请求直接到达这台服务器。`api.debatetimer.tonyxyz.com` 在 Cloudflare 里要保持灰云（仅 DNS）。如果改成橙云（代理），要同时在 Nginx 里配置 Cloudflare 的 realip，否则记录到的会是 Cloudflare 的地址。

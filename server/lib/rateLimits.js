@@ -7,7 +7,7 @@
  * get isolated state. The underlying sliding-window limiter (and its
  * single-process caveat) lives in rateLimit.js.
  */
-import { createAttemptLimiter, createRateLimiter } from './rateLimit.js';
+import { createAttemptLimiter, createKeyedRequestLimiter, createRateLimiter } from './rateLimit.js';
 
 function positiveNumber(value, fallback) {
     const parsed = Number(value);
@@ -63,5 +63,48 @@ export function createTotpAttemptLimiter(env = process.env) {
     return createAttemptLimiter({
         windowMs: positiveNumber(env.TOTP_ATTEMPT_RATE_WINDOW_MS, 900_000),
         max: positiveNumber(env.TOTP_ATTEMPT_RATE_MAX, 5),
+    });
+}
+
+// --- Recovery & email flows (R23, EP-PROTECT-01/05) -------------------------
+
+/**
+ * POST /api/auth/password/request-reset — per-IP brake on the anonymous
+ * reset-request form (10 per hour by default). Mounted ahead of the handler,
+ * so it counts even requests the handler then answers 503/400 — like the
+ * register limiter, which also counts while registration is closed.
+ */
+export function createPasswordResetRequestRateLimiter(env = process.env) {
+    return createRateLimiter({
+        windowMs: positiveNumber(env.AUTH_PASSWORD_RESET_RATE_WINDOW_MS, 3_600_000),
+        max: positiveNumber(env.AUTH_PASSWORD_RESET_RATE_MAX, 10),
+    });
+}
+
+/**
+ * POST /api/auth/password/request-reset — second key, the NORMALISED email
+ * address (5 per hour by default): one address must not be flooded with reset
+ * mail from many IPs. Reached only after the 503 availability check and the
+ * format check inside the handler, so requests answered 400/503 never enter
+ * this key (the per-IP key does; see above). Counted whether or not the
+ * address matches an account, so response timing/counting cannot probe
+ * account existence (R23 D104).
+ */
+export function createPasswordResetEmailRateLimiter(env = process.env) {
+    return createKeyedRequestLimiter({
+        windowMs: positiveNumber(env.AUTH_PASSWORD_RESET_EMAIL_RATE_WINDOW_MS, 3_600_000),
+        max: positiveNumber(env.AUTH_PASSWORD_RESET_EMAIL_RATE_MAX, 5),
+    });
+}
+
+/**
+ * POST /api/auth/email/request-verification — per-ACCOUNT brake on
+ * verification mails (5 per hour by default): a signed-in session must not
+ * turn the mail channel into a harassment tool.
+ */
+export function createEmailBindRateLimiter(env = process.env) {
+    return createKeyedRequestLimiter({
+        windowMs: positiveNumber(env.EMAIL_BIND_RATE_WINDOW_MS, 3_600_000),
+        max: positiveNumber(env.EMAIL_BIND_RATE_MAX, 5),
     });
 }

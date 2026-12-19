@@ -14,7 +14,10 @@ import {
 } from '../lib/authPolicy.js';
 import { migrateLegacyConfigurations } from '../lib/migrateConfigurations.js';
 import {
+    createEmailBindRateLimiter,
     createLoginRateLimiter,
+    createPasswordResetEmailRateLimiter,
+    createPasswordResetRequestRateLimiter,
     createRegisterRateLimiter,
     createTotpAttemptLimiter,
 } from '../lib/rateLimits.js';
@@ -22,10 +25,24 @@ import {
     createSession,
     destroyOtherUserSessions,
     destroySession,
+    destroyUserSessions,
     getCookieOptions,
     SESSION_COOKIE_NAME,
 } from '../lib/session.js';
 import { CONSENT, consentOf, createAuditRecorder } from '../lib/auditLog.js';
+import {
+    EMAIL_VERIFY_TTL_MS,
+    hashToken,
+    isValidAddress,
+    isTokenShape,
+    issueToken,
+    maskEmail,
+    normalizeAddress,
+    PASSWORD_RESET_TTL_MS,
+    publicLinkBase,
+} from '../lib/resetTokens.js';
+import { describeDeliveryError, deliverInBackground } from '../lib/mailer.js';
+import * as mailerModule from '../lib/mailer.js';
 import { decryptSecret, encryptSecret, isTotpReady } from '../lib/totpCrypto.js';
 import {
     buildOtpauthUri,
@@ -97,6 +114,10 @@ export function createAuthRouter({
     requireAuth,
     totpAttemptLimiter = createTotpAttemptLimiter(),
     tickets = createPreloginTickets(),
+    mailer = mailerModule,
+    passwordResetIpLimit = createPasswordResetRequestRateLimiter(),
+    passwordResetEmailLimiter = createPasswordResetEmailRateLimiter(),
+    emailBindLimiter = createEmailBindRateLimiter(),
 }) {
     const router = Router();
     const audit = createAuditRecorder(auditLogs);
@@ -109,6 +130,13 @@ export function createAuthRouter({
     // rate-limited client can still log out cleanly.
     const loginLimit = createLoginRateLimiter();
     const registerLimit = createRegisterRateLimiter();
+
+    // Same P-02 response shape for every rate limiter: 429 + Retry-After (s)
+    // and the plain JSON message.
+    function tooManyRequests(res, retryAfterSec) {
+        res.setHeader('Retry-After', String(retryAfterSec));
+        res.status(429).json({ success: false, message: 'Too many requests, please retry later' });
+    }
 
     async function registrationState() {
         // One read per request: /status and /register share this snapshot so
@@ -141,6 +169,25 @@ export function createAuthRouter({
         };
     }
 
+    // R23 D25 — ME-only, self-visible email fields. The full address exists
+    // nowhere else: login/register/2FA session responses don't carry it (the
+    // settings page re-reads /me), publicUser is untouched, and the admin
+    // surface gets maskedEmail only.
+    function ownEmailFields(userDoc) {
+        const pending = userDoc.emailPending;
+        return {
+            email: userDoc.email?.address ?? null,
+            emailPending: pending
+                ? {
+                    address: pending.address,
+                    requestedAt: pending.requestedAt instanceof Date
+                        ? pending.requestedAt.getTime()
+                        : pending.requestedAt ?? null,
+                }
+                : null,
+        };
+    }
+
     // Creates the session and records it. The audit write is awaited before
     // the cookie goes out, so a sign-in that cannot be recorded does not
     // hand out a session.
@@ -160,7 +207,12 @@ export function createAuthRouter({
 
     router.get('/status', async (_req, res) => {
         try {
-            res.json({ success: true, data: await registrationState() });
+            // mailReady (R23 D110): whether SMTP is configured. The anonymous
+            // forgot-password page and the settings page both key off this —
+            // one field serves both, and /status is what AuthContext fetches
+            // on start-up anyway.
+            const state = await registrationState();
+            res.json({ success: true, data: { ...state, mailReady: mailer.isMailReady() } });
         } catch (error) {
             console.error('GET /api/auth/status', error);
             res.status(500).json({ success: false, message: error.message });
@@ -330,7 +382,7 @@ export function createAuthRouter({
             // req.authUser is the full document when the real auth middleware
             // ran; without it there is nothing to derive, so no steps are owed.
             const data = req.authUser
-                ? sessionUser(req.authUser)
+                ? { ...sessionUser(req.authUser), ...ownEmailFields(req.authUser) }
                 : { status: 'ok', ...req.user, pending: [] };
             res.json({ success: true, data });
         } catch (error) {
@@ -354,10 +406,12 @@ export function createAuthRouter({
         return false;
     }
 
-    async function verifyPasswordProof(req, res) {
+    async function verifyPasswordProof(req, res, {
+        requiredMessage = 'Password is required to change two-factor settings',
+    } = {}) {
         const password = req.body?.password;
         if (typeof password !== 'string' || password.length === 0) {
-            fail(res, 400, 'Password is required to change two-factor settings', {
+            fail(res, 400, requiredMessage, {
                 code: 'PASSWORD_REQUIRED',
             });
             return false;
@@ -703,6 +757,341 @@ export function createAuthRouter({
             });
         } catch (error) {
             console.error('POST /api/auth/totp/recover', error);
+            res.status(500).json({ success: false, message: error.message });
+        }
+    });
+
+    // --- Password recovery & email binding (R23, S-01 PRD §5.10/§5.11) ------
+
+    // The mail surface answers with one indistinguishable success whether the
+    // address matched an account or not — existence must not leak through the
+    // response (D19/D94): not the body (identical for both), not the timing —
+    // the success is sent before the account lookup and everything
+    // account-related runs in the background (M-2). Differences are only
+    // allowed for format (400), availability (503) and rate limits (429),
+    // none of which say anything about accounts. Rate limiting (S-01 API
+    // §4.4 step order): the per-IP limiter is mounted ahead of the handler
+    // and counts every request, including ones answered 400/503; the
+    // per-address limiter sits after the 503 check and the format check, so
+    // those two responses never enter the address key.
+    const EMAIL_UNAVAILABLE = 'Email features are not available on this server';
+    const RESET_LINK_INVALID = 'Reset link is invalid or expired, please contact the administrator or request a new email';
+    const VERIFY_LINK_INVALID = 'Verification link is invalid or expired, request a new email from settings';
+
+    router.post('/password/request-reset', passwordResetIpLimit, async (req, res) => {
+        try {
+            if (!mailer.isMailReady()) {
+                fail(res, 503, EMAIL_UNAVAILABLE, { code: 'EMAIL_UNAVAILABLE' });
+                return;
+            }
+            const address = normalizeAddress(req.body?.address);
+            if (!isValidAddress(address)) {
+                fail(res, 400, 'Please enter a valid email address', { code: 'EMAIL_FORMAT' });
+                return;
+            }
+
+            // Per-address brake: counted no matter whether the address belongs
+            // to an account, so the counting itself cannot probe existence.
+            const emailLimit = passwordResetEmailLimiter.hit(address);
+            if (!emailLimit.allowed) {
+                tooManyRequests(res, emailLimit.retryAfterSec);
+                return;
+            }
+
+            // The unified success goes out BEFORE anything account-related:
+            // an address that belongs to an account takes hundreds of
+            // milliseconds longer to answer (lookup, token, mail), and the
+            // timing would give away exactly what the identical body hides
+            // (D19/D94, M-2). Everything after this point runs in the
+            // background; an unknown address writes nothing there.
+            res.json({ success: true });
+            deliverInBackground(async () => {
+                // Only a VERIFIED address locates an account (the pending
+                // candidate belongs to nobody yet).
+                const user = await users.findOne({ 'email.address': address });
+                if (!user) {
+                    return;
+                }
+                const token = issueToken();
+                // Overwrites any earlier token — the old link dies (I16).
+                await users.updateOne({
+                    _id: user._id,
+                }, {
+                    $set: {
+                        passwordReset: {
+                            tokenHash: hashToken(token),
+                            channel: 'email',
+                            expiresAt: new Date(Date.now() + PASSWORD_RESET_TTL_MS),
+                            requestedAt: new Date(),
+                        },
+                    },
+                });
+                try {
+                    await mailer.sendResetMail({ to: address, lng: mailer.resolveMailLang(req.body?.lng), token, origin: publicLinkBase() });
+                } catch (deliveryError) {
+                    // The unified success was already sent (D19). The failure
+                    // is logged as the event name plus describeDeliveryError:
+                    // provider bounce texts routinely echo the recipient
+                    // address, so the raw error object never reaches the log
+                    // — never the body, the link or the address.
+                    console.error('POST /api/auth/password/request-reset: delivery failed',
+                        describeDeliveryError(deliveryError));
+                }
+                await audit.record({
+                    type: 'password_reset_email_requested',
+                    result: 'success',
+                    consent: CONSENT.ANONYMOUS_ATTEMPT,
+                    req,
+                    subjectUserId: user._id,
+                    detail: { maskedAddress: maskEmail(address) },
+                });
+            }, (error) => {
+                // The response is already out — this is log-only. Unique-index
+                // conflicts and other DB errors echo the duplicate key value
+                // (a full address); the log carries the redacted summary only.
+                console.error('POST /api/auth/password/request-reset', describeDeliveryError(error));
+            });
+        } catch (error) {
+            // The pre-response steps are synchronous; anything here is a
+            // programming error, not an account lookup. Redacted summary only.
+            console.error('POST /api/auth/password/request-reset', describeDeliveryError(error));
+            res.status(500).json({ success: false, message: error.message });
+        }
+    });
+
+    router.post('/password/reset', async (req, res) => {
+        try {
+            // Token shape first; a malformed token answers like any bad link
+            // and this endpoint has no rate limit to save (D24).
+            const token = req.body?.token;
+            if (!isTokenShape(token)) {
+                fail(res, 400, RESET_LINK_INVALID, { code: 'LINK_INVALID' });
+                return;
+            }
+            // Password format BEFORE the token is touched: a doomed format
+            // error must not burn the one-use token (I16).
+            const passwordError = validatePassword(req.body?.password);
+            if (passwordError) {
+                res.status(400).json({ success: false, message: passwordError });
+                return;
+            }
+
+            const tokenHash = hashToken(token);
+            const now = new Date();
+            const target = await users.findOne(
+                { 'passwordReset.tokenHash': tokenHash },
+                { projection: { _id: 1, 'passwordReset.channel': 1, 'passwordReset.expiresAt': 1 } },
+            );
+            if (!target) {
+                fail(res, 400, RESET_LINK_INVALID, { code: 'LINK_INVALID' });
+                return;
+            }
+            if (!(target.passwordReset?.expiresAt instanceof Date)
+                || target.passwordReset.expiresAt.getTime() <= now.getTime()) {
+                // Lazy expiry: no timer anywhere; the dead token is swept here.
+                await users.updateOne(
+                    { _id: target._id, 'passwordReset.tokenHash': tokenHash },
+                    { $unset: { passwordReset: '' } },
+                );
+                fail(res, 400, RESET_LINK_INVALID, { code: 'LINK_INVALID' });
+                return;
+            }
+
+            // One conditional update does everything (I16/I17): new password,
+            // token consumed, in-flight email verification dropped with it —
+            // a reset must not leave a pending takeover path behind.
+            const result = await users.updateOne(
+                { _id: target._id, 'passwordReset.tokenHash': tokenHash, 'passwordReset.expiresAt': { $gt: now } },
+                {
+                    $set: { passwordHash: await hashPassword(req.body.password) },
+                    $unset: { passwordReset: '', emailPending: '' },
+                },
+            );
+            if (result.modifiedCount !== 1) {
+                // Lost a race (a concurrent completion): the link is spent.
+                fail(res, 400, RESET_LINK_INVALID, { code: 'LINK_INVALID' });
+                return;
+            }
+
+            // The holder of the link proved control of the account — every
+            // session dies. The two-factor binding stays untouched (D83).
+            await destroyUserSessions(sessions, target._id);
+            await audit.record({
+                type: 'password_reset_completed',
+                result: 'success',
+                consent: consentOf(await users.findOne({ _id: target._id })),
+                req,
+                subjectUserId: target._id,
+                detail: { channel: target.passwordReset?.channel ?? 'email' },
+            });
+            res.json({
+                success: true,
+                message: 'Password has been reset. You can now sign in with your new password.',
+            });
+        } catch (error) {
+            // Same redaction: DB error texts can echo the full address
+            // (unique-index conflict on the candidate or verified address).
+            console.error('POST /api/auth/password/reset', describeDeliveryError(error));
+            res.status(500).json({ success: false, message: error.message });
+        }
+    });
+
+    router.post('/email/request-verification', authenticated, async (req, res) => {
+        try {
+            const user = req.authUser;
+            if (!user) {
+                fail(res, 401, 'Authentication required');
+                return;
+            }
+            if (!mailer.isMailReady()) {
+                fail(res, 503, EMAIL_UNAVAILABLE, { code: 'EMAIL_UNAVAILABLE' });
+                return;
+            }
+            const address = normalizeAddress(req.body?.address);
+            if (!isValidAddress(address)) {
+                fail(res, 400, 'Please enter a valid email address', { code: 'EMAIL_FORMAT' });
+                return;
+            }
+            const lng = mailer.resolveMailLang(req.body?.lng);
+
+            // Password proof (D22) runs BEFORE the per-account mail limit
+            // (W-3): a wrong password must not spend the account's quota.
+            if (!needsPasswordProof(req) && !(await verifyPasswordProof(req, res, {
+                requiredMessage: 'Password is required to change email settings',
+            }))) {
+                return;
+            }
+
+            // The per-account limit comes BEFORE the taken pre-check (M-3):
+            // registration is open, so an unthrottled 409 would let anyone
+            // probe indefinitely whether a given address is bound somewhere.
+            const bindLimit = emailBindLimiter.hit(String(user._id));
+            if (!bindLimit.allowed) {
+                tooManyRequests(res, bindLimit.retryAfterSec);
+                return;
+            }
+
+            // Pre-check against VERIFIED addresses of OTHER accounts only —
+            // races with someone else's pending candidate are caught by the
+            // partial unique index when the verification completes (I14).
+            const taken = await users.findOne({ _id: { $ne: user._id }, 'email.address': address });
+            if (taken) {
+                fail(res, 409, 'This email is already in use by another account', { code: 'EMAIL_TAKEN' });
+                return;
+            }
+
+            const token = issueToken();
+            // Overwrites any earlier candidate — the old verification link
+            // dies; the verified address (if any) keeps working meanwhile.
+            await users.updateOne({ _id: user._id }, {
+                $set: {
+                    emailPending: {
+                        address,
+                        tokenHash: hashToken(token),
+                        expiresAt: new Date(Date.now() + EMAIL_VERIFY_TTL_MS),
+                        requestedAt: new Date(),
+                    },
+                },
+            });
+
+            const action = user.email ? 'change' : 'bind';
+            try {
+                await mailer.sendVerificationMail({ to: address, lng, token, origin: publicLinkBase() });
+            } catch (deliveryError) {
+                // This one reports honestly: the caller is signed in, so there
+                // is no existence to leak. The candidate is already stored —
+                // a retry just overwrites it, within the per-account limit.
+                // The log gets the redacted summary (bounce texts echo the
+                // recipient address), not the raw error object.
+                console.error('POST /api/auth/email/request-verification: delivery failed',
+                    describeDeliveryError(deliveryError));
+                fail(res, 500, 'Verification email could not be sent, please try again');
+                return;
+            }
+            await audit.record({
+                type: 'email_bind_requested',
+                result: 'success',
+                consent: consentOf(user),
+                req,
+                actorUserId: user._id,
+                subjectUserId: user._id,
+                detail: { action, maskedAddress: maskEmail(address) },
+            });
+            res.json({ success: true, data: { action, expiresIn: EMAIL_VERIFY_TTL_MS / 1000 } });
+        } catch (error) {
+            // Same redaction: DB error texts can echo the full address
+            // (unique-index conflict on the candidate or verified address).
+            console.error('POST /api/auth/email/request-verification', describeDeliveryError(error));
+            res.status(500).json({ success: false, message: error.message });
+        }
+    });
+
+    router.post('/email/verify', authenticated, async (req, res) => {
+        try {
+            const user = req.authUser;
+            if (!user) {
+                fail(res, 401, 'Authentication required');
+                return;
+            }
+            const token = req.body?.token;
+            if (!isTokenShape(token)) {
+                fail(res, 400, VERIFY_LINK_INVALID, { code: 'LINK_INVALID' });
+                return;
+            }
+
+            const pending = user.emailPending;
+            const action = user.email ? 'change' : 'bind';
+            const tokenHash = hashToken(token);
+            const now = new Date();
+            let promoted = false;
+            try {
+                // Conditional promotion (I15): the candidate becomes the
+                // verified address only while its token still matches and it
+                // has not expired. The pipeline reads the address from the
+                // document itself, so a concurrent re-request cannot promote
+                // a stale candidate.
+                const result = await users.updateOne(
+                    { _id: user._id, 'emailPending.tokenHash': tokenHash, 'emailPending.expiresAt': { $gt: now } },
+                    [
+                        { $set: { email: { address: '$emailPending.address', verifiedAt: '$$NOW' } } },
+                        { $unset: ['emailPending'] },
+                    ],
+                );
+                promoted = result.modifiedCount === 1;
+            } catch (error) {
+                // Someone else verified this address first (E11000 from the
+                // partial unique index): the candidate stays, the user picks
+                // another address and requests again (I14).
+                if (error?.code === 11000) {
+                    fail(res, 409, 'This email is already in use by another account', { code: 'EMAIL_TAKEN' });
+                    return;
+                }
+                throw error;
+            }
+            if (!promoted) {
+                // Lazy sweep of an expired candidate; nothing else matches.
+                await users.updateOne(
+                    { _id: user._id, 'emailPending.expiresAt': { $lte: now } },
+                    { $unset: { emailPending: '' } },
+                );
+                fail(res, 400, VERIFY_LINK_INVALID, { code: 'LINK_INVALID' });
+                return;
+            }
+
+            await audit.record({
+                type: 'email_bind_completed',
+                result: 'success',
+                consent: consentOf(user),
+                req,
+                actorUserId: user._id,
+                subjectUserId: user._id,
+                detail: { action, maskedAddress: maskEmail(pending?.address ?? '') },
+            });
+            res.json({ success: true, data: { email: pending?.address ?? null, action } });
+        } catch (error) {
+            // Same redaction: DB error texts can echo the full address
+            // (unique-index conflict on the candidate or verified address).
+            console.error('POST /api/auth/email/verify', describeDeliveryError(error));
             res.status(500).json({ success: false, message: error.message });
         }
     });

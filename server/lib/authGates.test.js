@@ -124,12 +124,24 @@ describe('enforceGates', () => {
             ['POST', '/auth/register'],
             ['POST', '/auth/totp/verify'],
             ['POST', '/auth/totp/recover'],
+            // R23: the two password-recovery endpoints join this group.
+            ['POST', '/auth/password/request-reset'],
+            ['POST', '/auth/password/reset'],
         ];
         for (const [method, path] of preLogin) {
             // With a gated session in the same browser…
             expect(run(enforceGates, { method, path, authUser: gatedUser }).nextCalled).toBe(true);
             // …and without any session.
             expect(run(enforceGates, { method, path, authUser: null }).nextCalled).toBe(true);
+        }
+        // R23: the two email-binding endpoints are signed-in features and stay
+        // gated — no exemption at all (D103).
+        const emailBinding = [
+            ['POST', '/auth/email/request-verification'],
+            ['POST', '/auth/email/verify'],
+        ];
+        for (const [method, path] of emailBinding) {
+            expect(run(enforceGates, { method, path, authUser: gatedUser }).nextCalled).toBe(false);
         }
     });
 

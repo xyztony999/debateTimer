@@ -322,7 +322,38 @@
         "regNeverSet": "Not set here yet. Server default: {{state}}",
         "stateOpen": "Open",
         "stateClosed": "Closed",
-        "totpUnavailableBanner": "Two-step verification isn’t configured on this server, so the administrator requirement isn’t active. Configure it on the server as described in the deployment guide."
+        "totpUnavailableBanner": "Two-step verification isn’t configured on this server, so the administrator requirement isn’t active. Configure it on the server as described in the deployment guide.",
+        "announceTitle": "Announcements",
+        "announceDesc": "One notice shown at the top of every signed-in page. Publishing, editing and withdrawing are all recorded in the audit log.",
+        "announceEmpty": "No announcement right now.",
+        "announceText": "Text",
+        "announceCount": "{{n}}/500",
+        "announceTextTooLong": "The text can’t exceed 500 characters.",
+        "announceLink": "Link (optional)",
+        "announceLinkInvalid": "Enter a full link starting with http(s).",
+        "announceLinkValue": "View link",
+        "announceLevel": "Level",
+        "announceLevelNormal": "Normal",
+        "announceLevelImportant": "Important",
+        "announceOfflineAt": "Auto-offline time (optional)",
+        "announceOfflinePast": "The auto-offline time must be in the future.",
+        "announceOfflineClear": "Clear",
+        "announcePublish": "Publish",
+        "announceSave": "Save changes",
+        "announceWithdraw": "Withdraw",
+        "announceWithdrawConfirm": "After withdrawal users will no longer see this notice. Withdraw it?",
+        "announcePublished": "Notice published",
+        "announceUpdated": "Notice updated",
+        "announceWithdrawn": "Notice withdrawn",
+        "announceErrorNone": "There is no announcement right now. Refresh the page and try again.",
+        "announceErrorWithdrawn": "This announcement has been withdrawn. Refresh the page and publish again.",
+        "announceLastAction": "Last action: {{actor}} · {{action}} · {{time}}",
+        "announceStatusLive": "Live",
+        "announceStatusWithdrawn": "Withdrawn",
+        "announceAutoOfflinePassed": "Auto-offline",
+        "announceTimePublished": "Published {{time}}",
+        "announceTimeUpdated": "edited {{time}}",
+        "announceTimeOffline": "auto-offline {{time}}"
     },
     "privacy": {
         "gate": {
@@ -427,6 +458,9 @@
             "gallery_published": "Template published to gallery",
             "gallery_unpublished": "Template unpublished",
             "template_deleted_by_admin": "Template deleted by administrator",
+            "announce_published": "Notice published",
+            "announce_updated": "Notice updated",
+            "announce_withdrawn": "Notice withdrawn",
             "audit_scrubbed": "Records of a deleted account scrubbed"
         },
         "eventGroup": {
@@ -434,6 +468,7 @@
             "privacy": "Privacy notice",
             "account": "Account administration",
             "content": "Settings and content",
+            "announce": "Announcements",
             "audit": "Audit"
         },
         "detail": {
@@ -451,7 +486,11 @@
             "deleted": "Records deleted",
             "anonymized": "Records anonymized",
             "templateId": "Template ID",
-            "by": "By"
+            "by": "By",
+            "level": "Notice level",
+            "hasLink": "Has link",
+            "textLength": "Text length",
+            "hasOfflineAt": "Auto-offline set"
         }
     },
     "share": {
@@ -547,6 +586,12 @@
         "sortCopies": "Popular",
         "noMatch": "No matching templates",
         "credit": "By {{name}}"
+    },
+    "announce": {
+        "label": "Notice",
+        "importantTag": "Important",
+        "linkLabel": "View details",
+        "close": "Dismiss notice"
     },
     "pwa": {
         "offline": "Offline: timer works, cloud sync unavailable",

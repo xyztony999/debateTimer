@@ -2,11 +2,11 @@
 
 | 属性 | 值 |
 |------|-----|
-| 版本 | v1.0 |
-| 日期 | 2026-11-24 |
+| 版本 | v1.2 |
+| 日期 | 2026-12-19 |
 | 模块编码 | P-04（平台支撑域，无子模块；文件夹 `P-04-audit`） |
-| 状态 | 设计稿【R20】：本模块为新增能力，文中接口、字段、规则均为待实现设计，不是现网事实 |
-| 输入 | P-04-audit-log PRD v1.0 + AA v1.2 §2.4.4 + R20 安全与合规设计说明 |
+| 状态 | 设计稿【R20】已实现、未发布；v1.1【R21】枚举扩值已实现、未发布；v1.2【R23】增量待代码阶段实现 |
+| 输入 | P-04-audit-log PRD v1.1 + AA v1.4 §2.4.4 + R20 安全与合规设计说明 + 【R23】S-01 PRD v1.2 / S-01 API v1.2 / D-01 API v1.2（决策 D92~D107） |
 | 功能类型 | 台账类（只增写入加只读查询，无导出；承 PRD 第三部分） |
 | 实现索引（规划落点） | `server/lib/auditLog.js`（写入器、IP 策略、脱敏、清洗）、`server/routes/audit.js`（查询接口）、`server/index.js`（挂载与索引）、`server/scripts/backup.js`（纳入备份与恢复清洗） |
 
@@ -57,8 +57,8 @@
 
 | 外部上下文 | 集成关系 | 映射模式 |
 |-----------|---------|---------|
-| S-01 账号与准入 | 注册、登录、两步验证、隐私同意四个写入点调用 `recordAudit` | 遵奉者（调用写入器） |
-| D-01 权限与用户治理 | 治理动作调用 `recordAudit`；删除账号时调用 `scrubUserAuditLogs` | 遵奉者 |
+| S-01 账号与准入 | 注册、登录、两步验证、隐私同意四个写入点调用 `recordAudit`；【R23】找回与邮箱四个写入点（PASSWORD-RESET-REQUEST、PASSWORD-RESET-COMPLETE、EMAIL-REQUEST-VERIFICATION、EMAIL-VERIFY） | 遵奉者（调用写入器） |
+| D-01 权限与用户治理 | 治理动作调用 `recordAudit`；删除账号时调用 `scrubUserAuditLogs`；【R23】A8 签发调用；A9 脚本调用 | 遵奉者 |
 | D-02 系统配置 | 注册开关 PUT 调用 `recordAudit` | 遵奉者 |
 | S-03 模板广场 | 发布、撤回、下架三个写入点调用 `recordAudit` | 遵奉者 |
 | 备份脚本 | 纳入 `COLLECTIONS`；恢复后调用 `scrubOrphanAuditLogs` | 遵奉者 |
@@ -120,13 +120,15 @@
 
 | 枚举 | 池编号 | 值 |
 |------|-----|------|
-| auditEventType | EP-AUDIT-01 | 20 个取值，见 PRD §3.3 |
+| auditEventType | EP-AUDIT-01 | 28 个取值：20 个见 PRD §3.3，3 个公告事件见 P-05 API §4.4.8（【R21】），5 个找回与邮箱事件见 PRD §3.3 #21~#25（【R23】） |
 | auditResult | EP-AUDIT-02 | `success` / `failure` |
 | loginFailureReason | EP-AUDIT-03 | `invalid_credentials` / `account_disabled` |
 | totpMethod | EP-IDENT-05 | `code` / `recovery_code` |
 | totpChannel | EP-IDENT-06 | `self` / `forced_enrollment` / `admin` / `cli` |
 | consentChannel | EP-IDENT-09 | `register` / `login_gate` |
 | userRole | EP-IDENT-01 | `admin` / `user`（`role_changed` 与 `registered`、`user_created` 的前后值） |
+| 【R23】passwordResetChannel | EP-IDENT-10 | `admin` / `email` / `script`（`password_reset_completed.detail.channel`；`password_reset_issued.detail.channel` 恒 `admin`） |
+| 【R23】emailBindAction | EP-IDENT-11 | `bind` / `change`（`email_bind_requested`、`email_bind_completed` 的 `detail.action`） |
 
 **配置项**：无环境变量。留存天数、分页上限为常量（§4.1.6）。
 
@@ -207,6 +209,16 @@ function consentOf(userDoc) {
 
 `registered` 与 `privacy_consented` 两个事件在同意落库**之后**才调用写入器，并以 `consent: 'consented'` 声明，因此记 IP。管理员对他人操作时，`consent` 取**管理员**的状态，因为 IP 是请求发起方的数据。
 
+【R23】新增情境的 `consent` 取值：
+
+| 事件 | consent | 理由 |
+|------|---------|------|
+| `password_reset_email_requested`（PASSWORD-RESET-REQUEST 命中账号） | `anonymous_attempt` | 忘记密码页在表单之前展示隐私说明入口与「提交后会记录请求来源 IP」提示（沿登录页先例，事前告知覆盖）；未命中账号不产生事件 |
+| `password_reset_completed`（channel `admin`/`email`，持链接者匿名完成） | `consentOf(目标账号)` | 操作者是匿名持链接者、无其同意记录；IP 归属按所涉账号的同意状态判定（IP 记录的是完成请求发起方的地址） |
+| `password_reset_completed`（channel `script`） | `system` | 无请求来源（服务器脚本） |
+| `email_bind_requested` / `email_bind_completed` | `consentOf(user)` | 已登录本人操作（受门控保证已同意当前版本，见 S-01 API §3.5） |
+| `password_reset_issued`（D-01 A8） | `consentOf(管理员)` | IP 是请求发起方（管理员）的数据 |
+
 若负责人选择更严格的口径（未确认说明的存量账号，其匿名失败尝试也不记 IP），只需在 `ipFor` 之前加一个判断，调用点不变（R20 §11.1 Q3）。
 
 脱敏函数 `maskIp(ip)`：IPv4 保留前三段，第四段写 `*`；IPv6 保留前四组，后接 `::/64`；`null` 原样返回。只在 `AUDIT-LOGINS` 的读出路径使用。
@@ -218,6 +230,7 @@ function consentOf(userDoc) {
 | `recordAudit(auditLogs, event)` | `server/lib/auditLog.js` | 校验类型与专属字段、取 IP、计算到期时间、`insertOne`；签名见 §4.4.2 |
 | `consentOf(userDoc)` | 同上 | 判定账号是否已同意当前版本说明 |
 | `clientIp(req)` / `maskIp(ip)` | 同上 | IP 归一与脱敏 |
+| 【R23】`maskEmail(address)` | 同上（实现于 S-01 侧令牌工具，`resetTokens.maskEmail`） | 邮箱脱敏：本地部分首字符 + `***` + `@域名`（`alice@example.com` → `a***@example.com`）；供 S-01/D-01 的调用点在写入前生成 `detail.maskedAddress`——库中永无邮箱全文 |
 | `scrubUserAuditLogs(auditLogs, userId)` | 同上 | 账号删除清洗，见 §4.3.1 |
 | `scrubOrphanAuditLogs(db)` | 同上 | 备份恢复后的孤儿清洗，见 §4.3.2 |
 | `toAuditItem(doc, usernames)` / `toLoginItem(doc)` | 同上 | 响应投影 |
@@ -228,12 +241,12 @@ function consentOf(userDoc) {
 | 常量 | 值 | 说明 |
 |------|-----|------|
 | `AUDIT_RETENTION_DAYS` | 184 | 留存天数（用户裁决，覆盖任何起算点下的六个自然月） |
-| `AUDIT_EVENT_TYPES` | EP-AUDIT-01 的 20 个取值 | 类型白名单 |
-| `AUDIT_DETAIL_KEYS` | 每个类型允许的 `detail` 键 | 见 PRD §3.3 的 `detail` 列 |
+| `AUDIT_EVENT_TYPES` | EP-AUDIT-01 的 28 个取值（【R21】增 3 个公告事件；【R23】增 5 个找回与邮箱事件） | 类型白名单 |
+| `AUDIT_DETAIL_KEYS` | 每个类型允许的 `detail` 键 | 见 PRD §3.3 的 `detail` 列；【R23】增 `maskedAddress`、`action`（找回与邮箱五行），`channel` 键的取值域扩 EP-IDENT-10 |
 | `AUDIT_ADMIN_MAX_PAGE_SIZE` | 100 | 管理员列表分页上限 |
 | `AUDIT_SELF_MAX_PAGE_SIZE` | 50 | 本人登录记录分页上限 |
-| `AUDIT_SELF_TYPES` | `login_succeeded`、`login_failed`、`totp_succeeded`、`totp_failed`、`recovery_code_used` | 本人可见的事件类型 |
-| `AUDIT_FAILURE_TYPES` | `login_failed`、`totp_failed` | 可取 `failure` 的类型（INV-5） |
+| `AUDIT_SELF_TYPES` | `login_succeeded`、`login_failed`、`totp_succeeded`、`totp_failed`、`recovery_code_used`；【R23】增 `password_reset_issued`、`password_reset_completed`、`email_bind_completed` | 本人可见的事件类型（5 → 8，R23 D98；`password_reset_email_requested` 与 `email_bind_requested` 为请求类噪声，不进本人视图） |
+| `AUDIT_FAILURE_TYPES` | `login_failed`、`totp_failed` | 可取 `failure` 的类型（INV-5；【R23】找回与邮箱五事件恒为 success，无失败侧事件——高熵令牌无暴力面，D98） |
 
 ### 4.2 状态模型
 
@@ -306,7 +319,7 @@ await recordAudit(auditLogs, {
 处理顺序：
 
 1. 校验 `type` 与 `result`（INV-1、INV-5），不满足即抛错。
-2. 校验 `detail` 的键（INV-3），出现白名单外的键抛错。值不做转储，调用方传什么存什么，因此调用方只能传 §4.4.5 列出的字段。
+2. 校验 `detail` 的键（INV-3），出现白名单外的键抛错。值不做转储，调用方传什么存什么，因此调用方只能传 §4.4.5 列出的字段。【R23】字段校验器扩展：`maskedAddress` 须匹配脱敏格式（本地部分首字符 + `***@` + 含点域名）；`action` 取 EP-IDENT-11；`channel` 校验器的取值域扩为 EP-IDENT-06 ∪ EP-IDENT-10（按 `type` 的 detail 白名单各自收窄——`totp_*` 事件走 EP-IDENT-06，`password_reset_*` 事件走 EP-IDENT-10）。
 3. 取 IP：`ipFor(consent, req)`。
 4. 组装文档：`at = new Date()`，`expireAt = at + AUDIT_RETENTION_DAYS 天`。
 5. `insertOne`。失败则异常上抛，由调用方的错误处理返回 500（PA-6）。
@@ -395,8 +408,8 @@ await recordAudit(auditLogs, {
 }
 ```
 
-- `ip`：`result` 为 `success` 时为完整值；为 `failure` 时为 `maskIp()` 的结果；未记录时为 `null`。
-- `detail.reason` 与 `detail.method` 取 EP-AUDIT-03 与 EP-IDENT-05。本人视图不返回 `attemptedUsername`（该键只在被尝试的账号不存在时出现，本人视图中不会命中）。
+- `ip`：`result` 为 `success` 时为完整值；为 `failure` 时为 `maskIp()` 的结果；未记录时为 `null`。【R23】例外：`type === 'password_reset_issued'` 虽为 success，但 IP 是操作者（管理员）的数据而非本人发起，按 `failure` 的规则脱敏显示（D107）。
+- `detail.reason` 与 `detail.method` 取 EP-AUDIT-03 与 EP-IDENT-05。本人视图不返回 `attemptedUsername`（该键只在被尝试的账号不存在时出现，本人视图中不会命中）。【R23】本人视图的 `detail.maskedAddress`（找回与邮箱三事件）原样返回——已是脱敏值；`detail.channel` 取 EP-IDENT-10、`detail.action` 取 EP-IDENT-11。
 - 错误：401；500。参数越界按上限处理，不报 400。
 
 #### 4.4.5 事件源接入清单
@@ -428,6 +441,12 @@ await recordAudit(auditLogs, {
 | `gallery_unpublished` | S-03 VISIBILITY，`isPublic` 由 true 变 false | 属主 | 模板属主 | `consentOf(属主)` | `{templateId, by:'owner'}` |
 | `gallery_unpublished` | S-03 GAL-UNPUBLISH，`unpublished` 为 true 时 | 管理员 | 模板属主 | `consentOf(admin)` | `{templateId, by:'admin'}` |
 | `template_deleted_by_admin` | D-01 A6 | 管理员 | 模板属主 | `consentOf(admin)` | `{templateId}` |
+| 【R23】`password_reset_issued` | D-01 A8（签发成功后） | 管理员 | 目标账号 | `consentOf(admin)` | `{channel:'admin'}` |
+| 【R23】`password_reset_email_requested` | S-01 PASSWORD-RESET-REQUEST（命中账号且投递成功/异常后；未命中不写） | null | 命中的账号 | `anonymous_attempt` | `{maskedAddress}` |
+| 【R23】`password_reset_completed` | S-01 PASSWORD-RESET-COMPLETE（channel 取令牌子文档的签发通道） | null（持链接者匿名） | 目标账号 | `consentOf(目标账号)` | `{channel:'admin'\|'email'}` |
+| 【R23】`password_reset_completed` | `scripts/reset-password.js`（A9） | null | 目标账号 | `system` | `{channel:'script'}` |
+| 【R23】`email_bind_requested` | S-01 EMAIL-REQUEST-VERIFICATION（投递成功后；投递失败不写） | 账号 | 账号 | `consentOf(user)` | `{action, maskedAddress}` |
+| 【R23】`email_bind_completed` | S-01 EMAIL-VERIFY（候选转正成功后） | 账号 | 账号 | `consentOf(user)` | `{action, maskedAddress}` |
 
 各事件源只调用写入器，不直接操作 `audit_logs` 集合。
 
@@ -498,6 +517,9 @@ await auditLogs.createIndex({ actorUserId: 1, at: -1 });
 
 | 版本 | 日期 | 变更类型 | 变更说明 | 目标节 |
 |------|------|---------|---------|--------|
+| v1.2 | 2026-12-19 | enum_value_added | 【R23】EP-AUDIT-01 由 23 值扩至 28 值：S-01 忘记密码与邮箱绑定增 `password_reset_email_requested`、`password_reset_completed`、`email_bind_requested`、`email_bind_completed`，D-01 增 `password_reset_issued`（detail 白名单见 PRD §3.3 #21~#25）。新增枚举 EP-IDENT-10（passwordResetChannel）、EP-IDENT-11（emailBindAction）入池 enum-pool.md v1.4；`channel` 字段校验器取值域扩为 EP-IDENT-06 ∪ EP-IDENT-10、新增 `maskedAddress` 与 `action` 校验器。AUDIT-LIST 的 `type` 筛选值域随之扩展；两个查询接口的响应结构不变（变更摘要见 changelog.md v1.2） | §3.4、§4.1.4、§4.1.6、§4.4.2 |
+| v1.2 | 2026-12-19 | rule_changed | 【R23】本人可见类型 `AUDIT_SELF_TYPES` 5 → 8（+签发/完成/换绑完成；请求类两事件不进本人视图）；本人视图 IP 脱敏规则增例外——`password_reset_issued` 虽为 success 但 IP 属操作者，按 failure 规则脱敏；IP 记录策略增五个新情境（忘记密码页匿名请求 `anonymous_attempt`、邮件链接完成按所涉账号同意状态、脚本 `system`、签发取管理员）；失败侧不设事件（`AUDIT_FAILURE_TYPES` 不变，D98） | §4.1.4、§4.1.6、§4.4.4 |
+| v1.1 | 2026-12-19 | enum_value_added | EP-AUDIT-01 由 20 值扩至 23 值：P-05 站内公告新增 `announce_published`、`announce_updated`、`announce_withdrawn` 三个事件（detail 白名单 `level`/`hasLink`/`textLength`/`hasOfflineAt`，由 P-05 的写入点声明）。本模块接口契约不变；AUDIT-LIST 的 `type` 筛选值域随之扩展（选择池 SP-12 同步） | §3.4、§4.1.6 |
 | v1.0 | 2026-11-24 | initial | R20 新增模块：审计写入器契约（类型与专属字段白名单、`consent` 决定 IP、184 天到期时间）、两个只读查询接口（管理员全量筛选分页、本人登录记录并脱敏）、账号删除清洗与备份恢复孤儿清洗、5 个索引 | — |
 
 ### 模板符合性自检记录（M1~M5）
@@ -505,7 +527,7 @@ await auditLogs.createIndex({ actorUserId: 1, at: -1 });
 | # | 项 | 结果 |
 |---|----|------|
 | M1 | 章节结构完整 | ✅ 1.x、2.x、3.x、4.x、5.x、6.x 齐全；第 2 章裁剪并标注 |
-| M2 | 接口路径三段式 | ✅ `/api/audit/logs/list`、`/api/audit/logins/list` |
-| M3 | 枚举引用有定义 | ✅ EP-AUDIT-01~03、EP-IDENT-01/05/06/09 均已在 enum-pool.md 定义 |
+| M2 | 接口路径三段式 | ✅ `/api/audit/logs/list`、`/api/audit/logins/list`（v1.2 零新增接口，写入仍走进程内 `recordAudit`） |
+| M3 | 枚举引用有定义 | ✅ EP-AUDIT-01~03、EP-IDENT-01/05/06/09 均已在 enum-pool.md 定义；【R23】EP-IDENT-10/11 与 EP-AUDIT-01 扩值在 enum-pool.md v1.4 定义 |
 | M4 | 占位符残留 | ✅ 无 |
-| M5 | 变更记录含本次更新行 | ✅ §6 v1.0 行 |
+| M5 | 变更记录含本次更新行 | ✅ §6 v1.2 两行；结构化变更摘要见 changelog.md v1.2 |

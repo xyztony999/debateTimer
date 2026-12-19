@@ -27,7 +27,10 @@ import { scrubOrphanAuditLogs } from '../lib/auditLog.js';
 // audit_logs is included (R20): the security trail should survive a disk
 // failure. Its documents hold IP addresses and account ids for 184 days;
 // backups rotate out after 14 days and a restore re-scrubs deleted accounts.
-export const COLLECTIONS = ['configurations', 'users', 'match_logs', 'app_settings', 'audit_logs'];
+// announcements is included (R21, module P-05): the single current notice
+// survives restores; its timestamps are epoch-ms numbers (no date revival)
+// and the document holds no account ids (no orphan scrub needed).
+export const COLLECTIONS = ['configurations', 'users', 'match_logs', 'app_settings', 'audit_logs', 'announcements'];
 const KEEP_DAYS = 14;
 
 // Anchor to the script's own directory so backups land in server/backups

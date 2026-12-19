@@ -1,4 +1,4 @@
-/* 辩论赛计时器 DebateTimer 官网 — 中英双语 + 记分牌演示（严格复刻应用设计） */
+/* 辩论赛计时器 DebateTimer 官网 — 中 / EN / FR 三语 + 记分牌演示（严格复刻应用设计） */
 (function () {
   "use strict";
 
@@ -70,6 +70,9 @@
       "sh.docs": "查看自部署手册 →",
       "footer.stack": "React + Vite + Bun · Express + MongoDB",
       "footer.app": "打开应用",
+      "meta.title": "辩论赛计时器 DebateTimer — 大屏同步 · 手机遥控 · 赛制模板",
+      "meta.description": "为华语辩论而生的开源计时系统：大屏毫秒级同步、手机遥控、赛制模板广场、比赛记录复盘。免费开源（MIT），可一键自部署。",
+      "langSwitch.label": "语言",
       demo: {
         following: "跟随中",
         badgeAff: "正",
@@ -78,7 +81,6 @@
         sideNeg: "反方",
       },
       stages: ["一辩立论", "一辩质询", "二辩驳论", "自由辩论", "总结陈词"],
-      langBtn: "EN",
     },
     en: {
       brand: "DebateTimer",
@@ -126,6 +128,9 @@
       "sh.docs": "Read the self-hosting guide →",
       "footer.stack": "React + Vite + Bun · Express + MongoDB",
       "footer.app": "Launch App",
+      "meta.title": "DebateTimer — Big-Screen Sync · Phone Remote · Format Templates",
+      "meta.description": "An open-source timing system built for Chinese-style debate: millisecond big-screen sync, phone remote control, a format gallery, and match records for review. Free and open source (MIT), self-host with one command.",
+      "langSwitch.label": "Language",
       demo: {
         following: "Following",
         badgeAff: "AFF",
@@ -134,16 +139,81 @@
         sideNeg: "Negative",
       },
       stages: ["Opening", "Cross-ex", "Rebuttal", "Free Debate", "Closing"],
-      langBtn: "中",
+    },
+    fr: {
+      brand: "DebateTimer",
+      "nav.features": "Fonctionnalités",
+      "nav.guide": "Prise en main",
+      "nav.selfhost": "Auto-hébergement",
+      "nav.app": "Ouvrir l’app",
+      "hero.badge": "Formats composables pour tout type de débat",
+      "hero.titlePro": "Chronomètre",
+      "hero.titleCon": "de débat",
+      "hero.tagline": "Synchronisation à la milliseconde sur grand écran, télécommande par téléphone, galerie de formats — le chronométrage de débat, fait comme il faut.",
+      "hero.cta1": "Lancer l’app",
+      "hero.cta2": "Code source sur GitHub",
+      "hero.note": "Gratuit et open source (MIT) · sans installation · Français / English / 中文",
+      "features.title": "Fonctionnalités",
+      "features.sub": "De la conception du format à la revue après match — tout le cycle de vie d’un débat.",
+      "f1.t": "Synchro en direct sur grand écran",
+      "f1.d": "Synchro par commandes et points d’ancrage : les actions atteignent le grand écran à la seconde ; après une coupure, reconnexion et recalibrage automatiques.",
+      "f2.t": "Télécommande par téléphone et code d’appairage",
+      "f2.d": "Un code à 4 chiffres suffit pour transformer un téléphone en télécommande légère ; sur un même réseau, la connexion passe en WebRTC direct.",
+      "f3.t": "Passage automatique du débat libre",
+      "f3.d": "Arrêtez un côté et l’autre démarre automatiquement ; quand le temps est écoulé, le passage se fait tout seul — plus besoin de crier « changez de chrono ».",
+      "f4.t": "Période de grâce",
+      "f4.d": "Secondes de grâce configurables, avec deux niveaux de cloche : rappel, puis verrouillage — le tout synchronisé avec le grand écran.",
+      "f5.t": "Cloches graduées et annonces vocales",
+      "f5.d": "Cloches distinctes pour rappel 30 s, temps écoulé et fin obligatoire ; en option, annonces vocales de la phase en cours.",
+      "f6.t": "Modèles de formats et galerie",
+      "f6.d": "Composez librement les phases et les modes de chronométrage ; publiez vos modèles dans la galerie publique pour les réutiliser en un clic. Formats d’exemple préinstallés, notamment BP et Oregon.",
+      "f7.t": "Historique des matchs et revue",
+      "f7.d": "Temps prévu et réel ainsi que dépassements pour chaque phase, avec calcul automatique et export CSV / JSON.",
+      "f8.t": "Interface en trois langues",
+      "f8.d": "中文 / English / Français, avec des noms de phase traduits pour chaque langue.",
+      "f9.t": "PWA et mode hors ligne",
+      "f9.d": "Installation sur le bureau ou l’écran d’accueil ; hors ligne, le chrono continue de fonctionner et se reconnecte automatiquement.",
+      "guide.title": "Démarrer en 3 étapes",
+      "g1.t": "Créez un compte et lancez-vous",
+      "g1.d": "Ouvrez debatetimer.tonyxyz.com/app/ dans le navigateur, créez un compte, puis choisissez un modèle prêt à l’emploi ou composez votre propre format.",
+      "g2.t": "Grand écran + télécommande",
+      "g2.d": "Partagez un lien : le grand écran suit en lecture seule ; appairez votre téléphone comme télécommande, gardez la main en vous déplaçant.",
+      "g3.t": "Revoir le match",
+      "g3.d": "L’historique du match est conservé automatiquement : temps prévu et réel par phase, dépassements d’un coup d’œil ; exportez en CSV pour aller plus loin.",
+      "guide.cta": "Lancer un match maintenant →",
+      "sh.title": "Vous voulez l’auto-héberger ?",
+      "sh.sub": "Un script lance la pile complète (pages + API + MongoDB) sur votre serveur — topologie tout-en-un ou proxy Nginx, pour un réseau interne ou un déploiement privé.",
+      "sh.docs": "Lire le guide d’auto-hébergement →",
+      "footer.stack": "React + Vite + Bun · Express + MongoDB",
+      "footer.app": "Ouvrir l’app",
+      "meta.title": "DebateTimer — Synchro grand écran · Télécommande mobile · Modèles de formats",
+      "meta.description": "Système de chronométrage open source conçu pour le débat en langue chinoise : synchro à la milliseconde sur grand écran, télécommande par téléphone, galerie de formats et historique des matchs pour la revue. Gratuit et open source (MIT), auto-hébergement en une commande.",
+      "langSwitch.label": "Langue",
+      demo: {
+        following: "Diffusion en direct",
+        badgeAff: "AFF",
+        badgeNeg: "NÉG",
+        sideAff: "Pour",
+        sideNeg: "Contre",
+      },
+      stages: ["Discours d’ouverture", "Contre-interrogatoire", "Réplique", "Débat libre", "Discours de clôture"],
     },
   };
 
+  // 语言识别（只在初始化时跑一次）：存过的偏好优先且严格校验；
+  // 没存过 / 存的值不合法时按浏览器语言前缀识别（zh* 中文、fr* 法文、其余英文）。
+  // 识别只是猜测，这里绝不写存储——只有用户点击切换控件才写（§2.1 / §2.2）。
   var lang = "zh";
+  var saved = null;
   try {
-    var saved = localStorage.getItem("dt-site-lang");
-    if (saved === "zh" || saved === "en") lang = saved;
-    else lang = (navigator.language || "").toLowerCase().indexOf("zh") === 0 ? "zh" : "en";
-  } catch (e) { /* storage unavailable — keep zh */ }
+    saved = localStorage.getItem("dt-site-lang");
+  } catch (e) { /* 隐私模式等场景：存储读不了就当没存过，按浏览器语言识别 */ }
+  if (saved === "zh" || saved === "en" || saved === "fr") {
+    lang = saved;
+  } else {
+    var browserLang = (navigator.language || "").toLowerCase();
+    lang = browserLang.indexOf("zh") === 0 ? "zh" : browserLang.indexOf("fr") === 0 ? "fr" : "en";
+  }
 
   function t(key) {
     var dict = I18N[lang];
@@ -157,6 +227,9 @@
     return cur;
   }
 
+  // <html lang> 随语言：中文 zh-CN、英文 en、法文 fr-CA（与应用 locale 文件一致）
+  var HTML_LANGS = { zh: "zh-CN", en: "en", fr: "fr-CA" };
+
   function applyLang() {
     var nodes = document.querySelectorAll("[data-i18n]");
     for (var i = 0; i < nodes.length; i++) {
@@ -164,17 +237,36 @@
       var val = t(key);
       if (val !== key) nodes[i].textContent = val; // t() 支持嵌套键（demo.*）
     }
-    document.documentElement.setAttribute("lang", lang === "zh" ? "zh-CN" : "en");
-    document.getElementById("langToggle").textContent = I18N[lang].langBtn;
+    document.documentElement.setAttribute("lang", HTML_LANGS[lang]);
+    document.title = t("meta.title");
+    var metaDesc = document.querySelector('meta[name="description"]');
+    if (metaDesc) metaDesc.setAttribute("content", t("meta.description"));
+    // 三段式切换控件：无障碍名称随语言、当前项用 aria-pressed 标出；
+    // hidden 在这里去掉——源码里先藏，脚本初始化后才显示（无脚本时页面保持完整中文）
+    if (langSwitch) {
+      langSwitch.setAttribute("aria-label", t("langSwitch.label"));
+      langSwitch.removeAttribute("hidden");
+      for (var j = 0; j < langButtons.length; j++) {
+        langButtons[j].setAttribute("aria-pressed", langButtons[j].getAttribute("data-lang") === lang ? "true" : "false");
+      }
+    }
     buildStations();
     buildClocks();
   }
 
-  document.getElementById("langToggle").addEventListener("click", function () {
-    lang = lang === "zh" ? "en" : "zh";
-    try { localStorage.setItem("dt-site-lang", lang); } catch (e) { /* ignore */ }
-    applyLang();
-  });
+  // 三颗独立按钮：Tab 依次可达，Enter / 空格走原生激活，焦点留在被点的按钮上；
+  // 只有点击才写存储——存下的每个值都是一次明确的人工选择
+  var langSwitch = document.querySelector(".lang-switch");
+  var langButtons = langSwitch ? langSwitch.querySelectorAll("button[data-lang]") : [];
+  for (var b = 0; b < langButtons.length; b++) {
+    (function (btn) {
+      btn.addEventListener("click", function () {
+        lang = btn.getAttribute("data-lang");
+        try { localStorage.setItem("dt-site-lang", lang); } catch (e) { /* ignore */ }
+        applyLang();
+      });
+    })(langButtons[b]);
+  }
 
   /* ======================================================================
      记分牌演示 —— 严格复刻应用行为：

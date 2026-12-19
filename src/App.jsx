@@ -4,6 +4,7 @@ import { AuthProvider } from './context/AuthContext';
 import ProtectedRoute from './components/ProtectedRoute';
 import './styles/App.css';
 import { OfflineBanner } from './components/PwaBits';
+import AnnouncementBanner from './components/AnnouncementBanner';
 
 const TimerControlPage = lazy(() => import('./TimerControlPage'));
 const SettingsPage = lazy(() => import('./DebateSetting'));
@@ -24,6 +25,7 @@ function App() {
             <Router basename={import.meta.env.BASE_URL}>
                 <div className="App">
                     <OfflineBanner />
+                    <AnnouncementBanner />
                     <Suspense fallback={null}>
                         <Routes>
                             <Route path="/login" element={<LoginPage />} />

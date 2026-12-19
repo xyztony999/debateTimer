@@ -77,6 +77,63 @@ export function snapshotBody(overrides = {}) {
     };
 }
 
+// --- R21: site announcement --------------------------------------------------
+
+/**
+ * GET /api/announce/announcement/current with a notice in force — the user
+ * view the banner consumes (no status, no offlineAt, no _id).
+ */
+export function announcementCurrent(overrides = {}) {
+    return {
+        success: true,
+        data: {
+            announcement: {
+                revision: 2,
+                text: 'Server maintenance Dec 25, 8–10 PM.',
+                link: null,
+                level: 'normal',
+                publishedAt: AT_1,
+                ...overrides,
+            },
+        },
+    };
+}
+
+/** The read with nothing in force: never published, withdrawn or auto-offlined. */
+export const NO_ANNOUNCEMENT = { success: true, data: { announcement: null } };
+
+/**
+ * GET /api/announce/announcement/detail — the administrator's view with
+ * status, the derived hint and `lastAction`, the most recent announcement
+ * audit event with its operator's account name (W3); the line is hidden
+ * when a mock leaves `lastAction` out (no event left).
+ */
+export function announcementDetail(overrides = {}) {
+    return {
+        success: true,
+        data: {
+            announcement: {
+                revision: 2,
+                text: announcementCurrent().data.announcement.text,
+                link: null,
+                level: 'normal',
+                publishedAt: AT_1,
+                updatedAt: AT_1,
+                offlineAt: null,
+                status: 'active',
+                withdrawnAt: null,
+                autoOfflinePassed: false,
+                ...overrides,
+            },
+            lastAction: {
+                action: 'announce_published',
+                actor: ADMIN_SELF.username,
+                at: AT_1,
+            },
+        },
+    };
+}
+
 // --- R20: privacy notice, two-step verification, audit log ------------------
 
 /** Pins the interface language before the app boots (the detector reads localStorage first). */
@@ -262,4 +319,10 @@ export async function mockBaseApi(page) {
     await page.route('**/api/auth/totp/status', (route) => route.fulfill({ json: totpStatus() }));
     await page.route('**/api/audit/logs/list**', (route) => route.fulfill({ json: auditPage([]) }));
     await page.route('**/api/audit/logins/list**', (route) => route.fulfill({ json: auditPage([]) }));
+    // The site announcement (R21): nothing in force unless a spec says
+    // otherwise, so the banner stays hidden on every page.
+    await page.route('**/api/announce/announcement/current', (route) =>
+        route.fulfill({ json: NO_ANNOUNCEMENT }));
+    await page.route('**/api/announce/announcement/detail', (route) =>
+        route.fulfill({ json: NO_ANNOUNCEMENT }));
 }

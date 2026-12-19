@@ -2,15 +2,28 @@
 
 | 属性 | 值 |
 |------|-----|
-| 文档 | [api-S-01-auth.md](api-S-01-auth.md) v1.1 |
-| 对比基线 | v1.0（2026-11-11，逆向归档） |
-| 生成日期 | 2026-11-24 |
-| 变更主题 | R20：两步验证（TOTP）、隐私告知与同意、登录后门控、登录类审计事件 |
+| 文档 | [api-S-01-auth.md](api-S-01-auth.md) v1.2 |
+| 对比基线 | v1.1（2026-11-24，R20） |
+| 生成日期 | 2026-12-19（v1.2 行）；2026-11-24（v1.1 行） |
+| 变更主题 | v1.2【R23】：忘记密码两接口与邮箱绑定两接口（新增 4 接口）、ME 自见字段、令牌/邮箱子文档、门控放行 +2、限流三组；v1.1【R20】：两步验证（TOTP）、隐私告知与同意、登录后门控、登录类审计事件 |
 
 ## 变更记录（结构化）
 
 | 版本 | 日期 | 变更类型 | 目标节号 | 摘要 |
 |------|------|---------|---------|------|
+| v1.2 | 2026-12-19 | interface_changed | §4.4「STATUS」 | 【R23 D4 就地修订（D110，v1.2 尚未实现）】响应新增 `mailReady`（boolean）：服务器是否已配置 SMTP（`SMTP_HOST` + `SMTP_FROM` 齐备）。消费方为忘记密码页（password-recovery PageSpec §5.1——据此收起邮件表单，只留管理员通道说明）与设置页「邮箱」卡（S-01-account PageSpec §5.4——据此整体显隐）。选 STATUS 而非 /me：忘记密码页是匿名页，AuthContext 启动拉取 /status 即得，一个字段服务两面。v1.2 其余行（接口、字段、规则）不变 |
+| v1.2 | 2026-12-19 | interface_added | §4.4「PASSWORD-RESET-REQUEST」 | 新增邮件自助重置请求（三段式 `/api/auth/password/request-reset`，匿名、门控放行）：无论账号是否存在、投递成败一律统一成功响应（不泄露存在性）；per-IP 10 次/小时 + per-邮箱 5 次/小时双键限流；命中账号时写 `passwordReset` 子文档并经 P-06 投递重置邮件、审计 `password_reset_email_requested`（只记脱敏地址）；未配置 SMTP 时 503 `EMAIL_UNAVAILABLE` |
+| v1.2 | 2026-12-19 | interface_added | §4.4「PASSWORD-RESET-COMPLETE」 | 新增完成重置（三段式 `/api/auth/password/reset`，匿名持令牌、门控放行、不限流）：条件更新一次完成口令更新 + 清除 `passwordReset` + 清除 `emailPending`（组合防护 I17），销毁该账号全部会话；失败统一 400 `LINK_INVALID`（D106 就地修订：两通道提示合一）；审计 `password_reset_completed`（consent 按所涉账号同意状态） |
+| v1.2 | 2026-12-19 | interface_added | §4.4「EMAIL-REQUEST-VERIFICATION」「EMAIL-VERIFY」 | 新增邮箱绑定/换绑两接口（三段式 `/api/auth/email/*`，会话鉴权、受门控——不入豁免清单 D103）：发起需近期密码证明（沿 TOTP 先例）、唯一性预检 409、per-账号 5 次/小时；完成为候选转正（条件更新 + 部分唯一索引兜底 409）；验证令牌 24 小时单次只存哈希；审计 `email_bind_requested`/`email_bind_completed` |
+| v1.2 | 2026-12-19 | interface_changed | §4.4「ME」 | 响应追加自见字段 `email`（完整地址或 null）与 `emailPending`（候选地址+发起时间或 null）；LOGIN/REGISTER/TOTP 会话响应不追加（D105）；`publicUser` 三字段不变 |
+| v1.2 | 2026-12-19 | field_added | §4.1 | users 新增可选子文档 `email`（归一化地址+验证时间，部分唯一索引）、`emailPending`（候选+令牌哈希+24h）、`passwordReset`（令牌哈希+签发通道+24h）；不建新集合（D92） |
+| v1.2 | 2026-12-19 | rule_added | §1.3、§3.3~§3.5、§4.1 | 设计决策 D17~D25（引用 R23 D92~D102 与 D3 决策 D103~D105）；不变量 I14~I19；门控放行清单 +2（`/api/auth/password/request-reset`、`/api/auth/password/reset` 入 (b) 组；邮箱两接口受门控）；错误码 `EMAIL_FORMAT`/`LINK_INVALID`/`EMAIL_TAKEN`/`EMAIL_UNAVAILABLE`/`PASSWORD_REQUIRED`(复用)/投递失败 500；SMTP 配置探测（HOST+FROM 齐备）与 `isMailReady()` 降级；限流三组 env |
+| v1.2 | 2026-12-19 | state_added | §4.2、§4.3 | 重置令牌状态与邮箱绑定状态两组流转；「密码找回（两通道）」「邮箱绑定/换绑」两个子流程 |
+| v1.2 | 2026-12-19 | enum_added | §3.4 | EP-IDENT-10（passwordResetChannel）、EP-IDENT-11（emailBindAction）入池 enum-pool.md v1.4；EP-AUDIT-01 扩值 23→28（P-04 API v1.2）；邮件语言复用 EP-I18N-01（回退 en，沿 resolveLang 先例） |
+| v1.2 | 2026-12-19 | event_added | §4.5 | PASSWORD-RESET-REQUEST/COMPLETE、EMAIL-REQUEST-VERIFICATION/VERIFY 四个写入点接入 P-04（五事件中的四个；`password_reset_issued` 来自 D-01 A8） |
+| v1.2 | 2026-12-19 | rule_changed | §3.4、§4.4「PASSWORD-RESET-COMPLETE」 | D3 就地修订（D106，PRD §5.11 同步）：完成接口的失效链接提示两通道合一为一句（`LINK_INVALID` 单 message）——令牌未命中时无从区分签发通道 |
+| v1.2 | 2026-12-19 | field_changed | §5.3 | users 新增部分唯一索引 `'email.address'`（一邮箱最多一个账号由数据库兜底，I14）；备份恢复日期还原清单补两处 `expiresAt` 与 `verifiedAt` |
+| v1.1 | 2026-11-24 | interface_added | §4.4「TOTP-VERIFY」「TOTP-RECOVER」 | 新增二次验证接口（三段式 `/api/auth/totp/*`）：口令通过后持预登录凭据提交 6 位动态口令或恢复码，成功才建立会话；每账号 15 分钟 5 次失败，两种方式共用计数；动态口令以 `lastUsedStep` 条件更新防重放，恢复码以 `$pull` 保证一次性 |
 | v1.1 | 2026-11-24 | interface_added | §4.4「TOTP-VERIFY」「TOTP-RECOVER」 | 新增二次验证接口（三段式 `/api/auth/totp/*`）：口令通过后持预登录凭据提交 6 位动态口令或恢复码，成功才建立会话；每账号 15 分钟 5 次失败，两种方式共用计数；动态口令以 `lastUsedStep` 条件更新防重放，恢复码以 `$pull` 保证一次性 |
 | v1.1 | 2026-11-24 | interface_added | §4.4「TOTP-STATUS」「TOTP-SETUP」「TOTP-CONFIRM」「TOTP-DISABLE」 | 新增两步验证管理接口：状态查询、开始绑定（返回 otpauth 链接与 Base32 密钥）、确认绑定（返回一次性恢复码，并让其他设备下线；与登录二次验证共用每账号 15 分钟 5 次的失败计数，口令不匹配返回带 `data.attemptsRemaining` 的 401，达到上限返回 429）、关闭（仅普通用户，需密码）；开启与关闭需「近期密码证明」 |
 | v1.1 | 2026-11-24 | interface_added | §4.4「PRIVACY-NOTICE」「PRIVACY-CONSENT」 | 新增隐私说明读取（三段式 `/api/privacy/notices/current`，按语言下发纯文本）与同意提交（`/api/privacy/consent/accept`，版本不符返回 409 并带 code） |
@@ -28,7 +41,29 @@
 | v1.0 | 2026-11-11 | initial | §4.1 | 账号、会话、注册开关的领域模型与不变量 I1–I6 |
 | v1.0 | 2026-11-11 | initial | §3.4 | 公共规范：3 组枚举、错误码语义表 |
 
-## 逐章对比说明（相对 v1.0）
+## 逐章对比说明（相对 v1.1）
+
+| 章节 | v1.1 | v1.2 | 变化性质 |
+|------|------|------|---------|
+| §1.1 | 追加两步验证、隐私告知、审计事件 | 追加忘记密码两通道与邮箱绑定 | 补充 |
+| §1.2 | R20 边界 | 追加做什么 4 接口与 P-06/D-01 A8 边界、不做什么（解绑/单一服务商对接/SMTP 细节） | 补充 |
+| §1.3 | D8–D16 | 追加 D17–D25 | 新增 |
+| §1.4 | R20 对象与子流程 | 追加 email、emailPending、passwordReset 三个值对象；找回与绑定两个子流程 | 新增 |
+| §1.5 | P-04、D-01 映射 | 追加 P-06 邮件发送、D-01 A8 两行 | 新增 |
+| §3.2 | R20 依赖 | 追加 nodemailer/mailer、SMTP 与限流 env、PUBLIC_ORIGIN | 新增 |
+| §3.3 | 权限矩阵 15 列 | 追加 4 列新接口与门控注 | 扩展 |
+| §3.4 | R20 错误码与枚举 | 错误码增加【R23】10 行；枚举增加 EP-IDENT-10/11；配置项表增 9 行 | 扩展 |
+| §3.5 | 放行清单 7+2 条 | +2（密码两接口入 (b) 组）；邮箱两接口明确受门控 | 修订 |
+| §4.1 | R20 子文档与 I7–I13 | 追加三个子文档表、I14–I19、mailer/resetTokens 领域服务、3 个常量 | 扩展 |
+| §4.2 | 登录与绑定状态 | 追加重置令牌与邮箱绑定两组状态 | 新增 |
+| §4.3 | 两个子流程 | 追加找回与绑定两个子流程 | 修订 |
+| §4.4 | 15 个接口 | 19 个接口；ME 响应变化；新增 4 个接口详情 | 扩展 |
+| §4.5 | R20 审计清单 | 追加【R23】写入点与备份注记 | 补充 |
+| §5.2 | R20 集合操作 | 追加 users 6 行、sessions 1 行 | 扩展 |
+| §5.3 | 3 个索引 | +1（email.address 部分唯一） | 扩展 |
+| §6 | v1.1 九行（含代码阶段修订 2 行） | v1.2 十行（含复查修订 W-2/W-3 一行）+ M 自检更新 | 扩展 |
+
+## 逐章对比说明（相对 v1.0，v1.1 时生成）
 
 | 章节 | v1.0 | v1.1 | 变化性质 |
 |------|------|------|---------|
@@ -54,9 +89,10 @@
 
 | 对方模块 | 衔接内容 | 对方文档 |
 |---------|---------|---------|
-| D-01 权限与用户治理 | 管理员重置他人两步验证（A7），复用本模块导出的 `removeTotp` | D-01 API v1.1 §4.4.2 A7 |
-| P-04 审计日志 | 本模块各写入点调用 `recordAudit`；向其提供 `PRIVACY_NOTICE_VERSION` 供 `consentOf` 使用 | P-04 API §4.4.5 |
-| P-02 接口防护 | 隐私说明接口的按 IP 限流；二次验证的按账号尝试限流 | P-02 API v1.1 §4.4.1 |
+| D-01 权限与用户治理 | 管理员重置他人两步验证（A7），复用本模块导出的 `removeTotp`；【R23】A8 写入本模块的 `passwordReset` 子文档、A9 脚本复用令牌工具与 `destroyUserSessions` | D-01 API v1.2 §4.4.2 A8/A9 |
+| P-04 审计日志 | 本模块各写入点调用 `recordAudit`；向其提供 `PRIVACY_NOTICE_VERSION` 供 `consentOf` 使用；【R23】找回与邮箱四写入点，`maskedAddress` 由本模块 `maskEmail` 生成 | P-04 API v1.2 §4.4.5 |
+| P-02 接口防护 | 隐私说明接口的按 IP 限流；二次验证的按账号尝试限流；【R23】passwordResetRequest（per-IP）、passwordResetEmail（per-邮箱）、emailBind（per-账号）三组限流器 | P-02 API（限流登记见 enum-pool v1.4 EP-PROTECT-01/05） |
+| P-06 邮件发送 | 【R23】PASSWORD-RESET-REQUEST 与 EMAIL-REQUEST-VERIFICATION 调用投递；SMTP 探测驱动邮件面整体收起 | S-01 API v1.2 §1.5、AA v1.4 §2.4.6 |
 | P-03 离线应用壳 | 登录页是 Lighthouse 预算的实际占用页面，二次验证步骤与隐私说明弹窗须按需加载 | R20 §9.6 |
 
 ## 变更类型词汇表

@@ -22,7 +22,14 @@ test('COLLECTIONS backs up the audit log and pre-login state stays out (R20)', (
     // nothing to back up for them — and `users` carries the secret only as
     // ciphertext (see totpCrypto.test.js).
     expect(COLLECTIONS).toContain('audit_logs');
-    expect(COLLECTIONS).toEqual(['configurations', 'users', 'match_logs', 'app_settings', 'audit_logs']);
+    expect(COLLECTIONS).toEqual(['configurations', 'users', 'match_logs', 'app_settings', 'audit_logs', 'announcements']);
+});
+
+test('COLLECTIONS backs up the single announcement (R21)', () => {
+    // The current notice survives a restore; its timestamps are epoch-ms
+    // numbers (no date revival) and the document holds no account ids (no
+    // orphan scrub), so plain backup/restore is enough.
+    expect(COLLECTIONS).toContain('announcements');
 });
 
 test('reviveDeep converts 24-hex owner ids back to ObjectId, leaves data alone', () => {

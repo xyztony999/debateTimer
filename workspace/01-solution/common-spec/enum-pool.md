@@ -2,10 +2,10 @@
 
 | 属性 | 值 |
 |------|-----|
-| 版本 | v1.2 |
+| 版本 | v1.4 |
 | 状态 | 稳定 |
-| 最后更新 | 2026-11-24 |
-| 生成方式 | v1.0 为逆向归档：以现有代码常量为准逐一核对（系统已上线）。v1.2 起新增前瞻设计的枚举，以【R20】标注，来源为设计文档与规划落点，代码阶段实现后回填代码行号 |
+| 最后更新 | 2026-12-19 |
+| 生成方式 | v1.0 为逆向归档：以现有代码常量为准逐一核对（系统已上线）。v1.2 起新增前瞻设计的枚举，以【R20】标注；v1.3 起以【R21】标注；v1.4 起以【R23】标注，来源为设计文档与规划落点，代码阶段实现后回填代码行号 |
 
 ## 1. 文档定位
 
@@ -112,6 +112,26 @@
 | `login_gate` | 登录后的确认页 | 同上「PRIVACY-CONSENT」 |
 
 - 消费：审计事件 `privacy_consented` 的 `detail.channel`。两种渠道写入账号的同意记录结构相同（版本、时间）。
+
+#### EP-IDENT-10 密码重置通道 `passwordResetChannel`【R23】
+
+| 取值 | 含义 | 来源 |
+|------|------|------|
+| `admin` | 管理员签发一次性重置链接（转交给账号持有人） | D-01 API v1.2 A8；S-01 API v1.2 §4.1 |
+| `email` | 已验证邮箱自助请求重置邮件 | S-01 API v1.2 PASSWORD-RESET-REQUEST |
+| `script` | 服务器脚本直接重置口令（不经链接） | `server/scripts/reset-password.js`（规划） |
+
+- 消费：`users.passwordReset.channel` 子文档**只取 `admin`/`email`**（签发通道，`script` 不经链接）；审计事件 `password_reset_completed.detail.channel` 三值都可能（完成时的实际途径）；`password_reset_issued.detail.channel` 恒为 `admin`。
+- 与 EP-IDENT-06（两步验证渠道）是两套语义，不复用编号（common-enums §2 规则 3）。
+
+#### EP-IDENT-11 邮箱绑定动作 `emailBindAction`【R23】
+
+| 取值 | 含义 | 来源 |
+|------|------|------|
+| `bind` | 首次绑定（账号此前无已验证邮箱） | S-01 API v1.2 EMAIL-REQUEST-VERIFICATION |
+| `change` | 更换（账号已有已验证邮箱，旧地址在验证完成前持续有效） | 同上 |
+
+- 消费：审计事件 `email_bind_requested`、`email_bind_completed` 的 `detail.action`；EMAIL-REQUEST-VERIFICATION 的响应 `data.action`。
 
 ### 3.2 计时引擎（EP-TIMER）
 
@@ -388,6 +408,7 @@
 | display | 60 000 ms（1 分钟） | 60 次 | `DISPLAY_RATE_WINDOW_MS` / `DISPLAY_RATE_MAX` | `/api/display` 匿名共享面（SSE 长连接仅在建立时计 1 次） | `server/lib/rateLimits.js:34-39`；挂载 `server/index.js:126`（注释 `:123-125`）；env 样例 `server/.env.example:35-36` |
 | gallery | 60 000 ms（1 分钟） | 120 次 | `GALLERY_RATE_WINDOW_MS` / `GALLERY_RATE_MAX` | `/api/gallery`（匿名浏览与登录复制同桶） | `server/lib/rateLimits.js:42-47`；挂载 `server/index.js:127`；env 样例 `server/.env.example:37-38` |
 | privacy【R20】 | 60 000 ms（1 分钟） | 60 次 | `PRIVACY_RATE_WINDOW_MS` / `PRIVACY_RATE_MAX` | `/api/privacy`（隐私说明读取，匿名） | P-02 API v1.1 §4.4.1 L5；规划落点 `server/lib/rateLimits.js` |
+| passwordResetRequest【R23】 | 3 600 000 ms（1 小时） | 10 次 | `AUTH_PASSWORD_RESET_RATE_WINDOW_MS` / `AUTH_PASSWORD_RESET_RATE_MAX` | `POST /api/auth/password/request-reset`（忘记密码页，匿名） | S-01 API v1.2 §4.4；规划落点 `server/lib/rateLimits.js` |
 
 - **实现语义**：单进程内存滑动窗口，键 `req.ip`（信任代理 1 跳 `server/index.js:41`）；超限返回 **429 + `Retry-After`（秒，向上取整）**，消息 `Too many requests, please retry later`——`server/lib/rateLimit.js:6-44`（核心 `:30-39`）。
 - 各工厂调用一次即独立实例（桶互不共享）：`server/lib/rateLimits.js:4-8` 注释。
@@ -437,6 +458,17 @@
 | 审计分页上限 | 管理员 100 条 / 页；本人 50 条 / 页 | 超出按上限处理 | P-04 PRD §5.5 |
 | 隐私说明版本 | `2026.11.1` | 当前版本常量；同意记录以此为准 | R20 §7 |
 
+#### EP-PROTECT-05 找回与邮箱限流（按键计数）【R23】
+
+| 限流器 | 窗口（默认） | 阈值（默认） | 环境变量覆盖 | 键 | 作用点 | 来源 |
+|--------|-------------|-------------|-------------|-----|--------|------|
+| passwordResetEmail | 3 600 000 ms（1 小时） | 5 次 | `AUTH_PASSWORD_RESET_EMAIL_RATE_WINDOW_MS` / `AUTH_PASSWORD_RESET_EMAIL_RATE_MAX` | 归一化邮箱地址 | `POST /api/auth/password/request-reset`——无论地址是否命中账号都计数，避免通过计数差异探测存在性 | S-01 API v1.2 §4.4 |
+| emailBind | 3 600 000 ms（1 小时） | 5 次 | `EMAIL_BIND_RATE_WINDOW_MS` / `EMAIL_BIND_RATE_MAX` | 账号 id | `POST /api/auth/email/request-verification`（发送验证邮件） | 同上 |
+
+- 与 EP-PROTECT-01（per-IP）、EP-PROTECT-03（per-账号、只计失败）的区别：passwordResetEmail 按**邮箱地址**计请求（防单一地址被邮件轰炸）、emailBind 按账号计请求（发送类，防验证邮件被滥用为骚扰）。
+- PASSWORD-RESET-COMPLETE、EMAIL-VERIFY、D-01 A8 不限流：令牌高熵单次无暴力面；A8 为管理员治理面（S-01 API §4.4 D24）。
+- 内存态，进程重启清零（与既有限流一致）。
+
 ### 3.6 多语言（EP-I18N）
 
 #### EP-I18N-01 界面语言 `lng`
@@ -483,9 +515,19 @@
 | `gallery_unpublished` | 模板下架 | success |
 | `template_deleted_by_admin` | 管理员强制删除模板 | success |
 | `audit_scrubbed` | 账号删除引发的日志清洗 | success |
+| `announce_published`【R21】 | 站内公告发布 | success |
+| `announce_updated`【R21】 | 站内公告修改 | success |
+| `announce_withdrawn`【R21】 | 站内公告撤下 | success |
+| `password_reset_issued`【R23】 | 密码重置链接签发（D-01 A8） | success |
+| `password_reset_email_requested`【R23】 | 邮件自助重置请求命中账号（未命中不写） | success |
+| `password_reset_completed`【R23】 | 口令重置完成（S-01 完成接口 / 服务器脚本） | success |
+| `email_bind_requested`【R23】 | 发起邮箱绑定或换绑（验证邮件发出） | success |
+| `email_bind_completed`【R23】 | 邮箱验证完成（绑定或换绑生效） | success |
 
 - 值全小写、下划线分隔，与既有的 `session_taken`、`heartbeat_timeout` 等取值同一风格。
-- 「本人登录记录」只返回其中五类：`login_succeeded`、`login_failed`、`totp_succeeded`、`totp_failed`、`recovery_code_used`（P-04 PRD §5.5）。
+- 「本人登录记录」返回其中八类（【R23】由五类扩为八类）：`login_succeeded`、`login_failed`、`totp_succeeded`、`totp_failed`、`recovery_code_used`、`password_reset_issued`、`password_reset_completed`、`email_bind_completed`（P-04 PRD §5.5【R23】；`password_reset_email_requested` 与 `email_bind_requested` 为请求类噪声，不进本人视图）。
+- 【R21】公告三事件的 `detail` 白名单为 `level`、`hasLink`、`textLength`、`hasOfflineAt`（`announce_withdrawn` 无专属字段），定义见 P-05 API §4.4.8；不记正文与链接值（P-04 PRD §3.2 负面清单原则）。
+- 【R23】找回与邮箱五事件的 `detail` 白名单：`password_reset_issued` → `channel`（EP-IDENT-10，恒 `admin`）；`password_reset_email_requested` → `maskedAddress`；`password_reset_completed` → `channel`（EP-IDENT-10）；`email_bind_requested`/`email_bind_completed` → `action`（EP-IDENT-11）+ `maskedAddress`。只记脱敏地址不记邮箱全文、不记令牌（明文或哈希）——P-04 PRD §3.2/§3.4 负面清单；失败侧不设事件（R23 D98）。
 
 #### EP-AUDIT-02 审计结果 `auditResult`
 
@@ -503,6 +545,25 @@
 
 - 消费：`login_failed.detail.reason`。`invalid_credentials` 在审计日志里也不区分「账号不存在」与「口令错误」，因为服务端走的是同一条短路路径。
 
+### 3.8 站内公告（EP-ANN）【R21】
+
+#### EP-ANN-01 公告级别 `announceLevel`
+
+| 取值 | 含义 | 来源 |
+|------|------|------|
+| `normal` | 普通公告，横幅常规配色 | P-05 PRD §5.5；仅影响横幅配色，不影响行为与权限 |
+| `important` | 重要公告，横幅醒目配色（如警告色条，色值代码阶段按 MUI 主题定） | 同上 |
+
+#### EP-ANN-02 公告状态 `announceStatus`
+
+| 取值 | 含义 | 来源 |
+|------|------|------|
+| `active` | 生效中（是否对用户可见还需过自动下线的读取时推导） | P-05 PRD §6；存储状态 |
+| `withdrawn` | 已撤下（`withdrawnAt` 非空；只能被下一次发布替换） | 同上 |
+
+- 消费：`announcements.status` 字段与管理端视图；用户端不感知 status（不可见公告一律等价于无公告）。
+- 「已自动下线」是读取时派生提示，不是本枚举的取值（P-05 PRD §5.2）。
+
 ## 4. 附：客户端本地存储键（常量池）
 
 | 键 | 含义 | 来源 |
@@ -512,6 +573,8 @@
 | `timer.session.selfHost` | host 角色记忆 | `src/timer/useTimerSessionSync.js:11` |
 | `timer.session.lastRemote` | remote 角色记忆 | `src/timer/useTimerSessionSync.js:16` |
 | `默认配置`（DEFAULT_CONFIGURATION_NAME） | 缺省模板名 | `src/config/configConstants.js:2` |
+| `announce.dismissedRevision`【R21】 | 本机已关闭公告的 revision（横幅关闭只记本机，服务端无关闭接口） | 规划落点：横幅组件（D4）；契约见 P-05 API §4.4.3 |
+| `email.promptDismissed`【R23】 | 本机已关闭「绑定邮箱」引导提示的标记（提示一次、可关闭，不产生账号数据；已绑定邮箱不再提示） | 规划落点：设置页（S-01-account PageSpec 增量，D4）；决策 R23 D97 |
 
 ## 5. 与 AA 模块编码的覆盖对照
 
@@ -519,21 +582,24 @@
 |--------|---------|
 | C-01 比赛计时 | EP-TIMER-01~07 |
 | C-02 大屏同步与远程控制 | EP-SESSION-01~11 |
-| S-01 账号与准入 | EP-IDENT-01~03；【R20】EP-IDENT-05~09、EP-PROTECT-03/04 |
+| S-01 账号与准入 | EP-IDENT-01~03；【R20】EP-IDENT-05~09、EP-PROTECT-03/04；【R23】EP-IDENT-10/11、EP-AUDIT-01（找回与邮箱事件）、EP-PROTECT-01/05（passwordResetRequest、emailBind）、EP-I18N-01（邮件语言） |
 | S-02 赛制模板管理 | EP-CONFIG-01~05 |
 | S-03 模板广场 | EP-CONFIG-06~07、EP-IDENT-01（下架鉴权）；【R20】EP-AUDIT-01（发布与下架事件） |
 | S-04 比赛记录与复盘 | EP-TIMER-01/04/06（记录字段复用）、EP-PROTECT-02（载荷配额） |
-| D-01 权限与用户治理 | EP-IDENT-01/03；【R20】EP-AUDIT-01（治理事件）、EP-IDENT-06（两步验证重置渠道） |
+| D-01 权限与用户治理 | EP-IDENT-01/03；【R20】EP-AUDIT-01（治理事件）、EP-IDENT-06（两步验证重置渠道）；【R23】EP-IDENT-10（A8 签发渠道、脚本通道）、EP-AUDIT-01（password_reset_issued） |
 | D-02 系统配置 | EP-IDENT-02（app_settings）、EP-CONFIG-05；【R20】EP-AUDIT-01（开关变更事件） |
 | P-01 实时通道 | EP-SESSION-02（SSE 帧）、EP-PROTECT-01（display 窗口） |
-| P-02 接口防护 | EP-PROTECT-01/02；【R20】EP-PROTECT-03 |
+| P-02 接口防护 | EP-PROTECT-01/02；【R20】EP-PROTECT-03；【R23】EP-PROTECT-05（限流器登记） |
 | P-03 离线壳 | 无业务枚举（纯技术，不入池） |
-| P-04 审计日志【R20】 | EP-AUDIT-01~03、EP-PROTECT-04（留存天数与分页上限） |
+| P-04 审计日志【R20】 | EP-AUDIT-01~03、EP-PROTECT-04（留存天数与分页上限）；【R23】EP-IDENT-10/11（detail 校验） |
+| P-05 站内公告【R21】 | EP-ANN-01/02、EP-AUDIT-01（公告发布/修改/撤下三事件） |
 
 ## 更新记录
 
 | 版本 | 日期 | 更新说明 |
 |------|------|---------|
+| v1.4 | 2026-12-19 | R23 前瞻设计枚举入池（均标注【R23】）：新增 EP-IDENT-10（密码重置通道 admin/email/script——`passwordReset.channel` 子文档只取 admin/email）、EP-IDENT-11（邮箱绑定动作 bind/change）；EP-AUDIT-01 由 23 值扩至 28 值（password_reset_issued、password_reset_email_requested、password_reset_completed、email_bind_requested、email_bind_completed，detail 白名单与负面清单注记随行——只记脱敏地址不记令牌与邮箱全文）；EP-PROTECT-01 增 passwordResetRequest 限流器一行、新增 EP-PROTECT-05（找回与邮箱按键限流：per-邮箱 5/h、per-账号 5/h）；§4 本地存储键增 `email.promptDismissed`（绑定引导提示关闭只记本机）；§5 覆盖对照更新 S-01/D-01/P-02/P-04 四行 |
+| v1.3 | 2026-12-19 | R21 前瞻设计枚举入池（均标注【R21】）：新增 §3.8 站内公告域 EP-ANN-01（公告级别 normal/important，仅影响配色）、EP-ANN-02（公告状态 active/withdrawn）；EP-AUDIT-01 由 20 值扩至 23 值（announce_published/updated/withdrawn，detail 白名单见 P-05 API §4.4.8）；§4 本地存储键增 `announce.dismissedRevision`（横幅关闭只记本机）；§5 覆盖对照增 P-05 一行 |
 | v1.2 | 2026-11-24 | R20 前瞻设计枚举入池（均标注【R20】）：新增 EP-IDENT-05~09（二次验证方式、两步验证渠道、登录后待办步骤、登录结果状态、同意渠道）、EP-AUDIT-01~03（审计事件类型 20 个取值、审计结果、登录失败原因）并新增 AUDIT 域、EP-PROTECT-03（两步验证按账号尝试限流）、EP-PROTECT-04（两步验证、隐私说明与审计留存参数）；EP-PROTECT-01 增 privacy 限流器一行；§5 覆盖对照同步 |
 | v1.1 | 2026-11-11 | （补记）全量补档轮 Gate 1 的 W-2 处置增补 4 个派生枚举：EP-IDENT-04 `source`、EP-CONFIG-08 `visibilityState`、EP-SESSION-12 `rtcState`、EP-SESSION-13 `reportFailure`。INDEX 当时已登记为 v1.1，但本文件的版本头与更新记录未同步，此处补齐 |
 | v1.0 | 2026-11-11 | 初始生成：逆向归档现有代码常量，6 域 32 组枚举/配额全部逐条核对源文件行号；未登记任何代码中不存在的取值 |

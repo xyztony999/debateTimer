@@ -1,0 +1,52 @@
+# P-04 审计日志 API 设计 · 变更摘要
+
+| 属性 | 值 |
+|------|-----|
+| 文档 | [api-P-04-audit.md](api-P-04-audit.md) v1.2 |
+| 对比基线 | v1.1（2026-12-19，R21 扩值） |
+| 生成日期 | 2026-12-19（v1.2 行）；2026-12-19（v1.1 行） |
+| 变更主题 | v1.2【R23】：事件类型白名单随忘记密码轮扩值（23→28）、本人可见类型扩围与脱敏例外（两个查询接口响应结构零变更） |
+
+## 变更记录（结构化）
+
+| 版本 | 日期 | 变更类型 | 目标节号 | 摘要 |
+|------|------|---------|---------|------|
+| v1.2 | 2026-12-19 | enum_value_added | §3.4、§4.1.4、§4.1.6、§4.4.2 | EP-AUDIT-01 由 23 值扩至 28 值：新增 `password_reset_issued`（D-01 A8）、`password_reset_email_requested`（S-01，未命中账号不写）、`password_reset_completed`（S-01 完成 + A9 脚本）、`email_bind_requested`、`email_bind_completed`（均 success 类，失败侧不设事件——高熵令牌无暴力面，R23 D98）。`AUDIT_DETAIL_KEYS` 相应增加四行（`maskedAddress`、`action` 白名单见 PRD §3.3 #21~#25；`channel` 键扩值）；`FIELD_VALIDATORS` 相应增加 `maskedAddress`（脱敏格式）、`action`（EP-IDENT-11）校验器，`channel` 校验器取值域扩为 EP-IDENT-06 ∪ EP-IDENT-10。新增枚举 EP-IDENT-10/11 入池 enum-pool.md v1.4 |
+| v1.2 | 2026-12-19 | rule_changed | §4.1.4、§4.1.6、§4.4.4 | `AUDIT_SELF_TYPES` 由 5 类扩至 8 类（+`password_reset_issued`、`password_reset_completed`、`email_bind_completed`；`password_reset_email_requested` 与 `email_bind_requested` 为请求类噪声不进本人视图）；AUDIT-LOGINS 的 IP 脱敏规则增例外——`password_reset_issued` 为 success 但 IP 属操作者（管理员），按 failure 规则脱敏；IP 记录策略增五个新情境（忘记密码页匿名请求按 `anonymous_attempt`——页面表单前有事前告知；邮件链接完成按所涉账号同意状态；脚本 `system`；签发取管理员同意状态）。两个查询接口的请求与响应结构零变更 |
+| v1.1 | 2026-12-19 | enum_value_added | §3.4、§4.1.6 | EP-AUDIT-01 由 20 值扩至 23 值：新增 `announce_published`、`announce_updated`、`announce_withdrawn`（均 success 类）。`AUDIT_DETAIL_KEYS` 相应增加三行——前两类的 detail 白名单为 `level`、`hasLink`、`textLength`、`hasOfflineAt`，`announce_withdrawn` 无专属字段；`FIELD_VALIDATORS` 相应增加 `level`（EP-ANN-01）、`hasLink`/`hasOfflineAt`（布尔）、`textLength`（非负整数）四个校验器。扩展由 P-05 模块声明与调用（P-05 API §4.4.8），本模块的两个查询接口、写入器契约（§4.4.2）与清洗子流程不变 |
+| v1.0 | 2026-11-24 | initial | §4.4、§4.3 | R20 新增：写入器契约、AUDIT-LIST / AUDIT-LOGINS 两个只读查询、账号删除清洗与备份恢复孤儿清洗、5 个索引 |
+
+## 逐章对比说明（相对 v1.1）
+
+| 章节 | v1.1 | v1.2 | 变化性质 |
+|------|------|------|---------|
+| §3.4 | 枚举表记 EP-AUDIT-01「23 个取值」 | 改记「28 个取值」并指向 PRD §3.3 #21~#25；新增 EP-IDENT-10/11 两行 | 补充 |
+| §4.1.4 | IP 策略六行情境 | 增【R23】五情境表（匿名请求/邮件链接完成/脚本/绑定本人/签发） | 补充 |
+| §4.1.5 | 服务表六行 | 增 `maskEmail(address)` 一行（实现在 S-01 侧 `resetTokens.maskEmail`，调用点写入前脱敏） | 补充 |
+| §4.1.6 | `AUDIT_EVENT_TYPES` 记 23 值、`AUDIT_SELF_TYPES` 5 类 | 改记 28 值、8 类；`AUDIT_DETAIL_KEYS` 注记 `maskedAddress`/`action` | 补充 |
+| §4.4.2 | detail 校验器无 `maskedAddress`/`action` | 校验器扩展与 `channel` 取值域并集说明 | 补充 |
+| §4.4.4 | 本人视图 5 类、成功事件 IP 完整 | 8 类 + `password_reset_issued` 脱敏例外 + `detail.maskedAddress`/`channel`/`action` 说明 | 修订 |
+| §4.4.5 | 事件源 24 行 | 增【R23】6 行（S-01 四写入点 + D-01 A8 + A9 脚本） | 补充 |
+| 其余各章 | — | 不变（接口路径、请求/响应结构、不变量、错误码、索引均未动） | 无 |
+
+## 与其他模块的衔接
+
+| 对方模块 | 衔接内容 | 对方文档 |
+|---------|---------|---------|
+| P-05 站内公告 | 三个写接口在业务写入成功后调用 `recordAudit`；写入器白名单与校验器的扩值由本模块文件承载 | P-05 API v1.0 §4.4.8 |
+| S-01 账号与准入 | 【R23】四个写入点（PASSWORD-RESET-REQUEST/COMPLETE、EMAIL-REQUEST-VERIFICATION/VERIFY）调用 `recordAudit`；`maskedAddress` 由其 `maskEmail` 生成 | S-01 API v1.2 §4.4 |
+| D-01 权限与用户治理 | 【R23】A8 签发与 A9 脚本两个写入点调用 `recordAudit` | D-01 API v1.2 §4.5 |
+| SP-12（选择池） | 管理端「事件类型」筛选下拉的选项随 EP-AUDIT-01 扩至 28 值，【R23】新增 `recovery`（找回与邮箱）分组 | select-pool.md v1.3 SP-12 |
+
+## 变更类型词汇表
+
+| 变更类型 | 含义 | 需要目标节号 |
+|---------|------|------------|
+| `initial` | 首次生成 | 否 |
+| `interface_added` / `interface_changed` / `interface_removed` | 接口增删改 | 是 |
+| `enum_added` / `enum_value_added` / `enum_value_changed` | 枚举增删改 | 是 |
+| 其余 | 同引擎 d3-api 分册词汇表 | 是 |
+
+## 版本号规则
+
+次版本（+0.1）随接口契约变化递增；wire 结构出现语义不兼容的变化时升主版本。v1.1 与 v1.2 都是查询值域扩展（新增枚举值）与读取规则补注，响应结构不变，按次版本登记。

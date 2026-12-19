@@ -52,6 +52,9 @@ import { formatDateTime } from './utils/dateTime';
 // Only the admin page shows the audit log: it is downloaded when the page is
 // opened, not with the timer or the sign-in page.
 const AuditLogCard = lazy(() => import('./components/admin/AuditLogCard'));
+// Same for the announcement card (R21): a notice is written rarely, but the
+// card still loads only when an administrator opens this page.
+const AnnouncementCard = lazy(() => import('./components/admin/AnnouncementCard'));
 
 export default function AdminPage() {
     const navigate = useNavigate();
@@ -490,6 +493,9 @@ export default function AdminPage() {
 
                     <Suspense fallback={null}>
                         <AuditLogCard />
+                    </Suspense>
+                    <Suspense fallback={null}>
+                        <AnnouncementCard />
                     </Suspense>
                 </Stack>
             </Container>

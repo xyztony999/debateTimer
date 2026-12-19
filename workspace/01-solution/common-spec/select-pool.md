@@ -2,10 +2,10 @@
 
 | 属性 | 值 |
 |------|-----|
-| 版本 | v1.1 |
+| 版本 | v1.3 |
 | 状态 | 稳定 |
-| 最后更新 | 2026-11-24 |
-| 上游 | enum-pool.md v1.2（业务枚举）；本册只登记**下拉/选择器类可选项**（id + 三语标签 + 消费组件） |
+| 最后更新 | 2026-12-19 |
+| 上游 | enum-pool.md v1.4（业务枚举）；本册只登记**下拉/选择器类可选项**（id + 三语标签 + 消费组件） |
 
 ## 1. 文档定位
 
@@ -125,8 +125,8 @@
 
 | 维度 | 内容 |
 |------|------|
-| 选项 id | EP-AUDIT-01 的 20 个取值，外加「全部」（不传 `type`） |
-| 分组 id 与顺序 | `auth`（认证与两步验证）：`registered`、`login_succeeded`、`login_failed`、`totp_succeeded`、`totp_failed`、`recovery_code_used`、`totp_bound`、`totp_unbound`、`totp_reset`；`privacy`（隐私说明）：`privacy_consented`；`account`（账号治理）：`user_created`、`role_changed`、`status_changed`、`password_reset`、`user_deleted`；`content`（设置与内容）：`registration_setting_changed`、`gallery_published`、`gallery_unpublished`、`template_deleted_by_admin`；`audit`（审计）：`audit_scrubbed` |
+| 选项 id | EP-AUDIT-01 的 28 个取值（【R21】增 3 个公告事件；【R23】增 5 个找回与邮箱事件），外加「全部」（不传 `type`） |
+| 分组 id 与顺序 | `auth`（认证与两步验证）：`registered`、`login_succeeded`、`login_failed`、`totp_succeeded`、`totp_failed`、`recovery_code_used`、`totp_bound`、`totp_unbound`、`totp_reset`；`privacy`（隐私说明）：`privacy_consented`；`account`（账号治理）：`user_created`、`role_changed`、`status_changed`、`password_reset`、`user_deleted`；`content`（设置与内容）：`registration_setting_changed`、`gallery_published`、`gallery_unpublished`、`template_deleted_by_admin`；`announce`（站内公告）【R21】：`announce_published`、`announce_updated`、`announce_withdrawn`；`recovery`（找回与邮箱）【R23】：`password_reset_issued`、`password_reset_email_requested`、`password_reset_completed`、`email_bind_requested`、`email_bind_completed`；`audit`（审计）：`audit_scrubbed` |
 | 文案键 | `audit.event.<取值>`、`audit.eventGroup.<分组 id>`（三语，取值见 admin-page PageSpec v1.1 §4.6） |
 | 消费组件 | admin-page PageSpec v1.1 §4.6 审计日志卡的「事件类型」下拉（单选） |
 
@@ -153,5 +153,7 @@
 
 | 版本 | 日期 | 更新说明 |
 |------|------|---------|
+| v1.3 | 2026-12-19 | R23：SP-12 选项随 EP-AUDIT-01 扩值 23 → 28，新增 `recovery` 分组（`password_reset_issued`、`password_reset_email_requested`、`password_reset_completed`、`email_bind_requested`、`email_bind_completed`，文案键沿用 `audit.event.<取值>` 三语）；其余组未变 |
+| v1.2 | 2026-12-19 | R21：SP-12 选项随 EP-AUDIT-01 扩值 20 → 23，新增 `announce` 分组（`announce_published`、`announce_updated`、`announce_withdrawn`，文案键沿用 `audit.event.<取值>` 三语）；其余组未变 |
 | v1.1 | 2026-11-24 | R20：新增 SP-12 审计事件类型筛选、SP-13 审计结果筛选（选项 id 即 EP-AUDIT-01、EP-AUDIT-02 的 wire 值）；前 11 组未变 |
 | v1.0 | 2026-11-11 | 初始生成：11 组选择池全部核对源文件（选项集/文案/消费组件/落点），三语标签逐一比对 locale 词条 |

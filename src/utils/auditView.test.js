@@ -11,9 +11,9 @@ import {
 } from './auditView.js';
 
 describe('audit event types', () => {
-    it('lists the twenty server event types exactly once each', () => {
-        expect(AUDIT_EVENT_TYPES).toHaveLength(20);
-        expect(new Set(AUDIT_EVENT_TYPES).size).toBe(20);
+    it('lists the twenty-three server event types exactly once each', () => {
+        expect(AUDIT_EVENT_TYPES).toHaveLength(23);
+        expect(new Set(AUDIT_EVENT_TYPES).size).toBe(23);
         for (const group of AUDIT_EVENT_GROUPS) {
             for (const type of group.types) {
                 expect(AUDIT_EVENT_TYPES).toContain(type);
@@ -21,8 +21,9 @@ describe('audit event types', () => {
         }
     });
 
-    it('keeps the five groups in display order', () => {
-        expect(AUDIT_EVENT_GROUPS.map((group) => group.id)).toEqual(['auth', 'privacy', 'account', 'content', 'audit']);
+    it('keeps the six groups in display order', () => {
+        expect(AUDIT_EVENT_GROUPS.map((group) => group.id))
+            .toEqual(['auth', 'privacy', 'account', 'content', 'announce', 'audit']);
     });
 });
 

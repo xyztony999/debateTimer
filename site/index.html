@@ -28,7 +28,12 @@
         <a href="#selfhost" data-i18n="nav.selfhost">自部署</a>
         <a href="https://github.com/xyztony999/debateTimer" target="_blank" rel="noopener">GitHub</a>
         <a class="btn btn-primary btn-sm" href="/app/" target="_blank" rel="noopener" data-i18n="nav.app">打开应用</a>
-        <button id="langToggle" class="lang-toggle" type="button" aria-label="Switch language">EN</button>
+        <!-- 三段式语言切换：源码带 hidden，脚本初始化时移除；无脚本时页面保持完整中文 -->
+        <div class="lang-switch" role="group" aria-label="语言" hidden>
+          <button type="button" data-lang="zh" aria-pressed="true">中</button>
+          <button type="button" data-lang="en" aria-pressed="false">EN</button>
+          <button type="button" data-lang="fr" aria-pressed="false">FR</button>
+        </div>
       </div>
     </div>
   </nav>

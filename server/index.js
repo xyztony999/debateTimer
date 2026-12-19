@@ -11,6 +11,7 @@ import { createSseHub } from './lib/sseHub.js';
 import { createTimerSessionRegistry } from './lib/timerSessions.js';
 import { createDisplayRateLimiter, createGalleryRateLimiter, createPrivacyRateLimiter } from './lib/rateLimits.js';
 import { createAdminRouter } from './routes/admin.js';
+import { createAnnouncementsRouter } from './routes/announcements.js';
 import { createAuditRouter } from './routes/audit.js';
 import { createAuthRouter } from './routes/auth.js';
 import { createConfigurationsRouter } from './routes/configurations.js';
@@ -79,6 +80,11 @@ async function start() {
     // event expires 184 days after it was written. New collection — starts
     // empty; nothing in the existing collections is migrated or rewritten.
     const auditLogs = db.collection('audit_logs');
+    // Sitewide announcement (R21, module P-05): at most one document with the
+    // fixed _id 'current', so the default index is enough. Timestamps are
+    // epoch-ms numbers, so restores need no date revival and the document
+    // holds no account ids (included in scripts/backup.js COLLECTIONS).
+    const announcements = db.collection('announcements');
 
     await db.command({ ping: 1 });
 
@@ -174,6 +180,15 @@ async function start() {
         auditLogs,
     }));
     app.use('/api/audit', createAuditRouter({ auditLogs, users, requireAuth, requireAdmin }));
+    // Announcement reads and the three admin actions; mounted behind the same
+    // gate middleware as /api/audit — none of these paths is gate-exempt.
+    app.use('/api/announce', createAnnouncementsRouter({
+        announcements,
+        requireAuth,
+        requireAdmin,
+        auditLogs,
+        users,
+    }));
 
     // All-stack self-hosted mode: after every API route, serve the frontend
     // build with an SPA fallback. Unknown /api paths stay JSON 404s.

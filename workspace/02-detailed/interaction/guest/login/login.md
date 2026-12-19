@@ -2,15 +2,15 @@
 
 | 属性 | 值 |
 |------|-----|
-| 文档性质 | v1.0 部分为逆向归档：如实反映现有实现。v1.1 增量以【R20】标注，属前瞻设计，待代码阶段实现 |
-| 版本 | v1.1 |
-| 状态 | 稳定（v1.0）+ 设计稿（v1.1 增量） |
-| 最后更新 | 2026-11-24 |
-| 用户类型 | 访客（主角色，FL §2.4.1.1「账号注册」+ 登录入口）；注册用户/管理员为次角色（同一页面登录，FL §2.2.1.1） |
-| 覆盖页面 | `/login` 登录页（src/LoginPage.jsx，登录/注册双模式单表单）+ AuthShell 氛围壳（src/components/AuthShell.jsx）；【R20】页面内的隐私说明弹窗与二次验证步骤 |
-| 上游依据 | FL v1.2 §2.4.1.1 / §2.2.1.1；AA v1.2 §2.2.1.1 / §2.2.1.2 / §2.2.1.3 / §2.2.1.4 / §2.2.1.5；API 文档 api-S-01-auth.md v1.1（STATUS/REGISTER/LOGIN/LOGOUT/ME/TOTP-VERIFY/TOTP-RECOVER/PRIVACY-NOTICE）；隐私说明正文草稿见 R20 §7 |
+| 文档性质 | v1.0 部分为逆向归档：如实反映现有实现。v1.1 增量以【R20】标注、v1.2 增量以【R23】标注，均属前瞻设计，待代码阶段实现 |
+| 版本 | v1.2 |
+| 状态 | 稳定（v1.0）+ 设计稿（v1.1【R20】已实现未发布；v1.2【R23】待代码阶段实现） |
+| 最后更新 | 2026-12-19 |
+| 用户类型 | 访客（主角色，FL §2.4.1.1「账号注册」+ 登录入口；【R23】FL v1.4 §2.4.1.1「密码找回」入口）；注册用户/管理员为次角色（同一页面登录，FL §2.2.1.1） |
+| 覆盖页面 | `/login` 登录页（src/LoginPage.jsx，登录/注册双模式单表单）+ AuthShell 氛围壳（src/components/AuthShell.jsx）；【R20】页面内的隐私说明弹窗与二次验证步骤；【R23】页面内新增「忘记密码？」链接（指向 `/forgot-password`）——忘记密码页与重置完成页是两个独立路由，规格在新建的 password-recovery PageSpec（判定理由见其 §1.2），本册只登记入口与跳转 |
+| 上游依据 | FL v1.4 §2.4.1.1 / §2.2.1.1；AA v1.4 §2.2.1.1~§2.2.1.5 / §2.2.1.7；API 文档 api-S-01-auth.md v1.2（STATUS/REGISTER/LOGIN/LOGOUT/ME/TOTP-VERIFY/TOTP-RECOVER/PRIVACY-NOTICE）；【R23】S-01 PRD v1.2 §5.11/§5.12；隐私说明正文草稿见 R20 §7 |
 | 实现锚点 | src/LoginPage.jsx、src/components/AuthShell.jsx、src/context/AuthContext.jsx、src/services/authService.js、src/utils/authCopy.js、src/App.jsx |
-| 交互确认方式 | d4 分册 Step 4 七项确认在本流水线运行中无交互用户，v1.0 以「逐项对代码核对」替代；v1.1 的【R20】增量依据用户已裁定的决策（R20 D44、D46、D50）与 S-01 PRD v1.1 §5.5、§5.6，确认记录见 §8.0 |
+| 交互确认方式 | d4 分册 Step 4 七项确认在本流水线运行中无交互用户，v1.0 以「逐项对代码核对」替代；v1.1 的【R20】增量依据用户已裁定的决策（R20 D44、D46、D50）与 S-01 PRD v1.1 §5.5、§5.6；v1.2 的【R23】增量依据用户裁定 D83 与决策 D94/D108（密码恢复独立成册），确认记录见 §8.0 |
 
 > 组件命名说明：本栈（react-vite-web）无 Scm* 组件映射（📎 vue3-engine 参考实现）；页面为 MUI 函数组件 + hooks（profiles/react-vite-web/skills/frontend-specs/SKILL.md）。
 >
@@ -38,6 +38,7 @@
 | 【R20】openPrivacyNotice | 「隐私说明」入口（位于表单之前）；注册模式勾选框标签内的链接 | GET /api/privacy/notices/current?lng=<界面语言>（PRIVACY-NOTICE，匿名，按 IP 限流） | privacyService.getNotice（新增） | 隐私说明弹窗（按需加载的组件） |
 | 【R20】verifyTotp | 二次验证步骤的主按钮（输入 6 位动态口令） | POST /api/auth/totp/verify（S-01 TOTP-VERIFY） | authService.verifyTotp（新增） | 二次验证步骤（按需加载的组件） |
 | 【R20】recoverWithCode | 二次验证步骤切换到恢复码后的主按钮 | POST /api/auth/totp/recover（S-01 TOTP-RECOVER） | authService.recoverWithCode（新增） | 同上 |
+| 【R23】gotoForgotPassword | 密码输入框下方的「忘记密码？」链接 | 无接口——路由跳转 `/forgot-password`（忘记密码页规格在 password-recovery PageSpec §5.1；判定为独立 PageSpec 的理由见其 §1.2，决策 D108） | —（`navigate('/forgot-password')`，保留 `?next=` 不传递——找回流程结束统一回登录页） | 密码框下方 |
 
 成功后置行为：login/register 成功 → `setUser(result.data)` + `refreshStatus()`（AuthContext）→ 若 `user.pending` 为空，LoginPage 因 `user` 置真重渲染为 `<Navigate to={safeNextPath(searchParams.get('next'))} replace>`；【R20】若 `user.pending` 非空，改为跳转 `/gate?next=<同一 next 参数>`，由引导页接手（S-01-account PageSpec §4）。状态请求带 `skipAuthRedirect` 标记，401 不触发 axios 拦截器跳转（authService.js；apiClient.js），登录页不会循环重定向。
 
@@ -56,6 +57,7 @@
 | 【R20】EP-IDENT-07 `authGate` | enum-pool.md EP-IDENT-07 | `user.pending` 非空即跳转引导页 |
 | i18n 词条组（既有） | src/locales/{zh-Hans,en,fr-CA}.json | `auth.loginTitle`/`registerTitle`/`firstUserTitle`/`loginSubtitle`/`registerSubtitle`/`firstUserSubtitle`/`username`/`password`/`usernameHint`/`passwordHint`/`login`/`register`/`failed`/`haveAccount`/`needAccount`/`registrationClosed`；`timer.title`、`timer.darkDark/darkLight` |
 | 【R20】i18n 词条组（新增） | 同上三个语言文件 | `auth.privacy*`、`auth.totp.*`、`privacy.*`，取值见 §5.5、§5.6 |
+| 【R23】i18n 词条组（新增） | 同上三个语言文件 | `auth.forgotPassword`，取值见 §5.7 末表；【R23】STATUS 响应的 `mailReady`（api-S-01-auth.md v1.2 §4.4，就地修订）本页不直接消费——忘记密码页消费它（password-recovery PageSpec §5.1） |
 
 下拉数据源（d4 §3.6 对照）：本页无下拉/字典接口消费。
 
@@ -162,7 +164,22 @@ status 的 Context 缺省值为 `{hasUsers:true, registrationOpen:false}`，`/ap
 | `auth.totp.invalidRecovery` | 恢复码不正确或已使用，还可尝试 {{count}} 次。 | Incorrect or already-used recovery code. {{count}} attempts left. | Code de récupération incorrect ou déjà utilisé. {{count}} tentatives restantes. |
 | `auth.totp.tooMany` | 尝试次数过多，请在 {{minutes}} 分钟后重新登录。 | Too many attempts. Sign in again in {{minutes}} minutes. | Trop de tentatives. Reconnectez-vous dans {{minutes}} minutes. |
 
+【R23】新增 1 键：
+
+| 键 | zh-Hans | en | fr-CA |
+|----|---------|----|-------|
+| `auth.forgotPassword` | 忘记密码？ | Forgot password? | Mot de passe oublié ? |
+
 文案遵循 frontend-rules R6：直白说清结果与下一步，不用感叹号，不堆砌 emoji，不直出系统术语。
+
+### 5.8 【R23】「忘记密码？」入口
+
+| # | 项 | 值 |
+|---|----|----|
+| FX-084 | 位置与形态 | 登录模式下密码输入框与主按钮之间的一行：`Button variant="text" size="small"` 文字链接 `auth.forgotPassword`，居中。仅登录模式显示（注册模式不显示——注册中的用户不存在找回问题）。不做邮箱输入，不做内嵌流程 |
+| FX-085 | 行为 | 点击 → `navigate('/forgot-password')`（Action `gotoForgotPassword`，§2）。忘记密码页与重置完成页的完整规格在 password-recovery PageSpec（新建 PageSpec 的判定理由见其 §1.2，决策 D108） |
+| FX-086 | 恒显条件 | 该链接**恒显**（不做按 `mailReady` 的条件隐藏）：SMTP 未配置时忘记密码页仍然开放——管理员签发的重置链接照常可用，页面只收起邮件表单（password-recovery PageSpec §5.1 降级规则） |
+| FX-087 | 与模式切换的关系 | 切换到注册模式时该链接随之隐藏；切回登录模式恢复。进入二次验证步骤时整卡替换为步骤视图，链接不参与 |
 
 ## 6. 详情页（FX-113~121）
 
@@ -175,7 +192,7 @@ status 的 Context 缺省值为 `{hasUsers:true, registrationOpen:false}`，`/ap
 | FX-122 | 路由声明 | `/login` → `React.lazy(() => import('./LoginPage'))`，**无守卫包裹**（src/App.jsx） |
 | FX-123 | 深链回跳 | 支持任意公共/业务路径携 `?next=` 进入：`safeNextPath` 白名单——仅接受以单个 `/` 开头的站内路径，拒绝空值、外链与 `//` 开头，非法回落 `/`；成功后 `<Navigate replace>` 跳转。【R20】该函数需被引导页复用，代码阶段把它从 LoginPage 提到 `src/utils/`（纯函数，带既有行为的单测） |
 | FX-124 | 入口 | ① axios 401 拦截器：非公共路径任一业务请求 401 → `window.location.assign('/login?next=…')` ② ProtectedRoute 未登录重定向（含 `/admin`）③ 登出后显式跳转 ④ URL 直达。【R20】二次验证接口的调用带 `skipAuthRedirect`，其 401 不会触发拦截器跳转 |
-| FX-125 | 出口 | 登录/注册成功 → next 深链或 `/`；已登录访问本页立即重定向。【R20】`user.pending` 非空时 → `/gate?next=<同一参数>`（引导页规格见 S-01-account PageSpec §4） |
+| FX-125 | 出口 | 登录/注册成功 → next 深链或 `/`；已登录访问本页立即重定向。【R20】`user.pending` 非空时 → `/gate?next=<同一参数>`（引导页规格见 S-01-account PageSpec §4）。【R23】「忘记密码？」→ `/forgot-password`（出站在 password-recovery PageSpec §5.1；找回完成统一回 `/login`，不带 `next`） |
 
 ## 8. 全局一致性（FX-126~137）
 
@@ -221,6 +238,7 @@ status 的 Context 缺省值为 `{hasUsers:true, registrationOpen:false}`，`/ap
 
 | 版本 | 日期 | 变更类型 | 变更说明 |
 |------|------|---------|---------|
+| v1.2 | 2026-12-19 | action_added / copy_changed / route_changed | 【R23】增量设计：登录模式密码框下新增「忘记密码？」文字链接（恒显，不随 `mailReady` 隐藏——SMTP 未配置时找回页仍走管理员通道）；新增 1 条三语词条 `auth.forgotPassword`；跳转目标 `/forgot-password`（忘记密码页与重置完成页判定为**新建 PageSpec** `guest/password-recovery`，决策 D108——两个新公开路由而非登录页分区，本册只登记入口与出口）。登录页自身表单与流程零变更 |
 | v1.1 | 2026-11-24 | field_added / action_added / copy_changed / route_changed | R20 增量设计：表单之前新增隐私提示行与隐私说明入口（弹窗，纯文本渲染）；注册模式新增必须勾选的同意项并在说明加载成功前禁用；新增二次验证步骤（动态口令与恢复码两个分支，按需加载）；登录成功且有待办步骤时跳转引导页；新增 20 条三语词条；登记注册页文案热修复后的基线 |
 | v1.0 | 2026-11-11 | initial | 逆向归档首次生成：登录页双模式单表单（login/register 共字段）、页面形态机三分支（注册开放可切换/关闭提示/空库自动入注册）、next 深链白名单回跳、首绘瞬时态注记，依现有实现成文 |
 
@@ -228,9 +246,9 @@ status 的 Context 缺省值为 `{hasUsers:true, registrationOpen:false}`，`/ap
 
 | # | 项 | 结果 |
 |---|----|------|
-| M1 | 九章节结构完整（🔒 1/2/3/7/8/9 章全存在；5 章实设；4/6 章裁剪标注） | ✅ v1.1 在第 5 章内新增 5.5、5.6、5.7 三节，章节编号未变 |
-| M2 | 每个 Action 有接口编码对应且 API 编码在对应 API 文档中存在 | ✅ §2 对照表逐条对读（STATUS/LOGIN/REGISTER/LOGOUT/TOTP-VERIFY/TOTP-RECOVER/PRIVACY-NOTICE 均见 api-S-01-auth.md v1.1 §4.4） |
-| M3 | 字典 Key 均在 enum-pool.md 有定义 | ✅ EP-IDENT-02、EP-IDENT-01、EP-I18N-01、EP-IDENT-07、EP-IDENT-08（enum-pool.md v1.2） |
+| M1 | 九章节结构完整（🔒 1/2/3/7/8/9 章全存在；5 章实设；4/6 章裁剪标注） | ✅ v1.1 在第 5 章内新增 5.5、5.6、5.7 三节；v1.2 新增 5.8 节，章节编号未变 |
+| M2 | 每个 Action 有接口编码对应且 API 编码在对应 API 文档中存在 | ✅ §2 对照表逐条对读（STATUS/LOGIN/REGISTER/LOGOUT/TOTP-VERIFY/TOTP-RECOVER/PRIVACY-NOTICE 均见 api-S-01-auth.md v1.2 §4.4）；【R23】`gotoForgotPassword` 标注「无接口——路由跳转」 |
+| M3 | 字典 Key 均在 enum-pool.md 有定义 | ✅ EP-IDENT-02、EP-IDENT-01、EP-I18N-01、EP-IDENT-07、EP-IDENT-08（enum-pool.md）；【R23】STATUS 的 `mailReady` 为响应字段非枚举（api-S-01-auth.md v1.2 §4.4 就地修订） |
 | M4 | 占位符残留 | ✅ 无（`{{count}}` 等是 i18n 插值占位，属词条语法，不是待填内容） |
-| M5 | 变更记录含本次更新行 | ✅ §9 v1.1 行 |
-| FX 核查 | FX-059a、FX-065~FX-083 逐条对照 S-01 PRD v1.1 §5.5、§5.6 与 api-S-01-auth.md v1.1 §4.4 | ✅ 剩余次数、429、凭据失效、503 的分支与接口错误码表一致 |
+| M5 | 变更记录含本次更新行 | ✅ §9 v1.2 行 |
+| FX 核查 | FX-059a、FX-065~FX-083 逐条对照 S-01 PRD v1.1 §5.5、§5.6 与 api-S-01-auth.md §4.4；【R23】FX-084~FX-087 逐条对照 S-01 PRD v1.2 §5.11/§5.12 与 password-recovery PageSpec | ✅ 剩余次数、429、凭据失效、503 的分支与接口错误码表一致；入口恒显与找回页降级规则一致 |

@@ -9,7 +9,7 @@
 |---|---|---|
 | 形态 | 一个 Node 进程同时提供页面与 API | Nginx 托管 `build/` 静态文件，`/api` 反代 Node |
 | 域名 | 一个（如 `http://IP:3001`） | 页面域名 + API 域名（或同域名路径分流） |
-| 依赖 | Node ≥ 20 + MongoDB（+ git） | 另需 Nginx |
+| 依赖 | Node ≥ 20.19 + MongoDB（+ git） | 另需 Nginx |
 | 适用 | 内网、快速起步、小规模自用 | 已有 Nginx/HTTPS、前端要独立扩缩的场景 |
 
 拓扑 1 中前端与 API 同源，天然没有 CORS 与跨站 cookie 问题；

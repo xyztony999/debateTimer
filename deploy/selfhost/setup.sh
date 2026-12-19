@@ -29,10 +29,15 @@ need_cmd() {
 
 # ---------- 1. 依赖检测 ----------
 need_cmd git "安装: apt install -y git"
-need_cmd node "安装 Node.js >= 20（如 apt install -y nodejs 或 https://github.com/nvm-sh/nvm）"
+# MongoDB 驱动 7.x 要求 Node.js 20.19 以上。
+NODE_MIN_MAJOR=20
+NODE_MIN_MINOR=19
+need_cmd node "安装 Node.js >= ${NODE_MIN_MAJOR}.${NODE_MIN_MINOR}（如 apt install -y nodejs 或 https://github.com/nvm-sh/nvm）"
 
-NODE_MAJOR="$(node -p 'process.versions.node.split(".")[0]')"
-[[ "${NODE_MAJOR}" -ge 20 ]] || die "需要 Node.js >= 20，当前 $(node -v)"
+read -r NODE_MAJOR NODE_MINOR _ <<< "$(node -p 'process.versions.node.split(".").join(" ")')"
+if [[ "${NODE_MAJOR}" -lt "${NODE_MIN_MAJOR}" || ( "${NODE_MAJOR}" -eq "${NODE_MIN_MAJOR}" && "${NODE_MINOR}" -lt "${NODE_MIN_MINOR}" ) ]]; then
+    die "需要 Node.js >= ${NODE_MIN_MAJOR}.${NODE_MIN_MINOR}，当前 $(node -v)"
+fi
 
 if [[ -z "${MONGODB_URI:-}" ]] && ! (echo > /dev/tcp/127.0.0.1/27017) >/dev/null 2>&1; then
     log "警告: 本机 27017 不通。请先安装/启动 MongoDB，或设 MONGODB_URI 指向远程实例后再重跑。"

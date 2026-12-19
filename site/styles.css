@@ -47,12 +47,25 @@ a:hover { text-decoration: underline; }
 .nav-links { display: flex; align-items: center; gap: 18px; font-size: 0.92rem; }
 .nav-links > a:not(.btn) { color: var(--muted); }
 .nav-links > a:not(.btn):hover { color: var(--text); text-decoration: none; }
-.lang-toggle {
-  border: 1px solid var(--line); background: transparent; color: var(--muted);
-  border-radius: 999px; padding: 4px 12px; font-size: 0.82rem; cursor: pointer;
-  font-family: inherit; font-weight: 600; transition: color 0.2s, border-color 0.2s;
+/* 三段式语言切换（中 / EN / FR）：沿用单按钮时代的圆角胶囊细边框，按下项填蓝色半透明底 */
+.lang-switch {
+  display: inline-flex; align-items: center; gap: 2px;
+  border: 1px solid var(--line); border-radius: 999px; padding: 2px;
 }
-.lang-toggle:hover { color: var(--text); border-color: rgba(255, 255, 255, 0.25); }
+.lang-switch button {
+  border: 0; background: transparent; color: var(--muted);
+  border-radius: 999px; padding: 4px 12px; font-size: 0.8rem;
+  font-family: inherit; font-weight: 600; cursor: pointer; white-space: nowrap;
+  transition: color 0.2s, background-color 0.2s;
+}
+.lang-switch button:hover { color: var(--text); background: rgba(255, 255, 255, 0.06); }
+.lang-switch button[aria-pressed="true"] {
+  background: rgba(25, 118, 210, 0.28); color: var(--text); font-weight: 700;
+  /* 蓝底半透明，对导航底只有 1.35:1；加一圈细描边补足非文字对比（描边渲染色对导航底 4.0:1） */
+  box-shadow: inset 0 0 0 1px rgba(109, 179, 242, 0.55);
+}
+/* 键盘焦点用 :focus-visible：鼠标点击不出环，避免三颗挨着的按钮看起来像第三个「当前项」 */
+.lang-switch button:focus-visible { outline: 2px solid #6db3f2; outline-offset: 2px; }
 
 /* ===== 按钮 ===== */
 .btn {
@@ -367,6 +380,13 @@ a:hover { text-decoration: underline; }
   .hero { padding-top: 104px; }
   .board .st-name { display: none; }
   .board .st-step--current .st-name { display: block; }
+  /* 窄屏导航：品牌名让位（只留 logo，Hero 主标题与页脚里还有品牌名），
+     收内边距与间距，保证法文页在三段控件 + 较长的「打开应用」按钮下不溢出 */
+  .brand-name { display: none; }
+  .nav-inner { padding: 0 16px; gap: 12px; }
+  .nav-links { gap: 12px; }
+  .nav-links .btn-sm { padding: 5px 10px; }
+  .lang-switch button { padding: 4px 10px; font-size: 0.78rem; }
 }
 @media (prefers-reduced-motion: reduce) {
   html { scroll-behavior: auto; }

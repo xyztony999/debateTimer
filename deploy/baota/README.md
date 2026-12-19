@@ -16,7 +16,7 @@
 
 在宝塔里：
 
-1. **软件商店**安装：Nginx、MongoDB、Node.js 版本管理器（18 或 20）、PM2。
+1. **软件商店**安装：Nginx、MongoDB、Node.js 版本管理器（装 20.19 以上的版本，接口依赖的 MongoDB 驱动 7.x 要求如此）、PM2。
 2. **数据库 → MongoDB**：库名 `debatetimer`，给该库建用户，密码记下来。
 3. **网站** `api.debatetimer.tonyxyz.com` 根目录为 `/www/wwwroot/api.debatetimer.tonyxyz.com`，开 SSL，反向代理到 `http://127.0.0.1:3001`（Node 在 `/www/wwwroot/debatetimer-api/server`）。把 [`nginx/api.snippet.conf`](nginx/api.snippet.conf) 贴进配置（登录 cookie 和 SSE 需要）。
 

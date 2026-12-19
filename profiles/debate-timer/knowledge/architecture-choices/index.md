@@ -93,7 +93,7 @@
 | 前端 | vite-plugin-pwa | ^2.0.0 | devDependencies |
 | 工具链 | bun（包管理/测试运行） | README 指定 | bun.lock、scripts `bun test src/ server/` |
 | 后端 | express | ^4.21.2 | server/package.json |
-| 后端 | mongodb（driver） | ^6.12.0 | server/package.json |
+| 后端 | mongodb（driver） | ^7.9.0 | server/package.json |
 | 后端 | bcryptjs / cookie-parser / cors / dotenv | ^3.0.2 / ^1.4.7 / ^2.8.5 / ^16.4.7 | server/package.json |
 | 测试 | @playwright/test | ^1.64.1 | devDependencies |
 | 测试 | @testing-library/react + jest-dom | ^16.3.2 / ^6.9.1 | devDependencies |

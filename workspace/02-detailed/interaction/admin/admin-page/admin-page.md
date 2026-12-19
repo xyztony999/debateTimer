@@ -2,15 +2,15 @@
 
 | 属性 | 值 |
 |------|-----|
-| 文档性质 | v1.0 部分为逆向归档：如实反映现有实现（组件、文案、交互均为现网事实）。v1.1 增量以【R20】标注，属前瞻设计，待代码阶段实现 |
-| 版本 | v1.1 |
-| 状态 | 稳定（v1.0）+ 设计稿（v1.1 增量） |
-| 最后更新 | 2026-11-24 |
+| 文档性质 | v1.0 部分为逆向归档：如实反映现有实现（组件、文案、交互均为现网事实）。v1.1 增量以【R20】标注，v1.2 增量以【R21】标注，v1.3 增量以【R23】标注，v1.4 增量以【R21-W3】标注（Gate 2 W3 用户裁定，已随代码实现） |
+| 版本 | v1.4 |
+| 状态 | 稳定（v1.0）+ 设计稿（v1.1、v1.2 已实现、未发布；v1.3 待代码阶段实现；v1.4 已随代码实现） |
+| 最后更新 | 2026-12-19 |
 | 用户类型 | 管理员（唯一可见/可操作角色；页面级双守卫，见 §7） |
-| 覆盖页面 | `/admin` 管理后台（src/AdminPage.jsx，单页三卡布局；【R20】新增第四卡「审计日志」） |
-| 上游依据 | FL v1.2 §2.3（用户治理 D-01 / 配置治理 D-01 / 注册准入开关 S-01-03 / 两步验证 S-01-04 / 广场下架 S-03-04 / 审计日志 P-04）；AA v1.2 §2.3.1 / §2.3.2 / §2.2.1.4 / §2.2.3.4 / §2.4.4；API 文档 api-D-01-admin.md v1.1、api-D-02-settings.md v1.1、api-S-03-gallery.md v1.1（GAL-UNPUBLISH）、api-S-01-auth.md v1.1（LOGOUT、TOTP-STATUS）、api-P-04-audit.md（AUDIT-LIST） |
-| 实现锚点 | src/AdminPage.jsx、src/services/adminService.js、src/services/GalleryService.js:76-92、src/components/ProtectedRoute.jsx、src/context/FeedbackContext.jsx、src/App.jsx:62-69；【R20】规划落点 `src/components/admin/AuditLogCard.jsx`、`src/services/auditService.js` |
-| 交互确认方式 | d4 分册 Step 4 七项确认在本流水线运行中无交互用户，v1.0 以「逐项对代码核对」替代；v1.1 的【R20】增量依据用户裁定 D44、D45 与 R20 §11.1 的 Q6，确认记录见 §8.0 |
+| 覆盖页面 | `/admin` 管理后台（src/AdminPage.jsx，单页三卡布局；【R20】新增第四卡「审计日志」；【R21】新增第五卡「公告管理」；【R21】页面顶部另有全局公告横幅，规格在 announcement-banner PageSpec，本册 §4.7 只记挂载位置；【R23】用户表新增「邮箱」列与「重置密码」行操作、签发后的链接弹窗） |
+| 上游依据 | FL v1.4 §2.3（用户治理 D-01 / 配置治理 D-01 / 注册准入开关 S-01-03 / 两步验证 S-01-04 / 广场下架 S-03-04 / 审计日志 P-04 / 【R23】密码重置链接签发 S-01-07）；【R21】FL v1.3 §2.3.3.2（公告管理 P-05-01）、AA v1.3 §2.4.5；【R23】AA v1.4 §2.2.1.7 / §2.4.6；API 文档 api-D-01-admin.md v1.2（A1 含 `emailMasked`、A8 签发、A9 脚本）、api-D-02-settings.md v1.1、api-S-03-gallery.md v1.1（GAL-UNPUBLISH）、api-S-01-auth.md v1.2（LOGOUT、TOTP-STATUS）、api-P-04-audit.md v1.2（AUDIT-LIST，EP-AUDIT-01 28 值）、api-P-05-announcement.md v1.1（ANN-DETAIL 含 v1.1 增补的 `lastAction`、ANN-PUBLISH、ANN-UPDATE、ANN-WITHDRAW） |
+| 实现锚点 | src/AdminPage.jsx、src/services/adminService.js、src/services/GalleryService.js:76-92、src/components/ProtectedRoute.jsx、src/context/FeedbackContext.jsx、src/App.jsx:62-69；【R20】规划落点 `src/components/admin/AuditLogCard.jsx`、`src/services/auditService.js`；【R21】规划落点 `src/components/admin/AnnouncementCard.jsx`、`src/services/announcementService.js`；【R23】规划落点 `adminService.issuePasswordResetLink`（新增）、用户表「重置密码」按钮与链接结果弹窗（AdminPage.jsx 用户行操作区） |
+| 交互确认方式 | d4 分册 Step 4 七项确认在本流水线运行中无交互用户，v1.0 以「逐项对代码核对」替代；v1.1 的【R20】增量依据用户裁定 D44、D45 与 R20 §11.1 的 Q6；v1.2 的【R21】增量依据用户裁定 D66/D67 与默认项 D71 及设计决策 D78~D82；v1.3 的【R23】增量依据用户裁定 D83/D87 与决策 D90/D99、D108~D111，确认记录见 §8.0 |
 
 > 组件命名说明：本栈（react-vite-web）无 d4 分册中的 ScmListPage/ScmCardPage 组件映射（📎 该映射为 vue3-engine 参考实现），页面按本栈规约为 MUI 函数组件 + hooks（profiles/react-vite-web/skills/frontend-specs/SKILL.md「组件与状态」）。下文组件均以实际 MUI 组件名如实登记。
 
@@ -18,10 +18,10 @@
 
 | # | 项 | 值 |
 |---|----|----|
-| FX-001 | 模块编码/名称 | 页面归属多模块（FL 菜单组「用户治理 / 配置治理」= D-01、「注册准入开关」= S-01-03、「广场下架」= S-03-04；【R20】「两步验证重置」= S-01-04、「审计日志」= P-04），按页面归档为 `admin/admin-page`（input：FL §2.3；本页无独立模块编码，编码以 AA 为准挂在各域） |
+| FX-001 | 模块编码/名称 | 页面归属多模块（FL 菜单组「用户治理 / 配置治理」= D-01、「注册准入开关」= S-01-03、「广场下架」= S-03-04；【R20】「两步验证重置」= S-01-04、「审计日志」= P-04；【R21】「公告管理」= P-05-01），按页面归档为 `admin/admin-page`（input：FL §2.3；本页无独立模块编码，编码以 AA 为准挂在各域） |
 | FX-002 | 所属 App / 技术栈 | debate-timer SPA（React 19 + Vite + MUI），路由 `/admin`，懒加载 `React.lazy`（src/App.jsx:11,62-69） |
-| FX-003 | 业务类型 | master_data / 台账治理（承 api-D-01-admin.md「功能类型：台账+主数据治理」，无状态机单据、无审批流） |
-| FX-004 | 页面类型 | config（v1.0 为三卡纵向堆叠 Card×3；【R20】v1.1 为四卡。非 hybrid：无 Tab 切换、无左树右表、无拖拽/画布/实时试算） |
+| FX-003 | 业务类型 | master_data / 台账治理（承 api-D-01-admin.md「功能类型：台账+主数据治理」，无状态机单据、无审批流）；【R21】公告管理卡为主数据类单实体管理（承 api-P-05-announcement.md「功能类型：主数据类」） |
+| FX-004 | 页面类型 | config（v1.0 为三卡纵向堆叠 Card×3；【R20】v1.1 为四卡；【R21】v1.2 为五卡。非 hybrid：无 Tab 切换、无左树右表、无拖拽/画布/实时试算） |
 | FX-005 | 布局骨架 | sticky AppBar（返回/标题/语言/暗色/退出）+ Container maxWidth="lg" + Stack spacing=3（AdminPage.jsx:127-168）；body 挂 `settings-body` 类（AdminPage.jsx:90,93） |
 
 ## 2. Action 定义（FX-006~016）
@@ -46,8 +46,13 @@
 | 【R20】getTotpStatus | 页面挂载（仅用于判断服务器是否配置了两步验证密钥） | GET /api/auth/totp/status（S-01 TOTP-STATUS） | accountService.getTotpStatus（新增） | AdminPage 挂载逻辑 |
 | 【R20】resetTotp | 用户行按钮「重置两步验证」→ 确认弹窗 | POST /api/admin/totp/reset（D-01 A7，body `{userId}`） | adminService.resetTotp（新增） | 用户表操作列 |
 | 【R20】listAuditLogs | 审计日志卡挂载、「应用」「上一页」「下一页」 | GET /api/audit/logs/list（P-04 AUDIT-LIST） | auditService.list（新增） | 审计日志卡（按需加载的组件） |
+| 【R21】getAnnouncement | 公告管理卡挂载、每次公告操作成功后 | GET /api/announce/announcement/detail（P-05 ANN-DETAIL） | announcementService.getDetail（新增） | 公告管理卡（按需加载的组件） |
+| 【R21】publishAnnouncement | 「发布公告」提交按钮 | POST /api/announce/announcement/publish（P-05 ANN-PUBLISH） | announcementService.publish（新增） | 公告管理卡 |
+| 【R21】updateAnnouncement | 「保存修改」提交按钮 | POST /api/announce/announcement/update（P-05 ANN-UPDATE） | announcementService.update（新增） | 公告管理卡 |
+| 【R21】withdrawAnnouncement | 「撤下」按钮 → 确认弹窗 | POST /api/announce/announcement/withdraw（P-05 ANN-WITHDRAW） | announcementService.withdraw（新增） | 公告管理卡 |
+| 【R23】issuePasswordResetLink | 用户行按钮「重置密码」→ 确认弹窗 → 结果弹窗 | POST /api/admin/password-reset/issue（D-01 A8，body `{userId}`） | adminService.issuePasswordResetLink（新增） | 用户表操作列；成功后**不触发全量 `refresh()`**——台账数据未变（A1 响应不含链接），签发结果在结果弹窗内展示（§4.4【R23】）；审计由服务端写入（`password_reset_issued`） |
 
-Action 后置统一行为：成功 → `refresh()` 全量重载数据源（AdminPage.jsx:236,249,270,350,371）；失败 → `setError(message)` 页面级错误条（AdminPage.jsx:235,248,269,349,370）。错误消息为服务端英文机器串直显（api-D-01-admin.md §3.4；toServiceError 包装带前缀，apiClient.js:32-40）。【R20】`listAuditLogs` 不走页面级错误条，错误在卡内显示；【R20】`resetTotp` 成功后走 `refresh()`。
+Action 后置统一行为：成功 → `refresh()` 全量重载数据源（AdminPage.jsx:236,249,270,350,371）；失败 → `setError(message)` 页面级错误条（AdminPage.jsx:235,248,269,349,370）。错误消息为服务端英文机器串直显（api-D-01-admin.md §3.4；toServiceError 包装带前缀，apiClient.js:32-40）。【R20】`listAuditLogs` 不走页面级错误条，错误在卡内显示；【R20】`resetTotp` 成功后走 `refresh()`。【R21】公告管理卡四个 Action 同审计卡模式：不走页面级错误条、错误在卡内显示，成功后卡内自拉 `getAnnouncement` 刷新（不触发全量 `refresh()`——公告与其他台账数据无关），并以 notify success 反馈（§4.7）。
 
 ## 3. 字典Key清单（FX-017~020）
 
@@ -60,6 +65,12 @@ Action 后置统一行为：成功 → `refresh()` 全量重载数据源（Admin
 | 【R20】EP-AUDIT-01 审计事件类型（SP-12）、EP-AUDIT-02 审计结果（SP-13） | enum-pool.md §3.7；select-pool.md | 审计日志卡的筛选下拉与「事件」「结果」列（§4.6）；事件文案 `audit.event.<取值>` |
 | 【R20】EP-IDENT-06 两步验证渠道 | enum-pool.md | 审计日志「详情」里 `channel` 的显示（原样显示 wire 值） |
 | 【R20】EP-IDENT-01 `role`、EP-IDENT-03 `disabled`（审计详情复用） | enum-pool.md §3.1 | 审计详情里角色与状态的前后值，复用 `admin.roleAdmin`/`admin.roleUser`/`admin.active`/`admin.disabled` 文案 |
+| 【R21】EP-ANN-01 `announceLevel`（normal/important） | enum-pool.md §3.8 | 公告管理卡级别 Select 选项（`admin.announceLevelNormal`/`admin.announceLevelImportant`）；状态展示区级别标签 |
+| 【R21】EP-ANN-02 `announceStatus`（active/withdrawn） | enum-pool.md §3.8 | 公告管理卡状态 Chip（`admin.announceStatusLive`/`admin.announceStatusWithdrawn`）；「已自动下线」为读取时派生提示（`admin.announceAutoOfflinePassed`），不是存储状态（api-P-05-announcement.md §4.1.4） |
+| 【R21】EP-AUDIT-01 公告三事件（`announce_published`/`announce_updated`/`announce_withdrawn`） | enum-pool.md §3.7（20→23 值）；select-pool.md SP-12（新增 `announce` 分组） | 审计日志卡「事件类型」下拉新增分组与三个选项（文案 `audit.event.<取值>`） |
+| 【R23】EP-AUDIT-01 扩值五事件（`password_reset_issued`/`password_reset_email_requested`/`password_reset_completed`/`email_bind_requested`/`email_bind_completed`） | enum-pool.md v1.4 §3.7（23→28 值，在公告三事件之后追加）；select-pool.md v1.3 SP-12（新增 `recovery` 分组） | 审计日志卡「事件类型」下拉新增分组与五个选项（文案 `audit.event.<取值>`）；详情列 `channel`/`action`/`maskedAddress` 原样显示（wire 值/脱敏值） |
+| 【R23】EP-IDENT-10 `passwordResetChannel`（admin/email/script） | enum-pool.md v1.4 §3.1 | 审计日志详情里 `password_reset_*` 事件 `channel` 的显示（原样显示 wire 值，与 EP-IDENT-06 的既有做法一致） |
+| 【R23】A1 响应的 `emailMasked`（string 或 null） | api-D-01-admin.md v1.2 §4.4.2（DA-12） | 用户表「邮箱」列（§4.1 FX-025【R23】）；null 显示「—」；完整地址不在任何响应中 |
 | i18n 词条组 | src/locales/{zh-Hans,en,fr-CA}.json | `admin.*`（title/subtitle/usersTitle/usersDesc/templatesTitle/templatesDesc/role/roleUser/roleAdmin/status/active/disabled/actions/createUser/enable/disable/makeAdmin/makeUser/delete/owner/editTemplate/confirmDeleteUser/confirmDeleteTemplate/editingOtherUser/registrationTitle/registrationDesc/registrationOn/registrationOff）、`share.status/enabled/disabled/openDisplay`、`gallery.unpublish/unpublishConfirm/publicChip`、`settings.confirmTitle/templateCurrent/backToTimer`、`common.delete`、`auth.username/password/logout`、`timer.darkDark/darkLight`（zh-Hans 值经本文档会话逐一核读） |
 
 下拉数据源获取（d4 §3.6 对照）：本页无字典批量接口、无 modalSelect——角色下拉为静态两值 MenuItems，其余展示字段均为列表接口直接投影。
@@ -75,8 +86,8 @@ Action 后置统一行为：成功 → `refresh()` 全量重载数据源（Admin
 | FX-021 | 数据源 | GET /api/admin/users 全量（无查询条件、无分页——量级约束，api-D-01-admin.md §3.2；响应按 createdAt 升序） |
 | FX-022 | 查询条件 | **无**（d4 §3.1 推断规则不适用：A1 无参数，逆向如实登记） |
 | FX-023 | 刷新机制 | 挂载即查（AdminPage.jsx:89-95）+ 每次写操作成功后全量 refresh（§2 Action 后置行为） |
-| FX-024 | 列序 | v1.0：用户名 → 角色 → 状态 → 操作（右对齐，AdminPage.jsx:211-216）。与 d4 列序通则差异：无序号列/编码链接列（id 不出列，仅作 React key 与请求参数），逆向如实登记。【R20】v1.1 列序：用户名 → 角色 → 状态 → 两步验证 → 注册时间 → 操作 |
-| FX-025 | 列定义 | ① 用户名：text（TableCell 默认）② 角色：dict（Chip size="small"，AdminPage.jsx:222-224）③ 状态：dict（纯文本无颜色标记——d4 状态色表未启用，现网无 colorTag）④ 操作：action 右对齐 Stack（AdminPage.jsx:228-276）。【R20】v1.1 追加 ⑤ 两步验证：dict（Chip：`admin.totpOn` / `admin.totpOff`，取 `row.totpEnabled`）⑥ 注册时间：text（`row.createdAt` 按界面语言格式化为日期与时间，`title` 为完整时间戳；字段缺失显示「—」），位于「操作」之前 |
+| FX-024 | 列序 | v1.0：用户名 → 角色 → 状态 → 操作（右对齐，AdminPage.jsx:211-216）。与 d4 列序通则差异：无序号列/编码链接列（id 不出列，仅作 React key 与请求参数），逆向如实登记。【R20】v1.1 列序：用户名 → 角色 → 状态 → 两步验证 → 注册时间 → 操作。【R23】v1.3 列序：用户名 → 角色 → 状态 → 邮箱 → 两步验证 → 注册时间 → 操作（「邮箱」插在「状态」之后，与脱敏列的信息密度相称） |
+| FX-025 | 列定义 | ① 用户名：text（TableCell 默认）② 角色：dict（Chip size="small"，AdminPage.jsx:222-224）③ 状态：dict（纯文本无颜色标记——d4 状态色表未启用，现网无 colorTag）④ 操作：action 右对齐 Stack（AdminPage.jsx:228-276）。【R20】v1.1 追加 ⑤ 两步验证：dict（Chip：`admin.totpOn` / `admin.totpOff`，取 `row.totpEnabled`）⑥ 注册时间：text（`row.createdAt` 按界面语言格式化为日期与时间，`title` 为完整时间戳；字段缺失显示「—」），位于「操作」之前。【R23】v1.3 追加 ④a 邮箱：text（`row.emailMasked` 原样显示——服务端已脱敏为 `a***@example.com` 形式，前端不做二次处理；null 显示「—」，即未绑定；完整地址不在任何响应中，DA-12），列头 `admin.email` |
 | FX-026 | 工具栏 | 无传统工具栏——创建入口为 Card 内**内联表单**（非 Dialog/独立页，见 §5.1），与 d4「表单类型：<5 字段 → Dialog」推断不符，逆向如实登记（AdminPage.jsx:172-207） |
 
 ### 4.2 模板台账（「全部模板」Card，AdminPage.jsx:284-382）
@@ -108,6 +119,7 @@ Action 后置统一行为：成功 → `refresh()` 全量重载数据源（Admin
 | 设为管理员/设为用户（互斥文案） | 恒显 | `row.id === user.id && row.role === 'admin'`（AdminPage.jsx:243——自降级允许、仅挡「自己是最后管理员」由服务端守卫） | 无 | 400 `Cannot demote the last admin`（A3） |
 | 删除（color="error"） | 恒显 | `row.id === user.id`（AdminPage.jsx:257） | ✅ `confirmDeleteUser`：title `settings.confirmTitle`，message 含用户名插值，confirmLabel `common.delete`，confirmColor error（AdminPage.jsx:259-264） | 400 `You cannot delete your own account` / `Cannot delete the last admin`（A4） |
 | 【R20】重置两步验证 | 仅 `row.totpEnabled === true` 且 `row.id !== user?.id` | 无 | ✅ `admin.confirmResetTotp`：message 含用户名插值，confirmColor warning | 400（未启用、不能对自己）、404（api-D-01-admin.md v1.1 A7） |
+| 【R23】重置密码（签发链接） | 恒显（仅 `row.id !== user?.id` 的行——自己的行不显示；**不因**目标禁用或未绑定邮箱而隐藏：链接由管理员转交、不依赖邮箱，重置不改变账号状态，api-D-01-admin.md v1.2 A8 规则 4） | issuing 期间全行操作禁用 | ✅ `admin.confirmResetPassword`：message 含用户名插值与「旧链接将作废」语义，confirmColor warning | 400（不能对自己——按钮已隐藏，服务端兜底）、404（用户已在他处删除）、403（非 admin，路由层兜底） |
 
 【R20】「重置两步验证」的使用场景是对方丢失验证器且恢复码用尽。管理员自己换手机走设置页的「重新绑定」，所以自己那一行不显示这个按钮。
 
@@ -128,6 +140,48 @@ Action 后置统一行为：成功 → `refresh()` 全量重载数据源（Admin
 - 加载中：无骨架/进度指示，首帧为空表（R3 的加载态在本页两个台账上缺失，属于现状而非规范要求，登记为已知改进项）。
 - 错误：页面级 `Alert severity="error"` 常驻顶部（AdminPage.jsx:166），refresh 任一数据源失败即短路显示（AdminPage.jsx:71-82 顺序 users → configs → registration）。
 - 【R20】v1.1：新增的审计日志卡自带加载、空态、错误三态（§4.6），不沿用页面级错误条。
+- 【R21】v1.2：公告管理卡同样自带三态（§4.7），不沿用页面级错误条。
+- 【R23】v1.3：「重置密码」的签发结果用专用 Dialog 展示（见 §4.8），签发失败与确认失败仍走既有口径（服务端英文机器串直显）；签发成功后不触发全量 `refresh()`。
+
+### 4.8【R23】「重置密码」签发流程与链接结果弹窗（用户表行操作，S-01-07 通道一）
+
+流程：行按钮「重置密码」（`admin.resetPassword`）→ 全局确认框 → `issuePasswordResetLink`（D-01 A8）→ **链接结果 Dialog**。三步均为模态（确认框 resolve 前不发起请求；结果弹窗未关闭前按钮保持 issuing 禁用）。
+
+| # | 项 | 值 |
+|---|----|----|
+| FX-31 | 确认框 | `useFeedback().confirm`（沿「重置两步验证」模式）：title `settings.confirmTitle`，message `admin.confirmResetPassword`（含 `{{name}}` 用户名插值；语义=生成 24 小时一次性链接、旧链接作废），confirmLabel `admin.resetPassword`，confirmColor warning |
+| FX-32 | 结果弹窗 | MUI Dialog（maxWidth sm，不可点击遮罩关闭——链接只显示这一次，防误触丢失）：标题 `admin.resetLinkTitle`（「重置链接已生成」）；说明 `admin.resetLinkDesc`（含 `{{name}}` 与 24 小时/单次/再签发作废语义）；链接本体：只读输入框（等宽字体、全宽、`select` onFocus 全选）或纯文本块——实现取只读输入框（便于移动端长按选择） |
+| FX-33 | 复制 | 「复制链接」按钮（contained primary，`admin.resetLinkCopy`）→ `navigator.clipboard`（沿 B07 模式：不可用时回退为选中文本，不报错）→ 按钮文案变 `admin.resetLinkCopied`（「已复制」，2 秒后还原）；notify success `admin.resetPasswordDone`（含 `{{name}}`）在弹窗关闭后显示 |
+| FX-34 | 关闭 | 「完成」（`admin.resetLinkDone`）关闭弹窗；关闭后**不调用 `refresh()`**（A1 台账数据不含链接，无变化可刷新）；审计事件 `password_reset_issued` 已由服务端写入，审计日志卡下次自行加载时可见 |
+| FX-35 | 安全语义 | 明文链接只在本弹窗出现一次（A8 响应即唯一载体）；弹窗期间页面其他操作禁用；关闭即从内存丢弃；不写入剪贴板历史之外的任何位置 |
+| FX-36 | 与 A9 脚本的关系 | 自己那一行没有本按钮（独管理员忘记口令走服务器脚本 `reset-password.js`，api-D-01-admin.md v1.2 A9）；界面不出现任何「不能对自己签发」的提示路径 |
+
+**新增界面词条**（`admin.resetPassword.*` 与列头，三语；命名空间归置见决策 D112）：
+
+| 键 | zh-Hans | en | fr-CA |
+|----|---------|----|-------|
+| `admin.email` | 邮箱 | Email | Courriel |
+| `admin.resetPassword` | 重置密码 | Reset password | Réinitialiser le mot de passe |
+| `admin.confirmResetPassword` | 将为 {{name}} 生成一个 24 小时内有效、只能用一次的重置链接，之前签发的链接会作废。确定签发吗？ | This creates a one-time reset link for {{name}}, valid for 24 hours. Any earlier link stops working. Issue it? | Un lien de réinitialisation à usage unique valable 24 h sera créé pour {{name}} ; tout lien précédent devient invalide. Émettre ? |
+| `admin.resetLinkTitle` | 重置链接已生成 | Reset link created | Lien de réinitialisation créé |
+| `admin.resetLinkDesc` | 请把这个链接转交给 {{name}}。链接 24 小时内有效、只能用一次；再次签发会使它作废。 | Hand this link to {{name}}. It works for 24 hours and can be used once; issuing a new one invalidates it. | Transmettez ce lien à {{name}}. Il est valable 24 h et à usage unique ; une nouvelle émission l’invalide. |
+| `admin.resetLinkCopy` | 复制链接 | Copy link | Copier le lien |
+| `admin.resetLinkCopied` | 已复制 | Copied | Copié |
+| `admin.resetLinkDone` | 完成 | Done | Terminer |
+| `admin.resetPasswordDone` | 已为 {{name}} 签发重置链接 | Reset link issued for {{name}} | Lien de réinitialisation émis pour {{name}} |
+
+审计事件与分组词条（`audit.event.*` 追加五行、`audit.eventGroup.*` 追加一组——在 R21 公告三事件与 announce 分组之后，顺序与 enum-pool v1.4 §3.7 一致）：
+
+| 键 | zh-Hans | en | fr-CA |
+|----|---------|----|-------|
+| `audit.event.password_reset_issued` | 签发重置链接 | Reset link issued | Lien de réinitialisation émis |
+| `audit.event.password_reset_email_requested` | 请求重置邮件 | Reset email requested | Courriel de réinitialisation demandé |
+| `audit.event.password_reset_completed` | 密码重置完成 | Password reset completed | Mot de passe réinitialisé |
+| `audit.event.email_bind_requested` | 发起邮箱验证 | Email verification started | Vérification du courriel demandée |
+| `audit.event.email_bind_completed` | 邮箱验证完成 | Email verified | Courriel vérifié |
+| `audit.eventGroup.recovery` | 找回与邮箱 | Recovery and email | Récupération et courriel |
+
+文案遵循 frontend-rules R6：直白说清结果与下一步，不用感叹号，不堆砌 emoji。
 
 ### 4.6【R20】审计日志卡（第四张卡）
 
@@ -236,6 +290,105 @@ Action 后置统一行为：成功 → `refresh()` 全量重载数据源（Admin
 
 文案遵循 frontend-rules R6：直白说清结果与下一步，不用感叹号，不堆砌 emoji。
 
+## 4.7【R21】公告管理卡（第五张卡，P-05-01）
+
+数据来自 P-05 的 `GET /api/announce/announcement/detail`（ANN-DETAIL）。整张卡是一个**按需加载的独立组件**（`AnnouncementCard`，沿审计卡模式），只有进入管理后台才下载。
+
+**当前公告展示区**（`announcement` 非 null 时）：
+
+| 元素 | 说明 |
+|------|------|
+| 状态 Chip | `active` → `admin.announceStatusLive`（「生效中」，success 色）；`withdrawn` → `admin.announceStatusWithdrawn`（「已撤下」，default 色）；`active` 且 `autoOfflinePassed === true` → 追加 `admin.announceAutoOfflinePassed`（「已自动下线」，warning 色）——派生提示，不是存储状态 |
+| 级别 | `admin.announceLevelNormal`（「普通」）或 `admin.announceLevelImportant`（「重要」）文本 |
+| 正文预览 | 纯文本渲染（React 文本节点，HTML 不解释），保留换行（`whiteSpace: 'pre-wrap'`） |
+| 链接 | `link` 非空时显示 `admin.announceLinkValue`（链接本身作文字，`href=link`、`target="_blank"` + `rel="noopener noreferrer"`） |
+| 时间行 | **按段拼接**（Gate 1 W-4）：词条只存三段文案——`admin.announceTimePublished`（「发布于 {{time}}」，恒出）、`admin.announceTimeUpdated`（「修改于 {{time}}」，仅 `updatedAt !== publishedAt` 时出）、`admin.announceTimeOffline`（「自动下线 {{time}}」，仅 `offlineAt` 非空时出）；两段以上用「 · 」连接；时间均按界面语言格式化，`title` 为完整时间戳 |
+| 最后操作 | `lastAction` 非 null 时显示 `admin.announceLastAction`（「最后操作：{{actor}} · {{action}} · {{time}}」，【R21-W3】用户裁定）：动作标签复用审计事件词条 `audit.event.announce_*`（本表下方，不另立词条），账号名为接口读取时解析的当前账号名——`actor` 为 null（操作账号已删除，其事件已由账号删除清洗匿名化）时显示「—」，与审计卡删除账号口径一致，时间按界面语言格式化；`lastAction` 为 null（公告从未发布，或公告审计事件已超 184 天留存期被清理）时**整行不显示**。数据由 ANN-DETAIL 读取时从审计集合推导，公告文档不存操作者（PRD §11；api-P-05-announcement.md v1.1 §4.4.4） |
+
+**编辑表单**（展示区之下，常驻；无公告时整卡只有表单）：
+
+| 字段 | 组件 | 约束与校验 |
+|------|------|-----------|
+| 正文 | TextField `multiline` rows=4，fullWidth，label `admin.announceText` | 发布必填；`trim()` 后 1–500 字符（`.length` 口径，api-P-05-announcement.md §4.4.2）；helperText 实时计数 `admin.announceCount`（`{{n}}/500`），超限时提交按钮禁用并显示 `admin.announceTextTooLong` |
+| 链接 | TextField，label `admin.announceLink`（可选），占位 `https://…` | 留空 = 无链接；填写须为 http(s) 绝对 URL，客户端前置校验失败显示 `admin.announceLinkInvalid`（服务端同规则兜底，400） |
+| 级别 | FormControl + Select，label `admin.announceLevel` | 普通（默认）/ 重要，取值 EP-ANN-01 |
+| 自动下线 | TextField `type="datetime-local"` size="small"（沿审计卡时间输入做法，不引入日期选择器依赖）+「清除」小按钮（仅当前 `offlineAt` 非空时显示） | 留空 = 不自动下线；选择须为未来时刻，过去时刻提交前提示 `admin.announceOfflinePast`；「清除」提交显式 `offlineAt: null`（api-P-05-announcement.md §4.4.6 D81 语义） |
+
+**动作按钮**（表单之下，busy 期间全部禁用，沿 `regBusy` 模式）。可见性按 Gate 1 W-3 用户裁定（2026-12-19「发布始终可见」）为两条规则：
+
+- **规则一**：「发布公告」任何状态下都显示——无公告、生效中、已撤下、已自动下线都一样；发布即替换当前公告。
+- **规则二**：「保存修改」「撤下」只在当前公告**正在展示**时显示（`status === 'active'` 且 `autoOfflinePassed !== true`）；已撤下、已自动下线时不显示这两个按钮。
+
+| 按钮 | 可见性 | 行为 |
+|------|--------|------|
+| 发布公告（contained primary） | **恒显**（规则一） | ANN-PUBLISH（提交表单全字段；发布即替换，api-P-05-announcement.md §4.4.5）；成功 notify success `admin.announcePublished`（「公告已发布」）+ 卡内重拉 ANN-DETAIL |
+| 保存修改（contained primary） | 仅当前公告正在展示（规则二：`status === 'active'` 且 `autoOfflinePassed !== true`） | ANN-UPDATE（提交表单全字段，`link`/`offlineAt` 显式 null = 清除）；成功 notify success `admin.announceUpdated`（「公告已修改」）+ 重拉 |
+| 撤下（outlined warning） | 仅当前公告正在展示（规则二：同上） | 确认弹窗 `admin.announceWithdrawConfirm`（「撤下后用户将不再看到这条公告。确定撤下吗？」，warning 色）→ ANN-WITHDRAW；成功 notify success `admin.announceWithdrawn`（「公告已撤下」）+ 重拉；重复撤下服务端幂等返回 `withdrawn:false` 不写事件（§4.4.7） |
+
+**入口裁定说明**：已自动下线的公告存储状态仍是 `active`，接口上 ANN-UPDATE 仍允许修改（api-P-05-announcement.md §4.4.6，语义不变），但界面按规则二不提供修改/撤下入口——要重新上线就用「发布公告」（发布即替换，`revision` +1，重新触达所有用户）。
+
+**状态**（沿审计卡三态模式）：
+
+| 状态 | 表现 |
+|------|------|
+| 首次加载 | 表单位置线性进度 |
+| 没有公告 | 展示区显示 `admin.announceEmpty`（「当前没有公告。」），表单可直接发布 |
+| 请求失败 | 卡内 `Alert severity="error"` + 「重试」（不走页面级错误条） |
+| 修改已撤下公告 | 服务端 409 `Announcement withdrawn`（卡内按下方失败提示规则显示 `admin.announceErrorWithdrawn` 三语词条，不直显英文）；界面按上面两条规则在已撤下与已自动下线态都只显示「发布公告」，正常操作流不会触发 |
+
+**失败提示规则**（gate2 W1 用户裁定，2026-12-19）：三个动作失败时，仅当**状态码与 message 同时精确匹配**下列两种竞态失败时显示三语词条，其余失败保持既有口径（服务端英文机器串直显，unwrap 约定「无译文才显示英文」）：
+
+| 服务端返回 | 词条 | 语义 |
+|------------|------|------|
+| `404` + `message === 'No announcement'` | `admin.announceErrorNone` | 当前没有公告（保存修改/撤下撞上公告不存在的竞态残窗），提示刷新页面后重试 |
+| `409` + `message === 'Announcement withdrawn'` | `admin.announceErrorWithdrawn` | 这条公告已被撤下（保存修改撞上公告已在他处撤下的竞态残窗），提示刷新页面后重新发布 |
+
+映射为纯函数 `announceActionErrorKey`（`src/utils/announcement.js`，单测锁死精确匹配），`AnnouncementCard.jsx` 的动作失败与撤下失败两个分支统一走它；卡在失败后保持打开，已输入内容不丢。
+
+**审计联动注记**：卡描述文案 `admin.announceDesc` 说明每次发布、修改、撤下都记入审计日志（事件见 §3 第三行）；审计日志卡的「事件类型」筛选随之新增 `announce` 分组（SP-12 v1.2）。
+
+**与横幅的关系**：页面顶部同样显示全局公告横幅（见 announcement-banner PageSpec §5；本册的位置注记在文档头属性表「覆盖页面」行），横幅是 App 级单实例、挂载时拉取一次（AB-3），**在本卡发布/修改/撤下后不实时刷新**——管理员看到横幅变化需刷新页面（无推送是有意取舍，P-05 PRD §3.2）。管理卡自身的展示区在每次操作成功后即时重拉，始终是最新值。
+
+**新增界面词条**（`admin.announce*`，三语）：
+
+| 键 | zh-Hans | en | fr-CA |
+|----|---------|----|-------|
+| `admin.announceTitle` | 公告管理 | Announcements | Annonces |
+| `admin.announceDesc` | 向所有登录用户展示一条全站公告，显示在各页面顶部。每次发布、修改、撤下都会记入审计日志。 | One notice shown at the top of every signed-in page. Publishing, editing and withdrawing are all recorded in the audit log. | Une annonce affichée en haut de chaque page connectée. La publication, la modification et le retrait sont consignés dans le journal d’audit. |
+| `admin.announceEmpty` | 当前没有公告。 | No announcement right now. | Aucune annonce pour le moment. |
+| `admin.announceText` | 正文 | Text | Texte |
+| `admin.announceCount` | {{n}}/500 | {{n}}/500 | {{n}}/500 |
+| `admin.announceTextTooLong` | 正文不能超过 500 个字符。 | The text can’t exceed 500 characters. | Le texte ne peut pas dépasser 500 caractères. |
+| `admin.announceLink` | 链接（可选） | Link (optional) | Lien (facultatif) |
+| `admin.announceLinkInvalid` | 请输入 http(s) 开头的完整链接。 | Enter a full link starting with http(s). | Saisissez un lien complet commençant par http(s). |
+| `admin.announceLinkValue` | 查看链接 | View link | Voir le lien |
+| `admin.announceLevel` | 级别 | Level | Niveau |
+| `admin.announceLevelNormal` | 普通 | Normal | Normale |
+| `admin.announceLevelImportant` | 重要 | Important | Importante |
+| `admin.announceOfflineAt` | 自动下线时间（可选） | Auto-offline time (optional) | Heure de retrait automatique (facultatif) |
+| `admin.announceOfflinePast` | 自动下线时间需要晚于现在。 | The auto-offline time must be in the future. | L’heure de retrait automatique doit être dans le futur. |
+| `admin.announceOfflineClear` | 清除 | Clear | Effacer |
+| `admin.announcePublish` | 发布公告 | Publish | Publier |
+| `admin.announceSave` | 保存修改 | Save changes | Enregistrer |
+| `admin.announceWithdraw` | 撤下 | Withdraw | Retirer |
+| `admin.announceWithdrawConfirm` | 撤下后用户将不再看到这条公告。确定撤下吗？ | After withdrawal users will no longer see this notice. Withdraw it? | Une fois retirée, cette annonce ne sera plus visible. La retirer ? |
+| `admin.announcePublished` | 公告已发布 | Notice published | Annonce publiée |
+| `admin.announceUpdated` | 公告已修改 | Notice updated | Annonce modifiée |
+| `admin.announceWithdrawn` | 公告已撤下 | Notice withdrawn | Annonce retirée |
+| `admin.announceErrorNone` | 当前没有公告，请刷新页面后重试。 | There is no announcement right now. Refresh the page and try again. | Aucune annonce pour le moment. Actualisez la page et réessayez. |
+| `admin.announceErrorWithdrawn` | 这条公告已经被撤下，请刷新页面后重新发布。 | This announcement has been withdrawn. Refresh the page and publish again. | Cette annonce a été retirée. Actualisez la page et publiez de nouveau. |
+| `admin.announceLastAction` | 最后操作：{{actor}} · {{action}} · {{time}} | Last action: {{actor}} · {{action}} · {{time}} | Dernière action : {{actor}} · {{action}} · {{time}} |
+| `admin.announceStatusLive` | 生效中 | Live | En vigueur |
+| `admin.announceStatusWithdrawn` | 已撤下 | Withdrawn | Retirée |
+| `admin.announceAutoOfflinePassed` | 已自动下线 | Auto-offline | Retrait auto passé |
+| `admin.announceTimePublished` | 发布于 {{time}} | Published {{time}} | Publiée le {{time}} |
+| `admin.announceTimeUpdated` | 修改于 {{time}} | edited {{time}} | modifiée le {{time}} |
+| `admin.announceTimeOffline` | 自动下线 {{time}} | auto-offline {{time}} | retrait auto {{time}} |
+| `audit.event.announce_published` | 发布公告 | Notice published | Annonce publiée |
+| `audit.event.announce_updated` | 修改公告 | Notice updated | Annonce modifiée |
+| `audit.event.announce_withdrawn` | 撤下公告 | Notice withdrawn | Annonce retirée |
+| `audit.eventGroup.announce` | 站内公告 | Announcements | Annonces |
+
 ## 5. 表单页（FX-052~112）
 
 ### 5.1 创建用户内联表单（用户 Card 顶部，AdminPage.jsx:172-207）
@@ -292,9 +445,9 @@ Action 后置统一行为：成功 → `refresh()` 全量重载数据源（Admin
 |--------|----------------|
 | 1 模块元信息 | §1；页面类型 config、业务类型台账治理（FX-003/004） |
 | 2 查询条件 | 两台账均无查询条件（FX-022/032） |
-| 3 表格列 | v1.0：§4.1/§4.2 列序与列定义；createdAt/updatedAt 不展示（§4.3）。【R20】v1.1：用户表增加「两步验证」「注册时间」两列；新增审计日志表（§4.6） |
-| 4 operList | §4.4；可见性为前端本地规则而非后端 operList（本节头注记）。【R20】v1.1：用户行增加「重置两步验证」 |
-| 5 表单分组 | 内联创建表单（非 Dialog）+ 独立开关卡（§5.1/5.2） |
+| 3 表格列 | v1.0：§4.1/§4.2 列序与列定义；createdAt/updatedAt 不展示（§4.3）。【R20】v1.1：用户表增加「两步验证」「注册时间」两列；新增审计日志表（§4.6）。【R21】v1.2：新增公告管理卡展示区与表单（§4.7），无表格 |
+| 4 operList | §4.4；可见性为前端本地规则而非后端 operList（本节头注记）。【R20】v1.1：用户行增加「重置两步验证」。【R21】v1.2：公告卡按钮可见性两条规则——「发布公告」恒显、「保存修改/撤下」仅在公告正在展示时（`active` 且未过自动下线）；Gate 1 W-3 用户裁定（2026-12-19），同为前端本地规则。【R23】v1.3：用户行增加「重置密码」（恒显于他人行，不随邮箱/禁用状态隐藏；成功后走专用链接结果弹窗 §4.8，不触发全量 refresh） |
+| 5 表单分组 | 内联创建表单（非 Dialog）+ 独立开关卡（§5.1/5.2）；【R21】v1.2：公告编辑表单随管理卡（§4.7，四字段+动作钮，非 Dialog——与审计卡同属卡内表单形态） |
 | 6 详情 Card | 不适用，以深链代管编辑替代（§6） |
 | 7 页面类型覆盖 | 无 hybrid/code 覆盖（FX-004） |
 
@@ -304,7 +457,7 @@ Action 后置统一行为：成功 → `refresh()` 全量重载数据源（Admin
 |---|----|---------|
 | FX-126 | i18n | 全文案走 `useTranslation`（AdminPage.jsx:51），三语词条组见 §3；无硬编码 JSX 文案 |
 | FX-127 | 错误反馈 | 页面级 Alert 常驻 + 服务端英文消息直显（§4.5）；confirm/notify 走全局 FeedbackContext |
-| FX-128 | 加载反馈 | 开关卡 regBusy 禁用（FX-064）；两台账无加载指示（§4.5 已登记为现状缺口）。【R20】v1.1：审计日志卡有加载、空态、错误三态（§4.6） |
+| FX-128 | 加载反馈 | 开关卡 regBusy 禁用（FX-064）；两台账无加载指示（§4.5 已登记为现状缺口）。【R20】v1.1：审计日志卡有加载、空态、错误三态（§4.6）。【R21】v1.2：公告管理卡同有三态，动作按钮 busy 禁用（§4.7） |
 | FX-129 | 暗色模式 | AppBar color 随 darkMode 切换（darkMode 时 paper 底+primary 文字，AdminPage.jsx:129-139）；toggleDarkMode 全局（useColorMode） |
 | FX-130 | 语言切换 | AppBar 内 LanguageSwitcher（AdminPage.jsx:150，三语 EP-I18N-01） |
 | FX-131 | 会话与安全 | 退出即销毁会话并跳登录页；被治理用户的会话失效由服务端保证（A3/A4 destroyUserSessions，api-D-01-admin.md DA-2）——前端无本地角色缓存残留问题（AuthContext 每次挂载 /me 重取，AuthContext.jsx:55-67）。【R20】v1.1：管理员自己的会话若仍有待办步骤，进入 `/admin` 会被重定向到引导页（S-01-account PageSpec FX-126），服务端对未放行的接口同样返回 403（api-S-01-auth.md v1.1 §3.5） |
@@ -313,13 +466,13 @@ Action 后置统一行为：成功 → `refresh()` 全量重载数据源（Admin
 | FX-134 | 离线 | OfflineBanner 全局挂载（App.jsx:23，P-03）；管理操作离线时经 toServiceError 报网络错误消息 |
 | FX-135 | 跳转安全 | 打开大屏 `window.open(..., 'noopener,noreferrer')` + `opened.opener = null` 双保险（AdminPage.jsx:322-329） |
 | FX-136 | XSS/注入面 | 模板名/用户名仅作 React 文本节点渲染（无 dangerouslySetInnerHTML）与 encodeURIComponent 拼接（AdminPage.jsx:312-313） |
-| FX-137 | 与 API 文档一致性 | v1.0：§2 十三项 Action 与 api-D-01-admin.md A1~A6、api-D-02-settings.md S1/S2、api-S-03-gallery.md GAL-UNPUBLISH、api-S-01-auth.md LOGOUT 一一对应，无未归档接口调用（adminService.js 全量 8 函数 + GalleryService.unpublish 均已对读）。【R20】v1.1：另增三项 Action，对应 api-S-01-auth.md v1.1 TOTP-STATUS、api-D-01-admin.md v1.1 A7、api-P-04-audit.md AUDIT-LIST |
+| FX-137 | 与 API 文档一致性 | v1.0：§2 十三项 Action 与 api-D-01-admin.md A1~A6、api-D-02-settings.md S1/S2、api-S-03-gallery.md GAL-UNPUBLISH、api-S-01-auth.md LOGOUT 一一对应，无未归档接口调用（adminService.js 全量 8 函数 + GalleryService.unpublish 均已对读）。【R20】v1.1：另增三项 Action，对应 api-S-01-auth.md v1.1 TOTP-STATUS、api-D-01-admin.md v1.1 A7、api-P-04-audit.md AUDIT-LIST。【R21】v1.2：另增四项 Action，对应 api-P-05-announcement.md v1.0 ANN-DETAIL / ANN-PUBLISH / ANN-UPDATE / ANN-WITHDRAW |
 
 ### 8.13 已知现状缺口（逆向归档如实登记，非设计新增）
 
-| # | 缺口 | 影响 | 【R20】v1.1 状态 |
-|---|------|------|-----------------|
-| G1 | 用户行无「重置密码」入口 | A3 的 `password` 字段（api-D-01-admin.md A3 规则 5）无 UI 消费面——接口能力闲置，改密仅能经注册开关外的通道（现状无自助改密，api-S-01-auth.md §1.2 不做项） | 未处理（不在本轮范围） |
+| # | 缺口 | 影响 | 【R20】v1.1 状态 | 【R23】v1.3 状态 |
+|---|------|------|-----------------|-----------------|
+| G1 | 用户行无「重置密码」入口 | A3 的 `password` 字段（api-D-01-admin.md A3 规则 5）无 UI 消费面——接口能力闲置，改密仅能经注册开关外的通道（现状无自助改密，api-S-01-auth.md §1.2 不做项） | 未处理（不在本轮范围） | **部分关闭**：新增「重置密码」行操作（签发一次性重置链接，§4.8，把设置新口令的一步交回账号持有人）；A3 的直接改密 `password` 字段仍无 UI——按 D101 并存决策，界面只提供链接签发，直接改密通道保留在接口层备用 |
 | G2 | 台账无 createdAt/updatedAt 列 | 排序依据不可见（FX-033 注记） | 部分关闭：用户表已显示注册时间；模板台账的两个时间列仍不显示 |
 | G3 | 注册开关无来源/审计展示 | S1 返回的 source/updatedAt/updatedBy 未呈现（§4.3 注记） | 关闭：显示最后修改人与时间，以及「尚未在后台设置」的说明（FX-067）；每次变更另入审计日志 |
 | G4 | 台账无加载态与空态文案 | §4.5 | 部分关闭：审计日志卡有三态；用户与模板台账仍无 |
@@ -331,6 +484,12 @@ Action 后置统一行为：成功 → `refresh()` 全量重载数据源（Admin
 
 | 版本 | 日期 | 变更类型 | 变更说明 |
 |------|------|---------|---------|
+| v1.4 | 2026-12-19 | field_added / copy_changed | Gate 2 W3 用户裁定修订（2026-12-19 裁定，范围变更，已随代码实现）：§4.7 展示区新增「最后操作」行——ANN-DETAIL（api-P-05-announcement.md v1.1 §4.4.4）响应新增 `lastAction`（action/actor/at，读取时从最近一条公告审计事件推导，公告文档不存操作者；`actor` null = 操作账号已删除显示「—」，无事件整行不显示）；新增词条 `admin.announceLastAction`（动作标签复用 `audit.event.announce_*` 三键，不另立词条），`admin.announce*` 30 → 31。其余接口契约零变更 |
+| v1.3 | 2026-12-19 | action_added / field_added / copy_changed | 【R23】增量设计：用户表新增「邮箱」列（`emailMasked` 原样显示，null 为「—」——服务端已脱敏，前端不二次处理；完整地址不在任何响应中）；用户行新增「重置密码」（恒显于他人行，不因禁用/未绑定邮箱隐藏）→ 确认框（24 小时一次性、旧链接作废语义）→ D-01 A8 签发 → 链接结果 Dialog（说明+只读链接+复制+完成；明文链接只出现一次；成功后不触发全量 refresh）；新增 §4.8 签发流程节；审计日志卡事件类型筛选随 EP-AUDIT-01 扩至 28 值新增 `recovery` 分组（五选项）；已知缺口 G1 更新为部分关闭（直接改密 `password` 字段仍无 UI，按 D101 并存决策界面只提供链接签发）；新增三语词条（admin.resetPassword.* 9 键、audit.event 五新值、audit.eventGroup.recovery） |
+| v1.2 | 2026-12-19 | copy_changed | Gate 2 W1 用户裁定修订（2026-12-19 裁定，交付前修复轮）：§4.7 新增失败提示规则——仅 404 `No announcement` → `admin.announceErrorNone`、409 `Announcement withdrawn` → `admin.announceErrorWithdrawn` 两种竞态失败显示三语词条（状态码 + message 精确匹配，`announceActionErrorKey` 纯函数 + 单测 + 端到端 1 例），其余失败保持服务端英文直显口径；词条表新增 2 键（`admin.announce*` 28 → 30）；状态表「修改已撤下公告」行同步。接口语义零变更 |
+| v1.2 | 2026-12-19 | copy_changed | Gate 1 复查修订（I-4，2026-12-19 裁定，就地修订）：§4.7「与横幅的关系」的引用由「位置注记在 §4.7 头部」改为「本册的位置注记在文档头属性表『覆盖页面』行」（该注记实际在文档头）。内容零变更 |
+| v1.2 | 2026-12-19 | copy_changed | Gate 1 用户确认修订（W-3/W-4，2026-12-19 裁定，v1.2 尚未实现就地修订）：§4.7 按钮可见性改为两条规则——「发布公告」恒显（发布即替换）、「保存修改/撤下」仅在公告正在展示时（`active` 且 `autoOfflinePassed !== true`）；已自动下线态接口仍可修改但界面不提供入口，重新上线用发布；状态表「修改已撤下公告」行同步；时间行词条由固定三段句 `admin.announceTimes` 改为按段拼接的三键 `announceTimePublished/Updated/Offline`（省略段不出、多段以「 · 」连接）；§8.0 与自检记录同步。接口语义零变更 |
+| v1.2 | 2026-12-19 | action_added / field_added / structural / copy_changed | R21 增量设计：新增第五卡「公告管理」（按需加载；当前公告状态展示、正文/链接/级别/自动下线四字段表单、发布/保存修改/撤下三动作；撤下带确认；卡内三态；审计联动注记；横幅不实时刷新注记）；审计日志卡事件类型筛选随 EP-AUDIT-01 扩值新增 `announce` 分组；页面顶部登记全局公告横幅挂载点（规格在 announcement-banner PageSpec）；新增三语词条（admin.announce*、audit.event.announce_*、audit.eventGroup.announce） |
 | v1.1 | 2026-11-24 | action_added / field_added / structural | R20 增量设计：新增第四卡「审计日志」（按需加载；事件类型、用户名、时间范围、结果四个筛选；分页；详情展开；只读）；用户表增加「两步验证」「注册时间」两列与「重置两步验证」行操作；注册开关卡显示最后修改人与时间；服务器未配置两步验证密钥时显示提示条；新增三语词条 |
 | v1.0 | 2026-11-11 | initial | 逆向归档首次生成：管理后台页三卡（用户台账/模板台账/注册开关）13 Action 对 9 接口（D-01×6、D-02×2、S-03 复用×1）+ 深链代管编辑与 LOGOUT；operList 前端本地规则、受控开关时序、已知缺口 G1~G4 依现有实现成文 |
 
@@ -338,9 +497,9 @@ Action 后置统一行为：成功 → `refresh()` 全量重载数据源（Admin
 
 | # | 项 | 结果 |
 |---|----|------|
-| M1 | 九章节结构完整（🔒 1/2/3/7/8/9 章全存在；4/5 章实设；6 章裁剪标注） | ✅ v1.1 在第 4 章内新增 4.6 节，章节编号未变 |
-| M2 | 每个 Action 有接口编码对应且 API 编码在对应 API 文档中存在 | ✅ v1.0 十三项 Action 对读 A1~A6/S1/S2/GAL-UNPUBLISH/LOGOUT；【R20】新增三项对读 TOTP-STATUS、A7、AUDIT-LIST |
-| M3 | 字典 Key 均在 enum-pool.md 有定义 | ✅ EP-IDENT-01/02/03、EP-CONFIG-07；【R20】EP-AUDIT-01/02、EP-IDENT-06（enum-pool.md v1.2） |
+| M1 | 九章节结构完整（🔒 1/2/3/7/8/9 章全存在；4/5 章实设；6 章裁剪标注） | ✅ v1.1 在第 4 章内新增 4.6 节；v1.2 新增 4.7 节；v1.3 新增 4.8 节；v1.4 章节编号未变 |
+| M2 | 每个 Action 有接口编码对应且 API 编码在对应 API 文档中存在 | ✅ v1.0 十三项 Action 对读 A1~A6/S1/S2/GAL-UNPUBLISH/LOGOUT；【R20】新增三项对读 TOTP-STATUS、A7、AUDIT-LIST；【R21】新增四项对读 api-P-05-announcement.md v1.0 的 ANN-DETAIL/ANN-PUBLISH/ANN-UPDATE/ANN-WITHDRAW；【R23】issuePasswordResetLink 对读 api-D-01-admin.md v1.2 A8 |
+| M3 | 字典 Key 均在 enum-pool.md 有定义 | ✅ EP-IDENT-01/02/03、EP-CONFIG-07；【R20】EP-AUDIT-01/02、EP-IDENT-06；【R21】EP-ANN-01/02（enum-pool.md §3.8）、EP-AUDIT-01 扩值（§3.7）；【R23】EP-AUDIT-01 扩至 28 值、EP-IDENT-10（enum-pool.md v1.4） |
 | M4 | 占位符残留 | ✅ 无（`{{…}}` 是 i18n 插值占位） |
-| M5 | 变更记录含本次更新行 | ✅ §9 v1.1 行 |
-| FX 抽核 | FX-023/FX-034/FX-055/FX-063/FX-123 逐条对照 AdminPage.jsx/ProtectedRoute.jsx 行号（v1.0）；【R20】FX-025、FX-067、§4.4 重置按钮、§4.6 逐条对照 api-D-01-admin.md v1.1、api-D-02-settings.md v1.1、api-P-04-audit.md | ✅ 引用行号均经归档会话 Read 核实 |
+| M5 | 变更记录含本次更新行 | ✅ §9 v1.3 行；v1.4 行（【R21-W3】） |
+| FX 抽核 | FX-023/FX-034/FX-055/FX-063/FX-123 逐条对照 AdminPage.jsx/ProtectedRoute.jsx 行号（v1.0）；【R20】FX-025、FX-067、§4.4 重置按钮、§4.6 逐条对照 api-D-01-admin.md v1.1、api-D-02-settings.md v1.1、api-P-04-audit.md；【R21】§4.7 校验规则逐条对照 api-P-05-announcement.md §4.4.2（500 字符、http(s)、级别、未来时刻）与 PRD §5.5 一致；【R21-G1 修订】§4.7 按钮可见性两条规则（W-3 用户裁定「发布始终可见」）与时间行按段拼接（W-4）经用户裁定复核，接口语义不变（ANN-UPDATE 对已撤下仍 409）；【R23】§4.8 与 api-D-01-admin.md v1.2 A8 逐条对读（body `{userId}`、400/404 分支、`resetLink`/`expiresIn` 响应、签发不销毁会话不触发 refresh）、邮箱列与 A1 的 `emailMasked`/`email` 子文档语义（S-01 API v1.2 §4.1）一致、审计五新词条与 enum-pool v1.4 §3.7 追加顺序一致 | ✅ 引用行号均经归档会话 Read 核实；【R21】【R23】校验口径经与 API 文档对读核实 |

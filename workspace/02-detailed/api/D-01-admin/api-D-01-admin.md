@@ -2,13 +2,13 @@
 
 | 属性 | 值 |
 |------|-----|
-| 版本 | v1.1 |
-| 日期 | 2026-11-24 |
+| 版本 | v1.2 |
+| 日期 | 2026-12-19 |
 | 模块编码 | D-01（基础数据域，无子模块；文件夹 `D-01-admin`） |
-| 状态 | v1.0 为逆向归档（系统已上线，如实反映现有实现）；v1.1 增量以【R20】标注，属前瞻设计，待代码阶段实现 |
-| 输入 | D-01-user-governance PRD v1.1 + AA v1.2 / FL v1.2 + 现有代码 + R20 安全与合规设计说明 |
+| 状态 | v1.0 为逆向归档（系统已上线，如实反映现有实现）；v1.1【R20】增量已实现、未发布；v1.2【R23】增量待代码阶段实现 |
+| 输入 | D-01-user-governance PRD v1.2 + AA v1.4 / FL v1.4 + 现有代码 + R20 安全与合规设计说明 + R23 决策 D83~D91（AA v1.4 更新记录）与 D92~D107（S-01 PRD v1.2 / S-01 API v1.2 更新记录） |
 | 功能类型 | 台账（治理台账）+ 主数据治理（承 PRD §7） |
-| 实现索引 | server/routes/admin.js、server/lib/authMiddleware.js、server/lib/authPolicy.js、server/lib/session.js、server/lib/configDocs.js:254-266、server/index.js:119-139、src/services/adminService.js；【R20】规划落点 `server/lib/auditLog.js`（`recordAudit`、`scrubUserAuditLogs`）、`src/components/admin/AuditLogCard.jsx` |
+| 实现索引 | server/routes/admin.js、server/lib/authMiddleware.js、server/lib/authPolicy.js、server/lib/session.js、server/lib/configDocs.js:254-266、server/index.js:119-139、src/services/adminService.js；【R20】规划落点 `server/lib/auditLog.js`（`recordAudit`、`scrubUserAuditLogs`）、`src/components/admin/AuditLogCard.jsx`；【R23】规划落点 `server/routes/admin.js` 扩展（A8 签发、A1 脱敏投影）、`server/scripts/reset-password.js` 与 `scripts/lib/resetPasswordAccount.js`（沿 reset-totp.js 先例） |
 
 > 章节裁剪依据 d3-api 分册裁剪矩阵：第 2 章不适用（本域无聚合根、无跨聚合根编排，PRD §6.1）；第 3/4/5/6 章按主数据类保留。系统已上线，v1.0 部分为逆向归档而非新设计；v1.1 的【R20】增量部分为前瞻设计。
 
@@ -16,14 +16,14 @@
 
 ### 1.1 业务背景及目标
 
-系统采用轻量 IAM：首个注册用户自动成为管理员，之后管理员在后台治理账号与全部用户的赛制模板（FL 2.3.2.1「用户治理 / 配置治理」）。本模块为治理操作提供 HTTP 接口面：**管理员鉴权链**（谁能调用）+ **用户台账与治理**（清单/创建/禁用/角色/改密/删除）+ **配置治理**（全部用户模板台账/强制删除）。【R20】v1.1 起三件事进入本模块的接口面：治理动作写入审计日志；管理员重置他人两步验证；删除账号时同步清洗审计日志。管理后台另新增「审计日志」卡的查阅入口，其数据与查询接口属 P-04。
+系统采用轻量 IAM：首个注册用户自动成为管理员，之后管理员在后台治理账号与全部用户的赛制模板（FL 2.3.2.1「用户治理 / 配置治理」）。本模块为治理操作提供 HTTP 接口面：**管理员鉴权链**（谁能调用）+ **用户台账与治理**（清单/创建/禁用/角色/改密/删除）+ **配置治理**（全部用户模板台账/强制删除）。【R20】v1.1 起三件事进入本模块的接口面：治理动作写入审计日志；管理员重置他人两步验证；删除账号时同步清洗审计日志。管理后台另新增「审计日志」卡的查阅入口，其数据与查询接口属 P-04。【R23】v1.2 起增加：管理员为**其他**账号签发一次性密码重置链接（A8，用户裁定 D83——把「设置新口令」的一步交回账号持有人本人）；用户清单返回脱敏邮箱（D87）；服务器脚本 `reset-password.js` 为独管理员的自救通道（不能对自己签发链接，PRD FR-9）。
 
 ### 1.2 边界说明
 
 | 边界 | 说明 |
 |------|------|
-| 做什么 | `/api/admin/*` 六个既有治理端点【R20：加两步验证重置共七个】；`/api/configurations` 的 admin `ownerId` 代管放行；治理动作后的会话销毁与 SSE 广播；【R20】每个治理动作写一条审计事件；【R20】删除账号时先清洗审计日志 |
-| 不做什么 | 注册/登录/登出端点（S-01）；注册开关的存储语义（D-02-settings，端点挂在同一 admin 路由）；模板的常规 CRUD 读写（S-02，本域只有台账与强制删除）；广场下架（S-03，管理页复用 `POST /api/gallery/:id/unpublish`）；【R20 修订】审计日志的存储与查询接口（P-04；本域只调用写入器与清洗函数）；【R20】两步验证的绑定与登录校验（S-01）；管理员代管编辑他人模板的审计（S-02 保存路径，本轮不改） |
+| 做什么 | `/api/admin/*` 六个既有治理端点【R20：加两步验证重置共七个】【R23：加密码重置链接签发共八个】；`/api/configurations` 的 admin `ownerId` 代管放行；治理动作后的会话销毁与 SSE 广播；【R20】每个治理动作写一条审计事件；【R20】删除账号时先清洗审计日志；【R23】A1 响应含脱敏邮箱 `emailMasked`；【R23】服务器脚本 `reset-password.js`（非 HTTP，命令行自救通道） |
+| 不做什么 | 注册/登录/登出端点（S-01）；注册开关的存储语义（D-02-settings，端点挂在同一 admin 路由）；模板的常规 CRUD 读写（S-02，本域只有台账与强制删除）；广场下架（S-03，管理页复用 `POST /api/gallery/:id/unpublish`）；【R20 修订】审计日志的存储与查询接口（P-04；本域只调用写入器与清洗函数）；【R20】两步验证的绑定与登录校验（S-01）；管理员代管编辑他人模板的审计（S-02 保存路径，本轮不改）；【R23】不能对自己签发重置链接（自己忘记口令走服务器脚本）；【R23】不返回任何完整邮箱地址（清单只有脱敏值；「验证中」候选不出现在响应里） |
 | 用户类型 | 管理员（唯一调用方）；注册用户为被治理对象 |
 
 ### 1.3 设计决策
@@ -40,6 +40,9 @@
 | 【R20】DA-8 | 删除账号的执行顺序改为：写 `user_deleted` → 清洗审计日志 → 写 `audit_scrubbed` → 销毁会话 → 级联删除模板 → 删除账号 → 广播 | R20 D59；P-04 PRD §5.4 |
 | 【R20】DA-9 | 两步验证重置复用 S-01 导出的 `removeTotp`（移除 `totp` 子文档并销毁目标全部会话），不能对自己执行 | R20 D57；S-01 API v1.1 §5.1 |
 | 【R20】DA-10 | A1 响应追加布尔字段 `totpEnabled`，不暴露两步验证的其他字段 | 管理页据此显示状态列与「重置两步验证」按钮 |
+| 【R23】DA-11 | A8 只写目标账号的 `passwordReset` 子文档（tokenHash/channel/expiresAt），响应一次性返回明文链接；签发不改口令、不销毁会话——完成侧语义属 S-01（S-01 API v1.2 PASSWORD-RESET-COMPLETE） | R23 D83/D90/D93；沿 R20 两步验证重置先例（DA-9）：不能对自己签发 |
+| 【R23】DA-12 | A1 响应追加 `emailMasked`（string 或 null），读出时经 `maskEmail()` 脱敏、不落库；任何管理接口不返回完整地址 | R23 D87/D99/D105 |
+| 【R23】DA-13 | 服务器脚本 `reset-password.js` 与 A8 共用令牌/哈希工具与审计事件（channel `script`、consent `system`），交互输入新口令（不回显、不进 argv） | R23 D92/D98；沿 `reset-totp.js` 先例 |
 
 ### 1.4 领域对象总览
 
@@ -106,13 +109,15 @@
 ### 3.4 公共规范
 
 - 错误消息为英文机器串（如 `Cannot disable the last admin`），前端直显或经 toServiceError 包装（src/services/adminService.js:32-40）。
-- `toAdminUser` 投影 = `publicUser`（{id, username, role}，authPolicy.js:42-51）+ `disabled` + `createdAt`（admin.js:21-27）。【R20】v1.1 追加布尔字段 `totpEnabled`（取 `Boolean(user.totp?.enabled)`）；不返回两步验证的其他字段。
+- `toAdminUser` 投影 = `publicUser`（{id, username, role}，authPolicy.js:42-51）+ `disabled` + `createdAt`（admin.js:21-27）。【R20】v1.1 追加布尔字段 `totpEnabled`（取 `Boolean(user.totp?.enabled)`）；不返回两步验证的其他字段。【R23】v1.2 追加 `emailMasked`（string 或 null）：有 `email` 子文档时为 `maskEmail(address)`（`a***@example.com` 形式），否则 null——完整地址不进入本域任何响应，「验证中」候选不出现在响应里（DA-12）。
+- 【R23】`maskEmail(address)`：本地部分取首字符 + `***` + `@` + 域名（如 `alice@example.com` → `a***@example.com`）；实现置于 S-01 侧令牌工具（`resetTokens.maskEmail`，S-01 API v1.2 §4.1），本域调用。
 - `toAdminListItem` 投影 = {id, name, ownerId, ownerUsername, createdAt, updatedAt, shareEnabled, shareToken（仅 shareEnabled 时为真实 token，否则 null）, isPublic}（server/lib/configDocs.js:254-266）。
 - 枚举定义（已入池，引用 workspace/01-solution/common-spec/enum-pool.md，编号如下）：
   - `role`: EP-IDENT-01——`admin` / `user`（写入口仅接受 `admin`，其余值一律落 `user`，admin.js:125）
   - `disabled`: EP-IDENT-03——`true` / `false`（两态开关，无状态机）
-  - 【R20】审计事件类型: EP-AUDIT-01——本域产生 `user_created`、`role_changed`、`status_changed`、`password_reset`、`user_deleted`、`audit_scrubbed`、`template_deleted_by_admin`、`totp_reset`
+  - 【R20】审计事件类型: EP-AUDIT-01——本域产生 `user_created`、`role_changed`、`status_changed`、`password_reset`、`user_deleted`、`audit_scrubbed`、`template_deleted_by_admin`、`totp_reset`；【R23】增 `password_reset_issued`（A8）；脚本经 `password_reset_completed`（channel `script`）
   - 【R20】两步验证渠道: EP-IDENT-06——A7 固定写 `admin`
+  - 【R23】重置通道: EP-IDENT-10——A8 固定写 `admin`（签发）；`passwordReset.channel` 子文档同值
 - 【R20】本域新增端点的失败包络沿用 `{success:false, message}`，不加 `code` 字段（DA-6）。
 
 ## 4. 聚合根详细设计（无聚合根模块的接口归档）
@@ -127,6 +132,8 @@
 | Configuration（configurations） | `_id`、`ownerId`、`name`、`shareEnabled`、`shareToken`、`isPublic`、`createdAt`/`updatedAt` | server/lib/configDocs.js:254-266 |
 | 不变量 | INV-1 任意时刻存在 ≥1 名可用管理员（`role:'admin' && disabled !== true`，由 countAdmins 守卫）；INV-2 不可禁用/删除操作者本人 | server/routes/admin.js:104-110,168-170,219-221 |
 | 【R20】User 上的 `totp` 子文档 | `enabled`（经 A1 以 `totpEnabled` 暴露） | 本域只做整体移除（A7），不读取也不修改其中的密文 |
+| 【R23】User 上的 `email` 子文档 | `address`（经 A1 以 `emailMasked` 脱敏暴露） | 本域只读脱敏值，不写不删；完整地址与「验证中」候选不出现在任何响应 |
+| 【R23】User 上的 `passwordReset` 子文档 | A8 写入 `tokenHash`/`channel`/`expiresAt`/`requestedAt` | 本域只写入（签发）；完成与清除逻辑属 S-01（PASSWORD-RESET-COMPLETE）；字段语义见 S-01 API v1.2 §4.1 |
 | 【R20】audit_logs（属 P-04） | 只经 `recordAudit` 写入；删除账号时经 `scrubUserAuditLogs` 删除与匿名化 | 本域不直接操作该集合 |
 
 ### 4.2 状态模型
@@ -143,22 +150,34 @@
 
 | # | 方法 | 路径 | 说明 | 代码 |
 |---|------|------|------|------|
-| A1 | GET | `/api/admin/users` | 用户台账（全量，createdAt 升序）【v1.1 响应加 `totpEnabled`】 | admin.js:112-119 |
+| A1 | GET | `/api/admin/users` | 用户台账（全量，createdAt 升序）【v1.1 响应加 `totpEnabled`】【v1.2 响应加 `emailMasked`】 | admin.js:112-119 |
 | A2 | POST | `/api/admin/users` | 管理员直接开账号（绕过注册开关）【v1.1 写审计事件】 | admin.js:121-151 |
 | A3 | PATCH | `/api/admin/users/:id` | 禁用/启用、角色升降、重置密码【v1.1 写审计事件】 | admin.js:153-210 |
 | A4 | DELETE | `/api/admin/users/:id` | 删除用户（清洗审计日志 + 级联删模板 + SSE）【v1.1 执行顺序调整】 | admin.js:212-241 |
 | A5 | GET | `/api/admin/configurations` | 全部用户模板台账 | admin.js:243-260 |
 | A6 | DELETE | `/api/admin/configurations/:id` | 强制删除任意模板【v1.1 写审计事件】 | admin.js:262-287 |
 | 【R20】A7 | POST | `/api/admin/totp/reset` | 重置他人账号的两步验证（三段式） | 规划：admin.js |
+| 【R23】A8 | POST | `/api/admin/password-reset/issue` | 为他人账号签发一次性密码重置链接（三段式） | 规划：admin.js |
+| 【R23】A9 | — | —（非 HTTP） | 服务器脚本 `node scripts/reset-password.js --username <name>`：独管理员忘记口令的自救通道 | 规划：server/scripts |
 
-挂载与鉴权：七端点整体位于 `router.use(requireAuth, requireAdmin)` 之后（admin.js:39）；匿名 401、非 admin 403。【R20】管理员的会话若仍有待办步骤，A1~A7 同样被门控拒绝（S-01 API §3.5），管理员须先完成隐私确认与强制绑定。
+挂载与鉴权：A1~A8 八端点整体位于 `router.use(requireAuth, requireAdmin)` 之后（admin.js:39）；匿名 401、非 admin 403；均无限流（管理面，与 A1~A7 一致）。【R20】管理员的会话若仍有待办步骤，A1~A8 同样被门控拒绝（S-01 API §3.5），管理员须先完成隐私确认与强制绑定。【R23】A9 是命令行脚本而非 HTTP 端点，不经过鉴权链——服务器命令行权限本身即执行授权（沿 reset-totp.js 先例）。
 
 #### 4.4.2 接口详情
 
 **A1 `GET /api/admin/users`**
 
 - 请求：无参数（全量）。
-- 响应 200：`{success:true, data: AdminUser[]}`，按 `createdAt` 升序；`AdminUser = {id, username, role, disabled, createdAt, totpEnabled}`。【R20】`totpEnabled` 为 v1.1 新增的布尔字段（DA-10）。
+- 响应 200：`{success:true, data: AdminUser[]}`，按 `createdAt` 升序；`AdminUser = {id, username, role, disabled, createdAt, totpEnabled}`。【R20】`totpEnabled` 为 v1.1 新增的布尔字段（DA-10）。【R23】追加 `emailMasked`（string 或 null，DA-12）：
+
+```json
+{ "success": true, "data": [
+  { "id": "…", "username": "alice", "role": "user", "disabled": false, "createdAt": 1762800000000,
+    "totpEnabled": true, "emailMasked": "a***@example.com" },
+  { "id": "…", "username": "bob", "role": "user", "disabled": false, "createdAt": 1762800100000,
+    "totpEnabled": false, "emailMasked": null } ] }
+```
+
+- 【R23】语义注：`emailMasked` 为 null 表示未绑定；有值表示**已验证**（账号上不存在「已存未验证」的地址，验证中的候选不进本投影——S-01 API §4.1 `email` 子文档语义）；管理页据此渲染「邮箱」列，不提供取回完整地址的任何入口。
 - 规则：无筛选/分页（量级约束，3.2）。
 
 **A2 `POST /api/admin/users`**
@@ -242,6 +261,34 @@
 - 响应 200：`{success:true, message: 'Two-factor verification reset for "<username>"'}`。
 - 不受服务是否配置主密钥的影响：无论 `TOTP_SECRET_KEY` 是否就绪都可重置。
 
+**【R23】A8 `POST /api/admin/password-reset/issue`**
+
+- 请求 body：`{ "userId": string }`（沿 A7 以 body 携带目标的三段式先例，DA-11）。
+- 校验/规则（按顺序）：
+  1. `userId` 非法 ObjectId → 400 `Invalid user id`；
+  2. 目标是自己 → 400 `You cannot reset your own password; use the server script if you lost yours`（沿 A7 不能对自己操作的先例；独管理员的自救走 A9 脚本）；
+  3. 用户不存在 → 404 `User not found`；
+  4. **不因目标 `disabled` 或未绑定邮箱而拒绝**——链接由管理员转交、不依赖邮箱；重置不改变账号状态（S-01 PRD §5.11）；
+  5. 生成令牌（32 字节 hex）→ `$set: { passwordReset: { tokenHash, channel: 'admin', expiresAt, requestedAt } }`——覆盖旧令牌，旧链接作废（单活动令牌，S-01 API §4.1 I16）；**签发不改变口令、不销毁目标会话**（完成时才销毁，DA-11）。
+- 审计：写入成功后 `password_reset_issued`（actor 当前管理员、subject 目标账号、consent `consentOf(管理员)`、detail `{ channel: 'admin' }`）。
+- 响应 200（明文链接**仅此一次**，服务端不落任何日志）：
+
+```json
+{ "success": true, "data": {
+  "resetLink": "https://debatetimer.tonyxyz.com/reset-password?token=…64-hex…",
+  "expiresIn": 86400 } }
+```
+
+- `resetLink` 基址：`PUBLIC_ORIGIN` env 优先，缺省用请求 Host 头；前端路径 `/reset-password` 的最终形态由 D4 按根路径 404 跳转机制实测后定。
+- 管理页入口：用户表行操作「重置密码」（对自己的行不显示），确认对话框说明「旧链接将作废」，成功后展示链接、复制按钮与 24 小时时效（交互规格见 admin-page PageSpec，D4 增量）。
+- 错误：400；401；403；404；500。
+
+**【R23】A9（非 HTTP）服务器脚本 `reset-password.js`**
+
+- 用法：`node scripts/reset-password.js --username <name>`（`--yes` 跳过确认，沿 reset-totp.js）；需要服务器命令行权限——该带外权限即执行授权（DA-13）。
+- 流程：确认提示 → 交互读取新口令两遍（不回显、不进 argv 以免进 shell 历史）→ `validatePassword`（与注册同一套，8–200）→ `$set: { passwordHash }` 并 `$unset: { passwordReset: '', emailPending: '' }`（组合防护，S-01 API I17）→ `destroyUserSessions` → 审计 `password_reset_completed`（actor null、subject 目标、consent `system`、detail `{ channel: 'script' }`，无请求来源故无 IP）。
+- 与 A8 的关系：A8 不能对自己签发，独管理员忘记口令时没有界面能解围，本脚本是唯一自救通道（用户裁定语境，PRD FR-9）。
+
 #### 4.4.3 校验规则汇总（跨接口）
 
 | 规则 | 端点 | 错误 |
@@ -255,6 +302,8 @@
 | 【R20】每个治理动作写一条审计事件，同值重写不写 | A2、A3、A4、A6、A7 | — |
 | 【R20】删除账号时先清洗审计日志再删账号 | A4 | — |
 | 【R20】不能重置自己的两步验证 | A7 | 400 |
+| 【R23】不能对自己签发重置链接；签发不销毁会话（完成时销毁） | A8 | 400；— |
+| 【R23】任何管理接口不返回完整邮箱地址 | A1（脱敏投影 DA-12） | — |
 
 #### 4.4.4 服务方法规格
 
@@ -278,6 +327,8 @@
 | A4 | `user_deleted`（随清洗被匿名化）、`audit_scrubbed` |
 | A6 | `template_deleted_by_admin` |
 | A7 | `totp_reset` |
+| 【R23】A8 | `password_reset_issued`（detail `{channel:'admin'}`） |
+| 【R23】A9 脚本 | `password_reset_completed`（detail `{channel:'script'}`，consent `system`） |
 | A5 | 无（只读） |
 
 ## 5. 模块清单汇总
@@ -289,6 +340,8 @@
 | `/api/admin/users` ×4（A1~A4） | HTTP | 管理页 src/AdminPage.jsx（经 src/services/adminService.js:3-49） |
 | `/api/admin/configurations` ×2（A5~A6） | HTTP | 管理页（adminService.js:51-61,89-101） |
 | 【R20】`POST /api/admin/totp/reset`（A7） | HTTP | 管理页用户表「重置两步验证」（admin-page PageSpec v1.1 §4.4） |
+| 【R23】`POST /api/admin/password-reset/issue`（A8） | HTTP | 管理页用户表「重置密码」（交互规格 D4 增量） |
+| 【R23】`scripts/reset-password.js`（A9） | 命令行 | 独管理员本人（服务器命令行） |
 | `resolveOwnerId`/`canAccessConfig` | 进程内导出 | S-02 configurations 路由（代管放行） |
 | 管理页深链 `/settings?ownerId=<id>` | URL 约定 | 配置治理→代管编辑（AdminPage.jsx:312，本人模板无代管警告横幅） |
 | `POST /api/gallery/:id/unpublish`（S-03 端点） | 复用 | 管理页下架公开模板（AdminPage.jsx:348，gallery.js:140 requireAdmin） |
@@ -301,6 +354,7 @@
 | configurations | find({}).sort、deleteMany({ownerId})、deleteOne、find({$in}) | 归 S-02 上下文 |
 | sessions | deleteMany({userId}) | 平台托管数据（P6），随备份排除（server/scripts/backup.js:25 不含 sessions） |
 | 【R20】users | updateOne($unset `totp`) | A7 经 S-01 的 `removeTotp`，本域不直接写 |
+| 【R23】users | updateOne($set `passwordReset`，条件校验后) | A8 写入（channel=admin）；本域只签发，不消费 |
 | 【R20】audit_logs（属 P-04） | insertOne；deleteMany 与 updateMany（仅 A4 的清洗） | 均经 P-04 的 `recordAudit`、`scrubUserAuditLogs`，本域不直接操作 |
 
 ### 5.3 DDL
@@ -311,5 +365,8 @@
 
 | 版本 | 日期 | 变更类型 | 更新说明 |
 |------|------|---------|---------|
+| v1.2 | 2026-12-19 | interface_added | 【R23】新增 A8 密码重置链接签发（三段式 `POST /api/admin/password-reset/issue`，body `{userId}` 沿 A7 先例；不能对自己签发；签发不改口令不销毁会话，明文链接仅在签发响应出现一次，PUBLIC_ORIGIN/Host 拼接基址）与非 HTTP 的 A9 服务器脚本 reset-password.js（交互输入新口令、channel=script、清除在途邮箱候选） | §4.4.1、§4.4.2 |
+| v1.2 | 2026-12-19 | interface_changed | 【R23】A1 响应追加 `emailMasked`（string 或 null，读出时脱敏、不落库；完整地址任何管理接口不返回，「验证中」候选不进响应） | §4.4.2、§3.4 |
+| v1.2 | 2026-12-19 | rule_added / event_added | 【R23】设计决策 DA-11~DA-13；校验规则增「不能对自己签发」「不返回完整邮箱」两行；审计事件增 `password_reset_issued`（A8）与 `password_reset_completed`（A9 脚本，channel `script`）；限流：A1~A8 均无限流（管理面一致），A9 非适用 | §1.3、§4.4.3、§4.5 |
 | v1.1 | 2026-11-24 | interface_added / interface_changed / rule_added | R20 增量设计：新增 A7 两步验证重置（三段式 `POST /api/admin/totp/reset`）；A1 响应新增 `totpEnabled`；A2、A3、A6、A7 写审计事件；A4 改为「写 user_deleted → 清洗审计日志 → 写 audit_scrubbed → 销毁会话 → 删模板 → 删账号 → 广播」；设计决策 DA-7~DA-10 |
 | v1.0 | 2026-11-11 | initial | 逆向归档初稿：按 d3 分册模板从现有实现（admin.js 六端点 + 鉴权链 + 代管放行）归纳；章节按主数据类裁剪（第 2 章不适用）。验证：`bun test server/` 85 pass / 0 fail（本归档会话执行） |

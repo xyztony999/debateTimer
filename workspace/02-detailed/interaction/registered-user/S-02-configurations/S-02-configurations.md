@@ -4,13 +4,13 @@
 |------|-----|
 | 模块编码 | S-02（应用域：支撑业务域） |
 | 文档性质 | 逆向归档：系统已上线，本文档如实反映现有实现（组件/交互/文案均为现网事实，非理想化重设计） |
-| 版本 | v1.1 |
-| 状态 | 稳定（v1.0 现网事实）+ 设计稿（v1.1 增量，待代码阶段实现） |
-| 最后更新 | 2026-11-24 |
+| 版本 | v1.2 |
+| 状态 | 稳定（v1.0 现网事实）+ 设计稿（v1.1、v1.2 增量，待代码阶段实现） |
+| 最后更新 | 2026-12-19 |
 | 用户类型 | 注册用户（计时操作员/管理员共用本页；管理员代管差异见 §8.4） |
 | 业务类型 | 主数据（master_data：模板属主 CRUD，无审批/状态机） |
 | 页面类型 | config 单页多 Card（含局部 code 交互：阶段排序 HTML5 拖拽 + PID 弹层；无独立列表页/详情页） |
-| 上游依据 | S-02 API 设计 v1.0；S-02 PRD v1.0；FL v1.0 §2.2.1.2（菜单：模板设置 / 队名配置） |
+| 上游依据 | S-02 API 设计 v1.0；S-02 PRD v1.0；FL v1.0 §2.2.1.2（菜单：模板设置 / 队名配置）；【R21】FL v1.3 §2.2.2.2（全站公告横幅 P-05-02）、AA v1.3 §2.4.5、P-05 API v1.0（ANN-CURRENT） |
 | 实现锚点 | `src/DebateSetting.jsx`（1377 行，页面唯一实现）、`src/services/ConfigurationService.js`、`src/services/GalleryService.js`（发布侧）、`src/utils/settingsScope.js`、`src/config/configConstants.js`、`src/services/configurationShared.js` |
 | 行为验证 | `bunx playwright test e2e/gallery.e2e.js e2e/records.e2e.js e2e/admin-deeplink.e2e.js` → 7 passed（2026-11-11，本机执行；其中 admin-deeplink 2 例直接回归本页深链行为） |
 
@@ -161,6 +161,12 @@ CFG 播种（initializeDefaultConfigurations：「默认配置」缺失则用内
 - 与模板编辑的隔离：区块内的操作不触碰模板状态，不触发 `isDirty()`，不受「切换模板」确认的影响。
 - 字段、状态矩阵与词条不在本篇重复，见 S-01-account PageSpec §5。
 
+### 5.13【R21】全站公告横幅（页面顶部，v1.2 新增）
+
+- 位置：AppBar 之上（App 根单实例挂载，Gate 1 W-1 统一——AppBar 在页面组件内部渲染，App 根横幅必在其上），模板编辑区相应下移；普通文档流（不悬浮）。
+- 组件为 **App 级单实例**（`AnnouncementBanner`，非本页实现），显示判定、关闭行为（关闭只记本机 localStorage，不触碰模板状态与 dirty 快照）、级别配色、三语词条均在 announcement-banner PageSpec（global/announcement-banner v1.0），本篇只登记位置。
+- 无公告、已关闭或请求失败时横幅不渲染，页面 9 Card 布局与本册全部交互零变化。
+
 ### 5.11 保存载荷（A04 实发内容）
 
 `buildConfigurationPayload`（`src/services/configurationShared.js:9-43`）：`schemaVersion:2 + name + debateStages + timerSettings + stageOrder + stageLabels`，extras 五项（stageGrace/stageAutoAdvance/teamNames/stagePid/pidOptions）为空则省略键；teamNames 空侧剔除。**不含** isPublic/creditName/galleryCopyCount/shareToken/shareEnabled（后果见 §5.2 注记）。
@@ -221,6 +227,8 @@ CFG 播种（initializeDefaultConfigurations：「默认配置」缺失则用内
 
 | 版本 | 日期 | 变更类型 | 变更说明 | 目标节 |
 |------|------|---------|---------|--------|
+| v1.2 | 2026-12-19 | copy_changed | Gate 1 用户确认修订（W-1，2026-12-19 裁定）：§5.13 位置句由「AppBar 之下」改为「AppBar 之上」（App 根单实例挂载，AppBar 在页面组件内部渲染）。其余零变更 | §5.13 |
+| v1.2 | 2026-12-19 | structural | R21 增量设计（站内公告轮）：新增 §5.13 登记 App 级全局公告横幅的页面顶部挂载位（组件规格在 announcement-banner PageSpec v1.0，FL v1.3 §2.2.2.2 / P-05-02）。模板各卡、16 个 Action、保存载荷零变更 | §5.13 |
 | v1.1 | 2026-11-24 | structural | R20 增量设计：页面末尾新增「账号与安全」区块（C10 两步验证、C11 我的登录记录，按需加载）。模板各卡、16 个 Action、保存载荷零变更；两张新卡的规格在 S-01-account PageSpec，本篇只登记位置与隔离约束 | §1 Card 总览、§5.12 |
 | v1.0 | 2026-11-11 | initial | 逆向归档首次生成：16 Action、9 Card 字段级规格、dirty 快照机制、深链优先级、admin 代管差异成文；如实注记三处实现行为：已有阶段无改名入口（§5.7 注记）、已发布模板保存退场无预警（§5.2）、设置页不订阅 SSE（§8.5） | §2/§5/§8 |
 

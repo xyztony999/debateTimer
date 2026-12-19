@@ -2,15 +2,15 @@
 
 | 属性 | 值 |
 |------|-----|
-| 文档性质 | 前瞻设计【R20】：本篇全部为待代码阶段实现的交互规格，不是现网实现 |
-| 版本 | v1.0 |
-| 状态 | 设计稿 |
-| 最后更新 | 2026-11-24 |
-| 用户类型 | 注册用户（自愿两步验证、本人登录记录、隐私说明确认）；管理员（强制绑定两步验证、隐私说明确认） |
-| 覆盖页面 | ① `/gate` 登录后引导页（新页面）② `/settings` 设置页底部新增的「账号与安全」区块（两张卡：两步验证、我的登录记录） |
-| 上游依据 | FL v1.2 §2.2.1.1 / §2.2.2.1 / §2.3.1.1；AA v1.2 §2.2.1.4 / §2.2.1.5 / §2.4.4；S-01 PRD v1.1 §5.5、§5.6、§5.7；API 文档 api-S-01-auth.md v1.1（ME/TOTP-STATUS/TOTP-SETUP/TOTP-CONFIRM/TOTP-DISABLE/PRIVACY-NOTICE/PRIVACY-CONSENT）、api-P-04-audit.md（AUDIT-LOGINS） |
-| 规划落点 | `src/GatePage.jsx`；`src/components/account/`（`TotpEnrollPanel`、`TotpCard`、`MyLoginsCard`、`PrivacyNoticeBody`）；`src/services/accountService.js`；`src/App.jsx`（路由）；`src/DebateSetting.jsx`（区块挂载） |
-| 交互确认方式 | d4 分册 Step 4 的七项确认以「用户裁定 + 设计默认取舍」替代：依据用户裁定 D44、D46、D50，以及 R20 §11.1 的 Q1、Q8。确认记录见 §8.0 |
+| 文档性质 | 前瞻设计【R20】：本篇 v1.0 全部为待代码阶段实现的交互规格，不是现网实现。v1.1 增量以【R23】标注 |
+| 版本 | v1.1 |
+| 状态 | 设计稿（v1.0 已实现、未发布；v1.1 待代码阶段实现） |
+| 最后更新 | 2026-12-19 |
+| 用户类型 | 注册用户（自愿两步验证、本人登录记录、隐私说明确认；【R23】绑定并验证邮箱）；管理员（强制绑定两步验证、隐私说明确认；【R23】同样经本区块绑定自己的邮箱） |
+| 覆盖页面 | ① `/gate` 登录后引导页（新页面）② `/settings` 设置页底部新增的「账号与安全」区块（【R20】两张卡：两步验证、我的登录记录；【R23】增第三张卡：邮箱，并含新用户绑定引导卡）③ 【R23】`/verify-email` 邮箱验证落地页（新页面） |
+| 上游依据 | FL v1.4 §2.2.1.1 / §2.2.2.1 / §2.3.1.1；AA v1.4 §2.2.1.4~§2.2.1.7 / §2.4.4；S-01 PRD v1.2 §5.5~§5.7、§5.10、§5.12；API 文档 api-S-01-auth.md v1.2（ME/TOTP-*/PRIVACY-*/STATUS 的 `mailReady` 就地修订/EMAIL-REQUEST-VERIFICATION/EMAIL-VERIFY）、api-P-04-audit.md v1.2（AUDIT-LOGINS，自见类型 5→8）；R23 决策 D86、D97、D109、D110、D111 |
+| 规划落点 | `src/GatePage.jsx`；`src/components/account/`（`TotpEnrollPanel`、`TotpCard`、`MyLoginsCard`、`PrivacyNoticeBody`；【R23】`EmailCard`、`EmailVerifyPage`）；`src/services/accountService.js`；`src/App.jsx`（路由）；`src/DebateSetting.jsx`（区块挂载） |
+| 交互确认方式 | d4 分册 Step 4 的七项确认以「用户裁定 + 设计默认取舍」替代：v1.0 依据用户裁定 D44、D46、D50 与 R20 §11.1 的 Q1、Q8；v1.1 的【R23】增量依据用户裁定 D86（设置页绑定并验证、新用户一次引导）与决策 D97（提示关闭只记本机）、D109（验证落地页并入本册）、D110（`mailReady` 探测）、D111（密码证明按 code 展开）。确认记录见 §8.0 |
 
 > 组件命名说明：本栈为 MUI 函数组件 + hooks（profiles/react-vite-web/skills/frontend-specs/SKILL.md）。引导页与登录页共用 AuthShell 氛围壳与隐私说明正文组件。
 
@@ -54,17 +54,30 @@
 
 Action 后置统一行为：两步验证状态在每次绑定或关闭成功后都重新拉取（B01）；页面提示走全局 `useFeedback().notify`；错误优先用本地词条按 `code` 表达，没有对应词条时直显服务端消息。
 
+### 2.3 【R23】设置页「邮箱」卡与验证落地页
+
+| 编码 | 名称 | 触发 | 前置条件 | 调用接口 | 成功反馈 | 失败反馈 |
+|------|------|------|---------|---------|---------|---------|
+| C01 | fetchMailReadiness | 「邮箱」卡挂载（与 B01 同期） | 无 | 无——读取 `useAuth().status.mailReady`（STATUS 就地修订字段，AuthContext 启动已拉取；决策 D110） | `mailReady === false` 时整卡不渲染 | —（字段缺失按 false 处理，保守不渲染） |
+| C02 | requestVerification | 「绑定邮箱」或「更换邮箱」提交；「重发验证邮件」 | `mailReady === true` | POST /api/auth/email/request-verification `{address, password?, lng}`（S-01 EMAIL-REQUEST-VERIFICATION，per-账号限流） | 卡内切到「验证中」态（§5.4 FX-19c）；notify `account.email.requested` | 400 `EMAIL_FORMAT`：表单内提示；401/400 密码证明：表单内提示（D111 协议）；409 `EMAIL_TAKEN`：表单内提示；429：限流提示；503：卡未渲染的兜底提示；其他：直显 |
+| C03 | dismissEmailPrompt | 引导卡「不再提示」 | 无 | 无——写本机 localStorage `email.promptDismissed`（决策 D97，与 R21 公告关闭键同模式） | 引导卡消失 | —（localStorage 不可用时静默忽略，下次仍显示） |
+| C04 | verifyEmail | 验证落地页「完成验证」（通常由邮件链接进入后自动执行一次） | 已登录且 URL 携带合法形态 `token` | POST /api/auth/email/verify `{token}`（S-01 EMAIL-VERIFY，会话+令牌双因子） | 成功态（§5.5 FX-20e）+ 刷新 `useAuth().user`（重拉 `/me` 取新 `email`） | 400 `LINK_INVALID`：失效态（§5.5 FX-20d）；409 `EMAIL_TAKEN`：冲突态；其他：直显 |
+| C05 | gotoSettings | 验证落地页「去设置页」 | 无 | 无——`navigate('/settings')` | — | — |
+
 ## 3. 字典 Key 清单
 
 | Key | 来源 | 消费位置 |
 |-----|------|---------|
 | EP-IDENT-07 `authGate`（privacy_consent / totp_enroll） | enum-pool.md | 引导页的步骤判定（§4.1） |
 | EP-IDENT-06 `totpChannel` | enum-pool.md | 不直接显示；绑定成功后的审计事件取值由服务端决定 |
-| EP-AUDIT-01 的子集（login_succeeded、login_failed、totp_succeeded、totp_failed、recovery_code_used） | enum-pool.md §3.7 | 「我的登录记录」的事件列 |
+| EP-AUDIT-01 的子集（login_succeeded、login_failed、totp_succeeded、totp_failed、recovery_code_used；【R23】增 password_reset_issued、password_reset_completed、email_bind_completed——自见类型 5→8，api-P-04-audit.md v1.2 §4.1.6） | enum-pool.md §3.7 | 「我的登录记录」的事件列 |
 | EP-AUDIT-02 `auditResult` | enum-pool.md | 「我的登录记录」的结果列 |
 | EP-AUDIT-03 `loginFailureReason` | enum-pool.md | 「我的登录记录」失败行的说明 |
-| EP-I18N-01 `lng` | enum-pool.md | 隐私说明的语言参数；卡头语言切换 |
-| i18n 词条组（新增） | src/locales/{zh-Hans,en,fr-CA}.json | `privacy.gate.*`、`account.totp.*`、`account.logins.*`、`audit.login.*`、`audit.loginReason.*`，取值见 §5.4 |
+| EP-I18N-01 `lng` | enum-pool.md | 隐私说明的语言参数；卡头语言切换；【R23】验证邮件的语言参数 |
+| 【R23】STATUS 的 `mailReady` | api-S-01-auth.md v1.2 §4.4（就地修订，决策 D110） | 「邮箱」卡的整体显隐（C01）；字段缺失按 false 处理 |
+| 【R23】EP-IDENT-11 `emailBindAction` | enum-pool.md v1.4 §3.1 | 本册不直接展示（EMAIL-REQUEST-VERIFICATION 响应的 `action` 用于区分成功文案「已发起绑定/更换」——如需区分，两态共用同一词条即可，实现可忽略） |
+| 【R23】本地存储键 `email.promptDismissed` | enum-pool.md v1.4 §4 | 引导卡的关闭标记（C03） |
+| i18n 词条组（新增） | src/locales/{zh-Hans,en,fr-CA}.json | `privacy.gate.*`、`account.totp.*`、`account.logins.*`、`audit.login.*`、`audit.loginReason.*`，取值见 §5.6；【R23】`account.email.*`，取值见 §5.4、§5.5；【R23】`audit.login.*` 三新键见 §5.6 末表 |
 
 下拉数据源：无下拉。
 
@@ -160,7 +173,7 @@ Action 后置统一行为：两步验证状态在每次绑定或关闭成功后�
 |---|----|----|
 | FX-171 | 数据源 | GET /api/audit/logins/list，`pageSize` 固定 20，`page` 从 1 起。服务端强制只返回当前账号的登录类事件 |
 | FX-172 | 表头说明 | `account.logins.cardDesc` |
-| FX-173 | 列 | ① 时间：按界面语言格式化为日期加时间，`title` 属性为完整时间戳 ② 事件：词条 `audit.login.<type>`；失败行在其下以小字显示 `audit.loginReason.<detail.reason>`（有则显示） ③ 结果：成功或失败 ④ 来源 IP：按接口返回值原样显示；为 `null` 时显示 `account.logins.noIp` |
+| FX-173 | 列 | ① 时间：按界面语言格式化为日期加时间，`title` 属性为完整时间戳 ② 事件：词条 `audit.login.<type>`；失败行在其下以小字显示 `audit.loginReason.<detail.reason>`（有则显示）；【R23】自见类型由五类扩为八类（api-P-04-audit.md v1.2 §4.1.6）——新增 `password_reset_issued`（有人为你签发了重置链接）、`password_reset_completed`（密码被重置）、`email_bind_completed`（邮箱已验证）三行，词条见 §5.6 末表；`password_reset_issued` 行的 IP 为脱敏值（服务端已按操作者非本人规则脱敏，前端原样显示） |
 | FX-174 | IP 的呈现 | 服务端已对失败事件脱敏（如 `203.0.113.*`），前端不做二次处理，也不尝试还原 |
 | FX-175 | 排序 | 服务端按时间倒序，前端不排序 |
 | FX-176 | 分页 | 底部「上一页」「下一页」与 `account.logins.pageInfo`。第一页禁用「上一页」；最后一页禁用「下一页」 |
@@ -168,7 +181,53 @@ Action 后置统一行为：两步验证状态在每次绑定或关闭成功后�
 | FX-178 | 加载与错误 | 首次加载显示线性进度；翻页时表格半透明且按钮禁用；失败显示 `common.loadFailed` + 「重试」 |
 | FX-179 | 不提供的操作 | 无导出、无删除、无筛选 |
 
-### 5.4 新增界面词条（三语）
+### 5.4 【R23】「邮箱」卡（第三张卡，S-01-06）
+
+位于「我的登录记录」卡之后（区块内第三张卡，同 `React.lazy` 按需加载）。挂载时执行 C01。
+
+| 条件 | 显示 |
+|------|------|
+| C01：`mailReady === false`（或字段缺失） | **整卡不渲染**——设置页不显示邮箱一栏，绑定引导卡也不渲染（S-01 PRD §5.12 降级；决策 D110） |
+| C01：`mailReady === true`，账号未绑定（`user.email` 为 null），且本机未关闭引导 | 「邮箱」卡 + 顶部引导卡（见下） |
+| `mailReady === true`，账号未绑定，本机已关闭引导 | 只显示「邮箱」卡（无引导卡） |
+| `mailReady === true`，`user.email` 非 null 且 `user.emailPending` 为 null | 已验证态 |
+| `mailReady === true`，`user.emailPending` 非 null | 验证中态 |
+
+**引导卡**（新用户绑定引导，用户裁定 D86；卡置于「账号与安全」区块内、邮箱卡上方）：
+
+| # | 项 | 值 |
+|---|----|----|
+| FX-19a | 显隐条件 | 未绑定邮箱（`user.email == null`）且本机未关闭（`localStorage['email.promptDismissed']` 不存在）；两者任一不满足即不渲染 |
+| FX-19b | 内容与动作 | `Alert severity="info"`：标题 `account.email.promptTitle`，正文 `account.email.promptBody`，右侧两个按钮——「绑定邮箱」（滚动聚焦到邮箱卡的地址输入框，纯前端行为）与文字按钮 `account.email.promptDismiss`（「不再提示」，C03 写 localStorage） |
+| FX-19c | 「注册后给一次提示」语义 | 该卡对所有未绑定账号显示，新注册用户自然首次看到；关闭只记本机浏览器，换设备会再显示一次（D97，与公告关闭键同模式）；已绑定账号永不显示。不在计时台等页面另设弹窗（避免新增全局组件，保持提示与操作同屏） |
+
+**邮箱卡状态机**（组件内按 `user.email` / `user.emailPending` 派生，`user` 来自 `/me`）：
+
+| 态 | 展示与动作 |
+|----|-----------|
+| 未绑定 | 说明 `account.email.cardDesc`；地址输入框（label `account.email.addressLabel`，`type="email"`，autocomplete="email"，提交时 trim）；主按钮「绑定邮箱」（`account.email.bind`，C02，首投不带 `password`） |
+| 验证中（`emailPending` 非 null） | 说明行 `account.email.pendingSince`（`{{address}}` 取候选地址、`{{time}}` 取 `requestedAt` 按界面语言格式化，`title` 为完整时间戳）；一行小字 `account.email.changeHint`（验证完成前旧地址仍可用于找回——仅换绑场景下显示，未绑定时不显示）；按钮「重发验证邮件」（`account.email.resend`，C02，重发即覆盖旧候选与旧链接）；已验证用户另有「更换邮箱」入口 |
+| 已验证（`email` 非 null，无在途候选） | 地址行：完整地址（本人可见，等宽字体）+ `account.email.verifiedAt`（`{{time}}` 取 `verifiedAt`）；按钮「更换邮箱」（`account.email.change`）→ 展开地址输入框，提交走同一 C02（`action` 由服务端判定为 `change`） |
+| 密码证明（D111 协议） | 首投不带 `password`；收到 `code === 'PASSWORD_REQUIRED'` 时在地址框下方展开密码输入框（label 复用文案 `account.email.passwordPrompt`），其后每次提交都带上；密码不正确（400 `Password is incorrect`）→ 表单内提示 `account.email.wrongPassword`。不预取 TOTP-STATUS 的 `needsPassword`（省一次接口；服务端窗口与会话创建时间对齐，两处口径一致） |
+| 409 `EMAIL_TAKEN` | 表单内 Alert `account.email.taken`（「这个邮箱已被其他账号使用。」）；输入值保留，可改地址重试（换绑场景下候选保留在服务端，重新发起即覆盖） |
+| 429 | 表单内 Alert `account.email.tooMany`（`{{minutes}}` 取 Retry-After） |
+| 成功 | C02 成功 → 卡切到「验证中」态 + notify `account.email.requested`（「验证邮件已发送，请到邮箱查收并点击链接完成验证。」）；C04 成功（落地页完成后回到设置页或刷新 `/me`）→ 已验证态 + notify `account.email.bindDone`（「邮箱已验证」） |
+| 503 兜底 | 正常流卡不渲染；防御：直显服务端消息 + 建议刷新页面 |
+
+### 5.5 【R23】邮箱验证落地页 `/verify-email`
+
+邮件里的验证链接指向 `/verify-email?token=<64-hex>`（深链沿根路径 404 跳转机制，`?token=` 保真度实现前实测——与 password-recovery PageSpec §5.2 同一注记）。页面归本册（决策 D109：会话面账号流程，沿本册承载 `/gate` 的先例）。
+
+| # | 项 | 值 |
+|---|----|----|
+| FX-20a | 进入判定 | AuthShell 卡。未登录 → 渲染提示 `account.email.verify.loginFirst`（「请先登录，登录后会自动继续验证。」）并 `<Navigate to="/login?next=/verify-email?token=…">`——登录成功后按 `next` 回到本页自动继续（login PageSpec FX-123 的白名单已允许 `/verify-email` 这类单段路径） |
+| FX-20b | 自动执行 | 已登录且 `token` 为 64 位 hex：挂载即自动执行一次 C04（不需要用户再点按钮）；`token` 缺失或格式不符 → 直接渲染失效态（FX-20d） |
+| FX-20c | 进行中 | 卡内线性进度；不重复触发（StrictMode 双挂载防抖：以 ref 标记已执行） |
+| FX-20d | 失效态（400 `LINK_INVALID`） | 图标 + `account.email.verify.invalid`（「链接无效或已过期，请在设置页重新发送验证邮件。」）+ 主按钮「去设置页」（C05）。不区分无效/过期/已用 |
+| FX-20e | 成功态 | `account.email.verify.done`（`{{address}}` 取响应 `email`，完整地址显示给本人）+ 调用 `refresh()` 重拉 `/me` + 主按钮「去设置页」（C05）。成功后 URL 中的 `token` 已作废，不做主动清除 |
+| FX-20f | 409 `EMAIL_TAKEN`（并发冲突） | Alert `account.email.taken` + 「去设置页」——设置页里候选仍在，可换地址重发 |
+
+### 5.6 新增界面词条（三语）
 
 引导页：
 
@@ -254,6 +313,43 @@ Action 后置统一行为：两步验证状态在每次绑定或关闭成功后�
 | `audit.loginReason.invalid_credentials` | 用户名或密码错误 | Wrong username or password | Nom d’utilisateur ou mot de passe erroné |
 | `audit.loginReason.account_disabled` | 账号已被禁用 | Account disabled | Compte désactivé |
 
+【R23】登录记录新事件（自见类型扩围，api-P-04-audit.md v1.2 §4.1.6）：
+
+| 键 | zh-Hans | en | fr-CA |
+|----|---------|----|-------|
+| `audit.login.password_reset_issued` | 有人为你签发了重置链接 | A reset link was issued for you | Un lien de réinitialisation a été émis pour vous |
+| `audit.login.password_reset_completed` | 密码被重置 | Your password was reset | Votre mot de passe a été réinitialisé |
+| `audit.login.email_bind_completed` | 邮箱已完成验证 | Your email was verified | Votre courriel a été vérifié |
+
+【R23】邮箱卡与验证落地页（`account.email.*`，三语；命名空间归置见决策 D112）：
+
+| 键 | zh-Hans | en | fr-CA |
+|----|---------|----|-------|
+| `account.email.cardTitle` | 邮箱 | Email | Courriel |
+| `account.email.cardDesc` | 绑定并验证邮箱后，忘记密码可以自助重置。邮箱只用于找回密码，不用于其他用途。 | A verified email lets you reset a forgotten password yourself. It’s used only for account recovery. | Un courriel vérifié vous permet de réinitialiser un mot de passe oublié vous-même. Il ne sert qu’à la récupération de compte. |
+| `account.email.none` | 未绑定 | Not set | Aucun |
+| `account.email.addressLabel` | 邮箱地址 | Email address | Adresse courriel |
+| `account.email.bind` | 绑定邮箱 | Add email | Ajouter le courriel |
+| `account.email.change` | 更换邮箱 | Change email | Changer le courriel |
+| `account.email.resend` | 重发验证邮件 | Resend verification email | Renvoyer le courriel de vérification |
+| `account.email.pendingSince` | 验证邮件已于 {{time}} 发往 {{address}}，24 小时内有效。 | A verification email was sent to {{address}} at {{time}}; it works for 24 hours. | Un courriel de vérification a été envoyé à {{address}} le {{time}} ; il est valable 24 heures. |
+| `account.email.changeHint` | 验证完成之前，当前邮箱仍可用于找回密码。 | Your current email keeps working for recovery until the new one is verified. | Votre courriel actuel reste valable pour la récupération jusqu’à ce que le nouveau soit vérifié. |
+| `account.email.verifiedAt` | 已验证 · {{time}} | Verified · {{time}} | Vérifié · {{time}} |
+| `account.email.passwordPrompt` | 为确认是你本人操作，请输入登录密码。 | To confirm it’s you, enter your sign-in password. | Pour confirmer qu’il s’agit bien de vous, saisissez votre mot de passe. |
+| `account.email.wrongPassword` | 密码不正确。 | Wrong password. | Mot de passe incorrect. |
+| `account.email.taken` | 这个邮箱已被其他账号使用。 | This email is already in use by another account. | Ce courriel est déjà utilisé par un autre compte. |
+| `account.email.requested` | 验证邮件已发送，请到邮箱查收并点击链接完成验证。 | Verification email sent. Check your inbox and click the link to finish. | Courriel de vérification envoyé. Ouvrez-le et cliquez sur le lien pour terminer. |
+| `account.email.tooMany` | 发送太频繁，请在 {{minutes}} 分钟后再试。 | Too many emails. Try again in {{minutes}} minutes. | Trop de courriels. Réessayez dans {{minutes}} minutes. |
+| `account.email.bindDone` | 邮箱已验证 | Email verified | Courriel vérifié |
+| `account.email.promptTitle` | 绑定邮箱，找回密码更方便 | Add an email for easier password recovery | Ajoutez un courriel pour retrouver plus facilement votre mot de passe |
+| `account.email.promptBody` | 绑定并验证邮箱后，忘记密码可以自助重置，不用再找管理员。 | Once your email is verified, you can reset a forgotten password yourself without contacting an administrator. | Une fois votre courriel vérifié, vous pourrez réinitialiser un mot de passe oublié sans passer par un administrateur. |
+| `account.email.promptDismiss` | 不再提示 | Don’t show again | Ne plus afficher |
+| `account.email.verify.title` | 验证邮箱 | Verify email | Vérifier le courriel |
+| `account.email.verify.done` | 邮箱验证完成：{{address}} | Email verified: {{address}} | Courriel vérifié : {{address}} |
+| `account.email.verify.invalid` | 链接无效或已过期，请在设置页重新发送验证邮件。 | This link is invalid or expired. Request a new verification email from settings. | Ce lien est invalide ou expiré. Demandez un nouveau courriel de vérification depuis les paramètres. |
+| `account.email.verify.loginFirst` | 请先登录，登录后会自动继续验证。 | Sign in first; the verification continues automatically after. | Connectez-vous d’abord ; la vérification se poursuivra automatiquement. |
+| `account.email.verify.goSettings` | 去设置页 | Go to settings | Aller aux paramètres |
+
 文案遵循 frontend-rules R6：直白说清结果与下一步，不用感叹号，不堆砌 emoji。
 
 ## 6. 详情页（裁剪：不适用）
@@ -269,6 +365,8 @@ Action 后置统一行为：两步验证状态在每次绑定或关闭成功后�
 | FX-183 | 入口 | ① 登录、注册、二次验证成功且 `pending` 非空（login PageSpec v1.1 FX-125）② `ProtectedRoute` 对任何受保护路由的重定向（FX-126），携带 `next` 为原路径与查询 |
 | FX-184 | 出口 | `pending` 清空后跳 `safeNextPath(next)`；`next` 缺省或为 `/gate` 自身时跳 `/`（FX-123）；退出登录跳 `/login` |
 | FX-185 | `/settings` | 路由不变（既有 ProtectedRoute）。本篇只在该页末尾新增区块 |
+| 【R23】FX-186a | `/verify-email` 路由声明 | 新增公开可直达路由（带 `?token=`）：`React.lazy(() => import('./EmailVerifyPage'))`。守卫语义特殊——未登录不跳登录墙外，而是页内提示并带 `next` 进入登录页（FX-20a）；因此**不包 ProtectedRoute**，登录态判定在组件内（与 `/gate` 同模式）。axios 401 拦截器对 `/verify-email` 同样不自动跳转（加入公共路径清单，apiClient.js）——页内自己处理 |
+| 【R23】FX-186b | 入口与出口 | 入口：① 验证邮件里的链接（唯一正规入口）② 设置页「验证中」态说明旁的提示（重发而非直达）。出口：`/settings`（C05）；未登录分支出 `/login?next=` |
 
 ## 8. 全局一致性
 
@@ -276,11 +374,11 @@ Action 后置统一行为：两步验证状态在每次绑定或关闭成功后�
 
 | 确认项 | 结论 |
 |--------|------|
-| 1 模块元信息 | §1；两处页面类型均为 config，局部 code 交互为二维码生成 |
+| 1 模块元信息 | §1；两处页面类型均为 config，局部 code 交互为二维码生成；【R23】覆盖页面增 `/verify-email`（FX-186a，登录态判定在组件内） |
 | 2 查询条件 | 「我的登录记录」无筛选，只有分页 |
-| 3 表格列 | §5.3 FX-173：时间、事件、结果、来源 IP |
+| 3 表格列 | §5.3 FX-173：时间、事件、结果、来源 IP；【R23】事件列扩为八类自见事件 |
 | 4 operList | 不适用；页面级 Action 见 §2 |
-| 5 表单分组 | 引导页按步骤分视图；设置页把绑定流程放进弹窗 |
+| 5 表单分组 | 引导页按步骤分视图；设置页把绑定流程放进弹窗；【R23】邮箱卡为状态机三态卡（未绑定/验证中/已验证）+ 条件渲染引导卡与密码证明框（D111 协议），验证落地页为整卡替换态（成功/失效/冲突） |
 | 6 详情 Card | 不适用 |
 | 7 页面类型覆盖 | 无 hybrid 覆盖 |
 
@@ -309,17 +407,18 @@ Action 后置统一行为：两步验证状态在每次绑定或关闭成功后�
 
 | 版本 | 日期 | 变更类型 | 变更说明 |
 |------|------|---------|---------|
+| v1.1 | 2026-12-19 | structural / action_added / field_added / copy_changed / route_changed | 【R23】增量设计：设置页「账号与安全」增第三张卡「邮箱」（S-01-06：未绑定/验证中/已验证三态；绑定与更换共用一表单；首投不带口令、收到 `PASSWORD_REQUIRED` 再展开口令框——D111；409 冲突保留输入；per-账号限流提示）；新用户绑定引导卡（未绑定且本机未关闭时显示，关闭写 localStorage `email.promptDismissed`——D97）；新增 `/verify-email` 邮箱验证落地页（会话+令牌双因子自动执行；未登录带 `next` 去登录后自动继续——D109 并入本册）；「我的登录记录」事件列扩为八类（3 条新词条）；「邮箱」卡显隐由 STATUS 就地修订的 `mailReady` 驱动（D110——未配置 SMTP 整卡不渲染，沿 S-01 PRD §5.12）；新增 24 条三语词条 + 3 条登录记录新事件词条 |
 | v1.0 | 2026-11-24 | initial | R20 新增：登录后引导页 `/gate`（隐私说明确认、管理员强制绑定）与设置页「账号与安全」区块（两步验证卡、我的登录记录卡）；共用的绑定面板；三语词条 |
 
 ### 输出自检记录（d4 输出校验：机械自检表 + FX 逐条核查）
 
 | # | 项 | 结果 |
 |---|----|------|
-| M1 | 九章节结构完整（🔒 1/2/3/7/8/9 章全存在；4、5 章实设；6 章裁剪标注） | ✅ |
-| M2 | 每个 Action 有接口编码对应且 API 编码在对应 API 文档中存在 | ✅ §2 逐条对读 api-S-01-auth.md v1.1 §4.4 与 api-P-04-audit.md §4.4；A01、B07 明确标注「无接口」 |
-| M3 | 字典 Key 均在 enum-pool.md 有定义 | ✅ EP-IDENT-06/07、EP-AUDIT-01/02/03、EP-I18N-01（enum-pool.md v1.2） |
-| M4 | 占位符残留 | ✅ 无（`{{count}}` 等是 i18n 插值占位） |
-| M5 | 路由与守卫 | ✅ §7 |
+| M1 | 九章节结构完整（🔒 1/2/3/7/8/9 章全存在；4、5 章实设；6 章裁剪标注） | ✅ v1.1 在第 5 章内新增 5.4、5.5 两节，原词条节改编号 5.6（§3 引用同步） |
+| M2 | 每个 Action 有接口编码对应且 API 编码在对应 API 文档中存在 | ✅ §2 逐条对读 api-S-01-auth.md v1.2 §4.4（【R23】C02 对 EMAIL-REQUEST-VERIFICATION、C04 对 EMAIL-VERIFY、C01 对 STATUS 的 `mailReady` 就地修订）与 api-P-04-audit.md §4.4；A01、B07、C03、C05 明确标注「无接口」 |
+| M3 | 字典 Key 均在 enum-pool.md 有定义 | ✅ EP-IDENT-06/07、EP-AUDIT-01/02/03、EP-I18N-01；【R23】EP-IDENT-11 与 `email.promptDismissed`（enum-pool.md v1.4）；`mailReady` 为响应字段非枚举 |
+| M4 | 占位符残留 | ✅ 无（`{{count}}`、`{{address}}`、`{{time}}` 等是 i18n 插值占位） |
+| M5 | 路由与守卫 | ✅ §7（含【R23】FX-186a/186b：`/verify-email` 组件内登录态判定、401 不自动跳转） |
 | M6 | 全局组件复用一致性（反馈、主题、i18n、401） | ✅ §8 |
-| M7 | 变更记录含本次行 | ✅ §9 v1.0 initial |
-| FX 核查 | FX-143（`needsPassword`）、FX-147、FX-148（`SETUP_EXPIRED`）、FX-151（其他设备下线）、FX-123（`/gate` 自身回落）逐条对照 S-01 API v1.1 §4.4 | ✅ |
+| M7 | 变更记录含本次行 | ✅ §9 v1.1 行 |
+| FX 核查 | FX-143（`needsPassword`）、FX-147、FX-148（`SETUP_EXPIRED`）、FX-151（其他设备下线）、FX-123（`/gate` 自身回落）逐条对照 S-01 API v1.1 §4.4；【R23】FX-19a~19c（引导卡显隐与 localStorage）、5.4 状态机与 §5.4 409/429/密码证明分支、FX-20a~20f 逐条对照 S-01 API v1.2 EMAIL-REQUEST-VERIFICATION/EMAIL-VERIFY（错误码 `EMAIL_FORMAT`/`PASSWORD_REQUIRED`/`EMAIL_TAKEN`/`LINK_INVALID`/429/503）与 S-01 PRD v1.2 §5.10/§5.12、P-04 API v1.2 §4.1.6（自见 8 类） | ✅ |

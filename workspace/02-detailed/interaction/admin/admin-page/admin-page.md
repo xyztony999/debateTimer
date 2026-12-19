@@ -181,6 +181,13 @@ Action 后置统一行为：成功 → `refresh()` 全量重载数据源（Admin
 | `audit.event.email_bind_completed` | 邮箱验证完成 | Email verified | Courriel vérifié |
 | `audit.eventGroup.recovery` | 找回与邮箱 | Recovery and email | Récupération et courriel |
 
+【R23-Gate2 W-1 补记】新增事件的**详情键名**词条两键（`audit.detail.*`，代码阶段新增——审计卡详情列键名走 `audit.detail.<键>`（§4.6 表格「详情」行），这两键为 `password_reset_email_requested` 与 `email_bind_*` 事件的 `detail.maskedAddress`（已是脱敏值，api-P-04-audit.md v1.2 §4.4 校验器只放行脱敏形态）与 `email_bind_*` 事件的 `detail.action`（取 EP-IDENT-11 bind/change）而配，规格表原漏配，就地补记；三语逐字取自 src/locales 现值）：
+
+| 键 | zh-Hans | en | fr-CA |
+|----|---------|----|-------|
+| `audit.detail.maskedAddress` | 邮箱（脱敏） | Email (masked) | Courriel (masqué) |
+| `audit.detail.action` | 动作 | Action | Action |
+
 文案遵循 frontend-rules R6：直白说清结果与下一步，不用感叹号，不堆砌 emoji。
 
 ### 4.6【R20】审计日志卡（第四张卡）
@@ -473,9 +480,9 @@ Action 后置统一行为：成功 → `refresh()` 全量重载数据源（Admin
 | # | 缺口 | 影响 | 【R20】v1.1 状态 | 【R23】v1.3 状态 |
 |---|------|------|-----------------|-----------------|
 | G1 | 用户行无「重置密码」入口 | A3 的 `password` 字段（api-D-01-admin.md A3 规则 5）无 UI 消费面——接口能力闲置，改密仅能经注册开关外的通道（现状无自助改密，api-S-01-auth.md §1.2 不做项） | 未处理（不在本轮范围） | **部分关闭**：新增「重置密码」行操作（签发一次性重置链接，§4.8，把设置新口令的一步交回账号持有人）；A3 的直接改密 `password` 字段仍无 UI——按 D101 并存决策，界面只提供链接签发，直接改密通道保留在接口层备用 |
-| G2 | 台账无 createdAt/updatedAt 列 | 排序依据不可见（FX-033 注记） | 部分关闭：用户表已显示注册时间；模板台账的两个时间列仍不显示 |
-| G3 | 注册开关无来源/审计展示 | S1 返回的 source/updatedAt/updatedBy 未呈现（§4.3 注记） | 关闭：显示最后修改人与时间，以及「尚未在后台设置」的说明（FX-067）；每次变更另入审计日志 |
-| G4 | 台账无加载态与空态文案 | §4.5 | 部分关闭：审计日志卡有三态；用户与模板台账仍无 |
+| G2 | 台账无 createdAt/updatedAt 列 | 排序依据不可见（FX-033 注记） | 部分关闭：用户表已显示注册时间；模板台账的两个时间列仍不显示 | —（R23 未涉及） |
+| G3 | 注册开关无来源/审计展示 | S1 返回的 source/updatedAt/updatedBy 未呈现（§4.3 注记） | 关闭：显示最后修改人与时间，以及「尚未在后台设置」的说明（FX-067）；每次变更另入审计日志 | —（R23 未涉及） |
+| G4 | 台账无加载态与空态文案 | §4.5 | 部分关闭：审计日志卡有三态；用户与模板台账仍无 | —（R23 未涉及） |
 
 ## 9. 文档版本与变更记录（FX-138~141）
 
@@ -484,6 +491,7 @@ Action 后置统一行为：成功 → `refresh()` 全量重载数据源（Admin
 
 | 版本 | 日期 | 变更类型 | 变更说明 |
 |------|------|---------|---------|
+| v1.4 | 2026-12-19 | copy_changed | Gate 2 复查修订（W-1，就地，版本号不变）：§4.8 补登记代码阶段新增的两条审计详情键名词条 `audit.detail.maskedAddress`（邮箱（脱敏）/Email (masked)/Courriel (masqué)）与 `audit.detail.action`（动作/Action/Action）——新增事件的详情列键名（api-P-04-audit.md v1.2 §4.4 校验器），此前只在 S-01-account.md:339 注记。接口契约零变更 |
 | v1.4 | 2026-12-19 | field_added / copy_changed | Gate 2 W3 用户裁定修订（2026-12-19 裁定，范围变更，已随代码实现）：§4.7 展示区新增「最后操作」行——ANN-DETAIL（api-P-05-announcement.md v1.1 §4.4.4）响应新增 `lastAction`（action/actor/at，读取时从最近一条公告审计事件推导，公告文档不存操作者；`actor` null = 操作账号已删除显示「—」，无事件整行不显示）；新增词条 `admin.announceLastAction`（动作标签复用 `audit.event.announce_*` 三键，不另立词条），`admin.announce*` 30 → 31。其余接口契约零变更 |
 | v1.3 | 2026-12-19 | action_added / field_added / copy_changed | 【R23】增量设计：用户表新增「邮箱」列（`emailMasked` 原样显示，null 为「—」——服务端已脱敏，前端不二次处理；完整地址不在任何响应中）；用户行新增「重置密码」（恒显于他人行，不因禁用/未绑定邮箱隐藏）→ 确认框（24 小时一次性、旧链接作废语义）→ D-01 A8 签发 → 链接结果 Dialog（说明+只读链接+复制+完成；明文链接只出现一次；成功后不触发全量 refresh）；新增 §4.8 签发流程节；审计日志卡事件类型筛选随 EP-AUDIT-01 扩至 28 值新增 `recovery` 分组（五选项）；已知缺口 G1 更新为部分关闭（直接改密 `password` 字段仍无 UI，按 D101 并存决策界面只提供链接签发）；新增三语词条（admin.resetPassword.* 9 键、audit.event 五新值、audit.eventGroup.recovery） |
 | v1.2 | 2026-12-19 | copy_changed | Gate 2 W1 用户裁定修订（2026-12-19 裁定，交付前修复轮）：§4.7 新增失败提示规则——仅 404 `No announcement` → `admin.announceErrorNone`、409 `Announcement withdrawn` → `admin.announceErrorWithdrawn` 两种竞态失败显示三语词条（状态码 + message 精确匹配，`announceActionErrorKey` 纯函数 + 单测 + 端到端 1 例），其余失败保持服务端英文直显口径；词条表新增 2 键（`admin.announce*` 28 → 30）；状态表「修改已撤下公告」行同步。接口语义零变更 |

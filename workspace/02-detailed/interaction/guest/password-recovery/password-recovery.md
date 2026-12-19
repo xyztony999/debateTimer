@@ -2,9 +2,9 @@
 
 | 属性 | 值 |
 |------|-----|
-| 文档性质 | 前瞻设计【R23】：本篇全部为待代码阶段实现的交互规格，不是现网实现 |
+| 文档性质 | 交互规格【R23】：已按本篇实现（2026-12-19 代码阶段交付），尚未发版——现网仍是实现前的状态 |
 | 版本 | v1.0 |
-| 状态 | 设计稿 |
+| 状态 | 已实现、未发版（2026-12-19 R23 代码阶段交付；交付门控第 3 轮复查 WARN、无阻断项） |
 | 最后更新 | 2026-12-19 |
 | 用户类型 | 访客（主角色：忘记口令的账号持有人以未登录状态操作，FL v1.4 §2.4.1.1「密码找回」）；管理员为间接角色（通道一签发链接后由本页消费，签发界面在 admin-page PageSpec §4.4【R23】） |
 | 覆盖页面 | ① `/forgot-password` 忘记密码页（新页面）② `/reset-password` 重置完成页（新页面，`?token=<64-hex>` 为必要查询参数）——两页共用 AuthShell 氛围壳 |
@@ -71,10 +71,10 @@ Action 后置统一行为：进行中禁用触发按钮；错误优先按 `code`
 |---|----|----|
 | FX-11 | 标题与副标题 | `recovery.title` / `recovery.subtitle` |
 | FX-12 | 管理员通道说明（恒显） | `Typography variant="body2"`：`recovery.adminChannel`。不做任何输入与按钮（通道一的签发在管理后台 A8，本页只告知路径） |
-| FX-13 | 邮件表单分组（`mailReady === true` 时渲染） | 小标题 `recovery.emailTitle`；TextField：label `recovery.emailLabel`、`type="email"`、`autocomplete="email"`、必填、提交时 trim；主按钮 `recovery.emailSubmit` |
+| FX-13 | 邮件表单分组（`mailReady === true` 时渲染） | 小标题 `recovery.emailTitle`；TextField：label `recovery.emailLabel`、`type="email"`、`autocomplete="email"`、必填、提交时 trim；主按钮 `recovery.emailSubmit`。【R23 复查修订 M-4】`mailReady` 判定含 `PUBLIC_ORIGIN` 合法性——邮件里的链接基址只认该配置、不认请求 Host 头（伪造 Host 可把链接指到别处），未配置或非法时同 SMTP 未配置的降级形态 |
 | FX-14 | 客户端校验 | 仅 required + trim；格式规则依赖服务端（400 `EMAIL_FORMAT` → 表单内提示词条 `recovery.emailInvalid`：「请输入有效的邮箱地址。」/「Please enter a valid email address.」/「Saisissez une adresse courriel valide.」） |
 | FX-15 | IP 事前告知行（`mailReady === true` 时渲染，位于主按钮之下） | `Typography variant="caption"` + 行内「隐私说明」入口：文案 `recovery.ipNotice`，入口复用登录页的隐私说明弹窗组件与既有词条 `auth.privacyNoticeLink`/`auth.privacyLoading`/`auth.privacyLoadFailed`/`auth.privacyRetry`/`auth.privacyClose`（不新造弹窗实现）。事前告知是 `password_reset_email_requested` 记 IP 的依据（P-04 API v1.2 §4.1.4） |
-| FX-16 | 提交成功（恒定成功态，D94/D19） | 表单分组整体替换为成功卡：`recovery.emailSent`（「如果这个邮箱对应一个账号，我们已经发送了重置邮件。请到邮箱里查收，链接 24 小时内有效。」）+「返回登录」。**不区分**账号是否存在与投递成败——响应差异只来自格式（400）、可用性（503）与限流（429），三者都与账号存在性无关 |
+| FX-16 | 提交成功（恒定成功态，D94/D19） | 表单分组整体替换为成功卡：`recovery.emailSent`（「如果这个邮箱对应一个账号，我们已经发送了重置邮件。请到邮箱里查收，链接 24 小时内有效。」）+「返回登录」。**不区分**账号是否存在与投递成败——响应差异只来自格式（400）、可用性（503）与限流（429），三者都与账号存在性无关；响应耗时也与账号存在性无关（服务端统一成功响应先于账号查询发出，【R23 复查修订 M-2】，签发与投递在响应后的后台任务完成） |
 | FX-17 | 限流（429，双键任一命中） | Alert：`recovery.tooMany`，`{{minutes}}` 取响应头 `Retry-After` 换算（不足 1 分钟按 1 计）；主按钮禁用，提供「重试」只恢复可提交状态，是否放行由服务端决定 |
 | FX-18 | 首绘降级（`mailReady === false`） | 不渲染邮件表单分组与 IP 告知行（FX-13~FX-15、FX-17），只保留标题、副标题与管理员通道说明（FX-11、FX-12）+「返回登录」。副标题在降级下语义仍成立（第二种方式不可用，第一种照常） |
 | FX-19 | 降级判定与保守缺省 | A01 未返回（加载中）时：先按降级形态渲染（无表单），`mailReady:true` 到达后展开——短暂只有管理员通道说明是可接受的保守缺省；A01 失败时**停留在降级形态**并不报错（该页的核心路径——管理员通道——不依赖任何接口） |
@@ -83,7 +83,7 @@ Action 后置统一行为：进行中禁用触发按钮；错误优先按 `code`
 
 ### 5.2 `/reset-password` 重置完成页
 
-**入口**：① 重置邮件里的链接 ② 管理员转交的链接（D-01 A8 响应，基址 `PUBLIC_ORIGIN`/Host）——均指向 `/reset-password?token=<64-hex>`。**深链形态注记**：SPA 托管沿根路径 404 跳转机制（site/404.html 编码回跳），`?token=` 查询串在跳转中的保真度须在实现前实测（R23 需求摘要的既定注记；实测结论回填本行）。
+**入口**：① 重置邮件里的链接 ② 管理员转交的链接（D-01 A8 响应，基址 `PUBLIC_ORIGIN`/Host）——均指向 `/reset-password?token=<64-hex>`。**深链形态注记**：SPA 托管沿根路径 404 跳转机制（site/404.html 编码回跳），`?token=` 查询串在跳转中的保真度须在实现前实测（R23 需求摘要的既定注记；实测结论回填本行）。**实测结论（2026-12-19，代码阶段 node 模拟 site/404.html 与应用入口 index.html 两段脚本，根路径与 /app/ 前缀两种入口 × 三个 64-hex 样例）**：`/reset-password?token=<64-hex>` 经 `/app/?/reset-password&token=<64-hex>` 中转后还原为 `/app/reset-password?token=<64-hex>`，token 逐字节一致、Router 按 `/reset-password` 匹配——保真成立，无需改用 §5.2 注记所述的替代形态（404 页的 `~and~` 编码还会还原查询值内的 `&`，链接只带单个 `?token=` 参数时往返无损耗）。
 
 | # | 项 | 值 |
 |---|----|----|
@@ -94,7 +94,7 @@ Action 后置统一行为：进行中禁用触发按钮；错误优先按 `code`
 | FX-26 | 成功态 | 整卡替换为成功卡：`recovery.reset.done`（「密码已重置。现在可以用新密码登录了。」）+ 主按钮「去登录」（`recovery.reset.goLogin` → A04）。已启用两步验证的账号下次登录仍需动态口令（绑定不动，D83）——成功卡加一行小字说明 `recovery.reset.totpNote`（「如果你的账号开启了两步验证，登录时还需要输入动态口令。」/「If your account uses two-step verification, you’ll still enter a code when you sign in.」/「Si votre compte utilise la vérification en deux étapes, un code vous sera toujours demandé à la connexion.」） |
 | FX-27 | 提交中 | 主按钮禁用；表单值保留 |
 | FX-28 | 口令格式服务端兜底 | 400 `Password must be 8–200 characters`：表单内直显（前端已预校验，正常流不会到达） |
-| FX-29 | 令牌的存放 | `token` 只来自 URL、只进 A03 请求体；成功/失败后不写任何存储、不输出到控制台；浏览器历史中残留的链接因令牌单次有效而天然失效，不做主动清除 |
+| FX-29 | 令牌的存放 | `token` 只来自 URL、只进 A03 请求体；成功/失败后不写任何存储、不输出到控制台；浏览器历史中残留的链接因令牌单次有效而天然失效，不做主动清除。【R23 复查修订 M-5】本页所在的 index.html 声明 `no-referrer`（先于第三方字体请求），带令牌的完整网址不会作为 Referer 发给任何第三方；应用不读取 `document.referrer` |
 | FX-30 | 会话语义 | 两页全程不建立会话、不触碰 Cookie；完成重置后由用户自行登录（成功卡引导） |
 
 ### 5.3 新增界面词条（三语；命名空间 `recovery.*`，决策 D112——本页私有前缀，与登录页 `auth.*`、设置页 `account.email.*`、管理页 `admin.resetPassword.*` 不共用键名）
@@ -117,6 +117,7 @@ Action 后置统一行为：进行中禁用触发按钮；错误优先按 `code`
 | `recovery.reset.subtitle` | 你的重置链接有效。请设置新密码，然后用新密码登录。 | Your reset link is valid. Choose a new password, then sign in with it. | Votre lien de réinitialisation est valide. Choisissez un nouveau mot de passe, puis connectez-vous avec. |
 | `recovery.reset.newPassword` | 新密码 | New password | Nouveau mot de passe |
 | `recovery.reset.confirmPassword` | 确认新密码 | Confirm new password | Confirmer le nouveau mot de passe |
+| `recovery.reset.toggleVisibility` | 显示或隐藏密码 | Show or hide the password | Afficher ou masquer le mot de passe |
 | `recovery.reset.passwordHint` | 8–200 个字符。 | 8–200 characters. | 8 à 200 caractères. |
 | `recovery.reset.mismatch` | 两次输入的密码不一致。 | The two passwords don’t match. | Les deux mots de passe ne correspondent pas. |
 | `recovery.reset.submit` | 重置密码 | Reset password | Réinitialiser le mot de passe |
@@ -136,7 +137,7 @@ Action 后置统一行为：进行中禁用触发按钮；错误优先按 `code`
 | # | 项 | 值 |
 |---|----|----|
 | FX-122 | 路由声明 | `/forgot-password` 与 `/reset-password` → `React.lazy` 独立代码块，**无守卫包裹**（公开路由，与 `/login` 同级注册于 src/App.jsx） |
-| FX-123 | 深链与查询 | `/reset-password?token=` 的 `token` 为一次性查询参数；`/forgot-password` 无参数。SPA 托管的深链经根路径 404 跳转机制回站（site/404.html），`?token=` 保真度实现前实测（§5.2 注记） |
+| FX-123 | 深链与查询 | `/reset-password?token=` 的 `token` 为一次性查询参数；`/forgot-password` 无参数。SPA 托管的深链经根路径 404 跳转机制回站（site/404.html），`?token=` 保真度实现前实测（§5.2 注记）——**已实测通过（2026-12-19，token 逐字节一致，替代形态不必启用）** |
 | FX-124 | 入口 | ① 登录页「忘记密码？」（login.md §5.8）② 重置邮件与管理员转交的链接（直开）③ `/verify-email` 等其他页面不设入口 |
 | FX-125 | 出口 | 全部通向 `/login`（`recovery.backToLogin`、`recovery.reset.goLogin`）；不做登录态判断——已登录用户打开本两页照常可用（给自己另一个账号找回是合法场景），不强制跳走 |
 
@@ -178,6 +179,11 @@ Action 后置统一行为：进行中禁用触发按钮；错误优先按 `code`
 
 | 版本 | 日期 | 变更类型 | 变更说明 |
 |------|------|---------|---------|
+| v1.0 | 2026-12-19 | copy_changed | 状态登记（就地修订，规格零变更）：已按本篇实现——R23 代码阶段于 2026-12-19 交付，交付门控第 3 轮复查 WARN、无阻断项；尚未提交、未发版。文档性质与状态两行同步 |
+| v1.0 | 2026-12-19 | copy_changed | 复查修订（M-5，就地，版本号不变）：FX-29 补注页面声明 `no-referrer`（index.html `<meta name="referrer">`，先于第三方字体请求；应用不读取 `document.referrer`）——带令牌的网址不随 Referer 外发 |
+| v1.0 | 2026-12-19 | copy_changed | 复查修订（M-4，就地，版本号不变）：FX-13 补注 `mailReady` 判定含 `PUBLIC_ORIGIN` 合法性——邮件链接基址只认配置不认请求 Host 头；未配置或非法时降级形态与 SMTP 未配置一致。§5.2 入口的「基址 PUBLIC_ORIGIN/Host」不变：那是 A8 管理员签发通道，签发人看的就是自己请求的地址（保留 Host 回退） |
+| v1.0 | 2026-12-19 | copy_changed | 复查修订（M-2，就地，版本号不变）：FX-16 补注响应耗时也与账号存在性无关——服务端统一成功响应先于账号查询发出，签发与投递在响应后的后台任务完成（接口侧见 S-01 API §4.4 M-2 修订） |
+| v1.0 | 2026-12-19 | copy_changed | Gate 2 复查修订（W-1，就地，版本号不变）：§5.3 词条表补 `recovery.reset.toggleVisibility`（「显示或隐藏密码」/「Show or hide the password」/「Afficher ou masquer le mot de passe」，三语逐字取自 src/locales 现值）——FX-132 明文切换按钮的 aria-label，代码阶段新增而规格表漏配，此前只在 S-01-account.md:339 注记；词条 23 → 24 |
 | v1.0 | 2026-12-19 | copy_changed | Gate 1 复查修订（W-1，就地，版本号不变）：§5.3 词条表实测 23 键，本节更新记录与 INDEX D4 记录的「22 条」按实测更正为 23 |
 | v1.0 | 2026-12-19 | initial | R23 新增：忘记密码页与重置完成页两个公开路由（`/forgot-password`、`/reset-password`）；`mailReady` 驱动的邮件表单降级（SMTP 未配置时只留管理员通道说明，决策 D110）；恒定成功响应与统一失效提示（D94/D106）；管理员通道恒显（D83——SMTP 未配置时链接签发照常可用）；IP 事前告知行（复用登录页隐私弹窗）；23 条三语词条。独立成册判定见 §1.2（D108） |
 

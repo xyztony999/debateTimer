@@ -207,7 +207,7 @@ Action 后置统一行为：两步验证状态在每次绑定或关闭成功后�
 |----|-----------|
 | 未绑定 | 说明 `account.email.cardDesc`；地址输入框（label `account.email.addressLabel`，`type="email"`，autocomplete="email"，提交时 trim）；主按钮「绑定邮箱」（`account.email.bind`，C02，首投不带 `password`） |
 | 验证中（`emailPending` 非 null） | 说明行 `account.email.pendingSince`（`{{address}}` 取候选地址、`{{time}}` 取 `requestedAt` 按界面语言格式化，`title` 为完整时间戳）；一行小字 `account.email.changeHint`（验证完成前旧地址仍可用于找回——仅换绑场景下显示，未绑定时不显示）；按钮「重发验证邮件」（`account.email.resend`，C02，重发即覆盖旧候选与旧链接）；已验证用户另有「更换邮箱」入口 |
-| 已验证（`email` 非 null，无在途候选） | 地址行：完整地址（本人可见，等宽字体）+ `account.email.verifiedAt`（`{{time}}` 取 `verifiedAt`）；按钮「更换邮箱」（`account.email.change`）→ 展开地址输入框，提交走同一 C02（`action` 由服务端判定为 `change`） |
+| 已验证（`email` 非 null，无在途候选） | 地址行：完整地址（本人可见，等宽字体）+ `account.email.verified`（「已验证」）。【代码阶段注记】原设计此处带验证时间（`{{time}}` 取 `verifiedAt`），但 ME 响应（S-01 API v1.2 §4.4）`email` 只回地址字符串、验证落地页的 EMAIL-VERIFY 响应也不含时间，前端无从取得该时间——就地修订为不带时间的「已验证」标签，词条改用 `account.email.verified`；按钮「更换邮箱」（`account.email.change`）→ 展开地址输入框，提交走同一 C02（`action` 由服务端判定为 `change`） |
 | 密码证明（D111 协议） | 首投不带 `password`；收到 `code === 'PASSWORD_REQUIRED'` 时在地址框下方展开密码输入框（label 复用文案 `account.email.passwordPrompt`），其后每次提交都带上；密码不正确（400 `Password is incorrect`）→ 表单内提示 `account.email.wrongPassword`。不预取 TOTP-STATUS 的 `needsPassword`（省一次接口；服务端窗口与会话创建时间对齐，两处口径一致） |
 | 409 `EMAIL_TAKEN` | 表单内 Alert `account.email.taken`（「这个邮箱已被其他账号使用。」）；输入值保留，可改地址重试（换绑场景下候选保留在服务端，重新发起即覆盖） |
 | 429 | 表单内 Alert `account.email.tooMany`（`{{minutes}}` 取 Retry-After） |
@@ -216,7 +216,7 @@ Action 后置统一行为：两步验证状态在每次绑定或关闭成功后�
 
 ### 5.5 【R23】邮箱验证落地页 `/verify-email`
 
-邮件里的验证链接指向 `/verify-email?token=<64-hex>`（深链沿根路径 404 跳转机制，`?token=` 保真度实现前实测——与 password-recovery PageSpec §5.2 同一注记）。页面归本册（决策 D109：会话面账号流程，沿本册承载 `/gate` 的先例）。
+邮件里的验证链接指向 `/verify-email?token=<64-hex>`（深链沿根路径 404 跳转机制，`?token=` 保真度实现前实测——与 password-recovery PageSpec §5.2 同一注记；**实测已于 2026-12-19 通过：token 经 404 中转逐字节一致，替代形态不必启用，结论同 password-recovery §5.2**）。页面归本册（决策 D109：会话面账号流程，沿本册承载 `/gate` 的先例）。
 
 | # | 项 | 值 |
 |---|----|----|
@@ -334,7 +334,9 @@ Action 后置统一行为：两步验证状态在每次绑定或关闭成功后�
 | `account.email.resend` | 重发验证邮件 | Resend verification email | Renvoyer le courriel de vérification |
 | `account.email.pendingSince` | 验证邮件已于 {{time}} 发往 {{address}}，24 小时内有效。 | A verification email was sent to {{address}} at {{time}}; it works for 24 hours. | Un courriel de vérification a été envoyé à {{address}} le {{time}} ; il est valable 24 heures. |
 | `account.email.changeHint` | 验证完成之前，当前邮箱仍可用于找回密码。 | Your current email keeps working for recovery until the new one is verified. | Votre courriel actuel reste valable pour la récupération jusqu’à ce que le nouveau soit vérifié. |
-| `account.email.verifiedAt` | 已验证 · {{time}} | Verified · {{time}} | Vérifié · {{time}} |
+| `account.email.verified` | 已验证 | Verified | Vérifié |
+
+【代码阶段词条注记】上表相对 v1.1 原表的两处出入（2026-12-19 代码阶段就地修订）：① 原 `account.email.verifiedAt`（「已验证 · {{time}}」）改为 `account.email.verified`（「已验证」）——ME 响应不含验证时间（见 §5.4 已验证行注记），词条总数不变；② 新增 `account.email.invalid`（「请输入有效的邮箱地址。」三语同 recovery.emailInvalid 句式）——C02 的 400 `EMAIL_FORMAT` 分支需要表单内提示，原表漏配此键；新增 `recovery.reset.toggleVisibility`（password-recovery 册）与 `audit.detail.maskedAddress`、`audit.detail.action`（admin 册详情列键名）同理为规格表外补充，现均已回登记到对应册的词条表（password-recovery.md §5.3 补行、admin-page.md §4.8 补注记，2026-12-19 Gate 2 复查 W-1 就地修订），本注记只保留偏离原因，不再承担登记职责。
 | `account.email.passwordPrompt` | 为确认是你本人操作，请输入登录密码。 | To confirm it’s you, enter your sign-in password. | Pour confirmer qu’il s’agit bien de vous, saisissez votre mot de passe. |
 | `account.email.wrongPassword` | 密码不正确。 | Wrong password. | Mot de passe incorrect. |
 | `account.email.taken` | 这个邮箱已被其他账号使用。 | This email is already in use by another account. | Ce courriel est déjà utilisé par un autre compte. |

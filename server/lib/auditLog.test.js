@@ -29,8 +29,9 @@ const admin = new ObjectId();
 const request = (ip) => ({ ip });
 const consentedDoc = { privacy: { version: PRIVACY_NOTICE_VERSION } };
 
-test('the whitelist covers the 20 agreed event types, each mapped to its allowed detail keys', () => {
+test('the whitelist covers the 23 agreed event types, each mapped to its allowed detail keys', () => {
     expect([...AUDIT_EVENT_TYPES].sort()).toEqual([...AUDIT_SELF_TYPES, ...[
+        'announce_published', 'announce_updated', 'announce_withdrawn',
         'audit_scrubbed', 'gallery_published', 'gallery_unpublished', 'password_reset',
         'privacy_consented', 'registered', 'role_changed', 'status_changed',
         'template_deleted_by_admin', 'totp_bound', 'totp_reset', 'totp_unbound',
@@ -42,6 +43,49 @@ test('the whitelist covers the 20 agreed event types, each mapped to its allowed
     // "Before / after" values exist for exactly three event types.
     const withFromTo = AUDIT_EVENT_TYPES.filter((type) => AUDIT_DETAIL_KEYS[type].includes('from'));
     expect(withFromTo.sort()).toEqual(['registration_setting_changed', 'role_changed', 'status_changed']);
+});
+
+test('the announcement events (R21) keep a summary only — never the text or the link', () => {
+    expect(AUDIT_DETAIL_KEYS.announce_published).toEqual(['level', 'hasLink', 'textLength', 'hasOfflineAt']);
+    expect(AUDIT_DETAIL_KEYS.announce_updated).toEqual(['level', 'hasLink', 'textLength', 'hasOfflineAt']);
+    expect(AUDIT_DETAIL_KEYS.announce_withdrawn).toEqual([]);
+    const published = buildAuditEvent({
+        type: 'announce_published',
+        result: 'success',
+        consent: CONSENT.CONSENTED,
+        actorUserId: admin,
+        detail: { level: 'important', hasLink: true, textLength: 57, hasOfflineAt: false },
+    });
+    expect(published.detail).toEqual({ level: 'important', hasLink: true, textLength: 57, hasOfflineAt: false });
+    expect(published.result).toBe('success');
+    // Out-of-shape summaries are rejected: unknown level, non-boolean flags,
+    // a non-integer or negative length.
+    for (const bad of [
+        { level: 'critical' },
+        { hasLink: 'yes' },
+        { hasOfflineAt: 1 },
+        { textLength: -1 },
+        { textLength: 1.5 },
+    ]) {
+        expect(() => buildAuditEvent({
+            type: 'announce_published',
+            result: 'success',
+            consent: CONSENT.SYSTEM,
+            detail: bad,
+        })).toThrow(AuditShapeError);
+    }
+    // The withdrawal carries no detail keys at all.
+    expect(() => buildAuditEvent({
+        type: 'announce_withdrawn',
+        result: 'success',
+        consent: CONSENT.SYSTEM,
+        detail: { level: 'normal' },
+    })).toThrow(AuditShapeError);
+    expect(buildAuditEvent({
+        type: 'announce_withdrawn',
+        result: 'success',
+        consent: CONSENT.SYSTEM,
+    }).detail).toEqual({});
 });
 
 test('retention is 184 days, expressed once', () => {

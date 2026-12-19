@@ -34,6 +34,11 @@ const TOTP_CHANNEL_VALUES = new Set(['self', 'forced_enrollment', 'admin', 'cli'
 // …versus where an agreement to the privacy notice was given.
 const CONSENT_CHANNEL_VALUES = new Set(['register', 'login_gate']);
 const UNPUBLISH_BY_VALUES = new Set(['owner', 'admin']);
+// Announcement levels (EP-ANN-01, module P-05, round R21): the only values the
+// announce_* events may record. One source for the whitelist validator here
+// and for the announcements route.
+export const ANNOUNCE_LEVEL_VALUES = Object.freeze(['normal', 'important']);
+const ANNOUNCE_LEVEL_SET = new Set(ANNOUNCE_LEVEL_VALUES);
 // Same shape the sign-up form enforces; anything else is not stored.
 const ATTEMPTED_USERNAME_RE = /^[a-z0-9_]{3,32}$/;
 
@@ -56,6 +61,12 @@ const FIELD_VALIDATORS = {
     deleted: isCount,
     anonymized: isCount,
     by: (v) => UNPUBLISH_BY_VALUES.has(v),
+    // Announcement summaries (R21): the level, a few booleans and the trimmed
+    // text length — never the text or the link value itself (P-05 DA-6).
+    level: (v) => ANNOUNCE_LEVEL_SET.has(v),
+    hasLink: (v) => typeof v === 'boolean',
+    hasOfflineAt: (v) => typeof v === 'boolean',
+    textLength: isCount,
     templateId: (v) => v instanceof Object && /^[0-9a-f]{24}$/.test(String(v)),
     from: (v, type) => (
         type === 'registration_setting_changed'
@@ -90,6 +101,9 @@ export const AUDIT_DETAIL_KEYS = Object.freeze({
     gallery_published: ['templateId'],
     gallery_unpublished: ['templateId', 'by'],
     template_deleted_by_admin: ['templateId'],
+    announce_published: ['level', 'hasLink', 'textLength', 'hasOfflineAt'],
+    announce_updated: ['level', 'hasLink', 'textLength', 'hasOfflineAt'],
+    announce_withdrawn: [],
     audit_scrubbed: ['deleted', 'anonymized'],
 });
 

@@ -364,6 +364,26 @@ export function createFakeCollection(seed = []) {
             }
             return options?.upsert ? update(filter, updateSpec, options) : { acknowledged: true, matchedCount: 0, modifiedCount: 0 };
         },
+        // Whole-document replacement (single-doc windows, e.g. the R21
+        // announcement): the stored document is swapped for `replacement`,
+        // keeping its own _id unless the replacement brings one. Upsert
+        // inserts the replacement as-is when nothing matches.
+        async replaceOne(filter, replacement, options = {}) {
+            const first = [...docs.values()].find((doc) => matchesQuery(doc, filter));
+            if (first) {
+                const stored = clone(replacement);
+                if (stored._id === undefined) {
+                    stored._id = first._id;
+                }
+                docs.set(keyOf(first._id), stored);
+                return { acknowledged: true, matchedCount: 1, modifiedCount: 1 };
+            }
+            if (options.upsert) {
+                const id = insert(replacement);
+                return { acknowledged: true, matchedCount: 0, modifiedCount: 0, upsertedId: id, upsertedCount: 1 };
+            }
+            return { acknowledged: true, matchedCount: 0, modifiedCount: 0 };
+        },
         async updateMany(filter, updateSpec, options) {
             return update(filter, updateSpec, options);
         },

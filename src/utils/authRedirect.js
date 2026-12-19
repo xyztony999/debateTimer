@@ -14,8 +14,10 @@ export const GATE_REQUIRED_CODE = 'GATE_REQUIRED';
 export const GATE_SYNC_PARAM = 'sync';
 
 // Routes that an anonymous visitor may sit on. A 401 there must not redirect,
-// or the page would reload itself in a loop.
-const PUBLIC_ROUTES = ['/login', '/gate', '/display', '/gallery'];
+// or the page would reload itself in a loop. /verify-email belongs here: the
+// page tells a visitor without a session to sign in itself, carrying the
+// token along as the return address (R23, S-01 PageSpec FX-186a).
+const PUBLIC_ROUTES = ['/login', '/gate', '/display', '/gallery', '/verify-email'];
 
 function basePrefix(base) {
     const raw = typeof base === 'string' ? base : '';

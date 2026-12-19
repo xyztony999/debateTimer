@@ -261,7 +261,8 @@
             "tooMany": "尝试次数过多，请在 {{minutes}} 分钟后重新登录。",
             "tooMany_one": "尝试次数过多，请在 1 分钟后重新登录。",
             "expired": "验证已超时，请重新登录。"
-        }
+        },
+        "forgotPassword": "忘记密码？"
     },
     "admin": {
         "title": "管理后台",
@@ -353,7 +354,16 @@
         "announceAutoOfflinePassed": "已自动下线",
         "announceTimePublished": "发布于 {{time}}",
         "announceTimeUpdated": "修改于 {{time}}",
-        "announceTimeOffline": "自动下线 {{time}}"
+        "announceTimeOffline": "自动下线 {{time}}",
+        "email": "邮箱",
+        "resetPassword": "重置密码",
+        "confirmResetPassword": "将为 {{name}} 生成一个 24 小时内有效、只能用一次的重置链接，之前签发的链接会作废。确定签发吗？",
+        "resetLinkTitle": "重置链接已生成",
+        "resetLinkDesc": "请把这个链接转交给 {{name}}。链接 24 小时内有效、只能用一次；再次签发会使它作废。",
+        "resetLinkCopy": "复制链接",
+        "resetLinkCopied": "已复制",
+        "resetLinkDone": "完成",
+        "resetPasswordDone": "已为 {{name}} 签发重置链接"
     },
     "privacy": {
         "gate": {
@@ -420,6 +430,35 @@
             "prev": "上一页",
             "next": "下一页",
             "pageInfo": "第 {{page}} / {{pages}} 页，共 {{total}} 条"
+        },
+        "email": {
+            "cardTitle": "邮箱",
+            "cardDesc": "绑定并验证邮箱后，忘记密码可以自助重置。邮箱只用于找回密码，不用于其他用途。",
+            "none": "未绑定",
+            "addressLabel": "邮箱地址",
+            "bind": "绑定邮箱",
+            "change": "更换邮箱",
+            "resend": "重发验证邮件",
+            "pendingSince": "验证邮件已于 {{time}} 发往 {{address}}，24 小时内有效。",
+            "changeHint": "验证完成之前，当前邮箱仍可用于找回密码。",
+            "verified": "已验证",
+            "passwordPrompt": "为确认是你本人操作，请输入登录密码。",
+            "wrongPassword": "密码不正确。",
+            "taken": "这个邮箱已被其他账号使用。",
+            "requested": "验证邮件已发送，请到邮箱查收并点击链接完成验证。",
+            "tooMany": "发送太频繁，请在 {{minutes}} 分钟后再试。",
+            "bindDone": "邮箱已验证",
+            "promptTitle": "绑定邮箱，找回密码更方便",
+            "promptBody": "绑定并验证邮箱后，忘记密码可以自助重置，不用再找管理员。",
+            "promptDismiss": "不再提示",
+            "verify": {
+                "title": "验证邮箱",
+                "done": "邮箱验证完成：{{address}}",
+                "invalid": "链接无效或已过期，请在设置页重新发送验证邮件。",
+                "loginFirst": "请先登录，登录后会自动继续验证。",
+                "goSettings": "去设置页"
+            },
+            "invalid": "请输入有效的邮箱地址。"
         }
     },
     "audit": {
@@ -432,7 +471,10 @@
             "login_failed": "登录失败",
             "totp_succeeded": "两步验证通过",
             "totp_failed": "两步验证失败",
-            "recovery_code_used": "使用了恢复码"
+            "recovery_code_used": "使用了恢复码",
+            "password_reset_issued": "有人为你签发了重置链接",
+            "password_reset_completed": "密码被重置",
+            "email_bind_completed": "邮箱已完成验证"
         },
         "loginReason": {
             "invalid_credentials": "用户名或密码错误",
@@ -461,7 +503,12 @@
             "announce_published": "发布公告",
             "announce_updated": "修改公告",
             "announce_withdrawn": "撤下公告",
-            "audit_scrubbed": "清理已删账号的记录"
+            "audit_scrubbed": "清理已删账号的记录",
+            "password_reset_issued": "签发重置链接",
+            "password_reset_email_requested": "请求重置邮件",
+            "password_reset_completed": "密码重置完成",
+            "email_bind_requested": "发起邮箱验证",
+            "email_bind_completed": "邮箱验证完成"
         },
         "eventGroup": {
             "auth": "认证与两步验证",
@@ -469,7 +516,8 @@
             "account": "账号治理",
             "content": "设置与内容",
             "announce": "站内公告",
-            "audit": "审计"
+            "audit": "审计",
+            "recovery": "找回与邮箱"
         },
         "detail": {
             "role": "角色",
@@ -490,7 +538,9 @@
             "level": "公告级别",
             "hasLink": "含链接",
             "textLength": "正文字数",
-            "hasOfflineAt": "设有自动下线"
+            "hasOfflineAt": "设有自动下线",
+            "maskedAddress": "邮箱（脱敏）",
+            "action": "动作"
         }
     },
     "share": {
@@ -597,5 +647,33 @@
         "offline": "离线模式：计时可用，云同步暂不可用",
         "install": "安装",
         "installHint": "安装到桌面/主屏幕，离线也能计时"
+    },
+    "recovery": {
+        "title": "重置密码",
+        "subtitle": "忘记密码有两种找回方式：请管理员帮你重置，或（已绑定邮箱时）用邮箱自助重置。",
+        "adminChannel": "没有绑定邮箱？请联系管理员，管理员会给你一个一次性的重置链接。",
+        "emailTitle": "用邮箱自助重置",
+        "emailLabel": "绑定的邮箱地址",
+        "emailSubmit": "发送重置邮件",
+        "emailInvalid": "请输入有效的邮箱地址。",
+        "emailSent": "如果这个邮箱对应一个账号，我们已经发送了重置邮件。请到邮箱查收，链接 24 小时内有效。",
+        "tooMany": "请求太频繁，请在 {{minutes}} 分钟后再试。",
+        "ipNotice": "提交后会记录这次请求的来源 IP。",
+        "emailUnavailable": "服务器未开启邮箱找回，请联系管理员。",
+        "backToLogin": "返回登录",
+        "reset": {
+            "title": "设置新密码",
+            "subtitle": "你的重置链接有效。请设置新密码，然后用新密码登录。",
+            "newPassword": "新密码",
+            "confirmPassword": "确认新密码",
+            "passwordHint": "8–200 个字符。",
+            "mismatch": "两次输入的密码不一致。",
+            "submit": "重置密码",
+            "done": "密码已重置。现在可以用新密码登录了。",
+            "totpNote": "如果你的账号开启了两步验证，登录时还需要输入动态口令。",
+            "goLogin": "去登录",
+            "invalidLink": "链接无效或已过期，请重新联系管理员或重新请求重置邮件。",
+            "toggleVisibility": "显示或隐藏密码"
+        }
     }
 }

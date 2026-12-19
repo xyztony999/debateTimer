@@ -29,13 +29,15 @@ const admin = new ObjectId();
 const request = (ip) => ({ ip });
 const consentedDoc = { privacy: { version: PRIVACY_NOTICE_VERSION } };
 
-test('the whitelist covers the 23 agreed event types, each mapped to its allowed detail keys', () => {
+test('the whitelist covers the 28 agreed event types, each mapped to its allowed detail keys', () => {
     expect([...AUDIT_EVENT_TYPES].sort()).toEqual([...AUDIT_SELF_TYPES, ...[
         'announce_published', 'announce_updated', 'announce_withdrawn',
-        'audit_scrubbed', 'gallery_published', 'gallery_unpublished', 'password_reset',
-        'privacy_consented', 'registered', 'role_changed', 'status_changed',
-        'template_deleted_by_admin', 'totp_bound', 'totp_reset', 'totp_unbound',
-        'user_created', 'user_deleted', 'registration_setting_changed',
+        'audit_scrubbed', 'email_bind_requested',
+        'gallery_published', 'gallery_unpublished', 'password_reset',
+        'password_reset_email_requested', 'privacy_consented', 'registered',
+        'role_changed', 'status_changed', 'template_deleted_by_admin',
+        'totp_bound', 'totp_reset', 'totp_unbound', 'user_created',
+        'user_deleted', 'registration_setting_changed',
     ]].sort());
     for (const type of AUDIT_EVENT_TYPES) {
         expect(Array.isArray(AUDIT_DETAIL_KEYS[type])).toBe(true);
@@ -214,6 +216,11 @@ describe('buildAuditEvent validation', () => {
             { type: 'recovery_code_used', result: 'success', detail: { remaining: -1 } },
             { type: 'audit_scrubbed', result: 'success', detail: { deleted: 1.5 } },
             { type: 'gallery_unpublished', result: 'success', detail: { templateId: alice, by: 'system' } },
+            // R23 value-level negatives: a full (unmasked) address never
+            // passes the maskedAddress shape (auditLog.js MASKED_ADDRESS_RE);
+            // the password-reset channel vocabulary excludes 'self'.
+            { type: 'password_reset_email_requested', result: 'success', detail: { maskedAddress: 'alice@example.com' } },
+            { type: 'password_reset_completed', result: 'success', detail: { channel: 'self' } },
         ];
         for (const { type, result, detail } of bad) {
             expect(() => buildAuditEvent({ type, result, consent: CONSENT.SYSTEM, detail })).toThrow(AuditShapeError);
@@ -399,6 +406,12 @@ describe('read projections', () => {
         expect(toLoginItem({ ...base, type: 'login_succeeded', result: 'success', ip: '203.0.113.7' }).ip).toBe('203.0.113.7');
         expect(toLoginItem({ ...base, type: 'login_failed', result: 'failure', ip: '203.0.113.7' }).ip).toBe('203.0.113.*');
         expect(toLoginItem({ ...base, type: 'totp_failed', result: 'failure', ip: null }).ip).toBeNull();
+        // R23 D107 exception: password_reset_issued succeeded, but the IP
+        // belongs to the ISSUING administrator, not to the account reading
+        // its own history — masked like a failure.
+        expect(toLoginItem({ ...base, type: 'password_reset_issued', result: 'success', ip: '203.0.113.7' }).ip).toBe('203.0.113.*');
+        expect(toLoginItem({ ...base, type: 'password_reset_completed', result: 'success', ip: '203.0.113.7' }).ip).toBe('203.0.113.7');
+        expect(toLoginItem({ ...base, type: 'email_bind_completed', result: 'success', ip: '203.0.113.7' }).ip).toBe('203.0.113.7');
         expect(toLoginItem({ ...base, type: 'login_succeeded', result: 'success' })).not.toHaveProperty('actorUserId');
         expect(toLoginItem({ ...base, type: 'login_succeeded', result: 'success' })).not.toHaveProperty('subjectUserId');
     });

@@ -50,6 +50,33 @@ export function createRateLimiter({ windowMs = 60_000, max = 60 } = {}) {
  * failure and asks whether the key is blocked before trying. Same window and
  * Retry-After semantics as above; in-memory, single-process.
  */
+/**
+ * Sliding-window counter keyed by whatever the caller chooses, counting every
+ * request that reaches it (unlike the failure-only attempt limiter). The
+ * recovery/mail flows use it for their per-email and per-account keys. Same
+ * window and Retry-After semantics as the per-IP limiter; in-memory,
+ * single-process.
+ */
+export function createKeyedRequestLimiter({ windowMs = 3_600_000, max = 5 } = {}) {
+    /** @type {Map<string, number[]>} key -> timestamps of counted requests */
+    const hits = new Map();
+
+    return {
+        /** Counts one request for `key`; answers whether it may proceed. */
+        hit(key) {
+            const now = Date.now();
+            const times = (hits.get(key) || []).filter((t) => now - t < windowMs);
+            if (times.length >= max) {
+                hits.set(key, times);
+                return { allowed: false, retryAfterSec: Math.max(1, Math.ceil((times[0] + windowMs - now) / 1000)) };
+            }
+            times.push(now);
+            hits.set(key, times);
+            return { allowed: true, retryAfterSec: 0 };
+        },
+    };
+}
+
 export function createAttemptLimiter({ windowMs = 900_000, max = 5 } = {}) {
     /** @type {Map<string, number[]>} key -> timestamps of failures */
     const failures = new Map();

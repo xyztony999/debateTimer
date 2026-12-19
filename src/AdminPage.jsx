@@ -1,4 +1,4 @@
-import React, { lazy, Suspense, useCallback, useEffect, useState } from 'react';
+import React, { lazy, Suspense, useCallback, useEffect, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import Alert from '@mui/material/Alert';
@@ -10,6 +10,9 @@ import CardContent from '@mui/material/CardContent';
 import CardHeader from '@mui/material/CardHeader';
 import Chip from '@mui/material/Chip';
 import Container from '@mui/material/Container';
+import Dialog from '@mui/material/Dialog';
+import DialogContent from '@mui/material/DialogContent';
+import DialogTitle from '@mui/material/DialogTitle';
 import FormControl from '@mui/material/FormControl';
 import FormControlLabel from '@mui/material/FormControlLabel';
 import IconButton from '@mui/material/IconButton';
@@ -39,6 +42,7 @@ import {
     deleteConfigurationById,
     deleteUser,
     getRegistrationSetting,
+    issuePasswordResetLink,
     listAllConfigurations,
     listUsers,
     resetTotp,
@@ -47,7 +51,10 @@ import {
 } from './services/adminService';
 import GalleryService from './services/GalleryService';
 import { accountService } from './services/accountService';
+import { copyText } from './utils/clipboard';
 import { formatDateTime } from './utils/dateTime';
+
+const MONO = { fontFamily: 'Monaco, Consolas, "Courier New", monospace' };
 
 // Only the admin page shows the audit log: it is downloaded when the page is
 // opened, not with the timer or the sign-in page.
@@ -72,6 +79,14 @@ export default function AdminPage() {
     const [newUsername, setNewUsername] = useState('');
     const [newPassword, setNewPassword] = useState('');
     const [newRole, setNewRole] = useState('user');
+
+    // One-time reset link (R23 §4.8): { name, link } while the dialog shows
+    // it, null otherwise. The link exists only here and in the clipboard.
+    const [resetLink, setResetLink] = useState(null);
+    // The row whose link is being issued, from the accepted confirmation
+    // until the dialog closes — its actions stay disabled meanwhile.
+    const [issuingFor, setIssuingFor] = useState(null);
+    const linkInputRef = useRef(null);
 
     const refresh = useCallback(async () => {
         const [usersResult, configsResult, registrationResult] = await Promise.all([
@@ -162,6 +177,38 @@ export default function AdminPage() {
                 state: registration.registrationOpen ? t('admin.stateOpen') : t('admin.stateClosed'),
             })
             : '';
+
+    // One-time reset link (R23 admin-page §4.8): confirmation first, then the
+    // issuing request, then the dialog that shows the link exactly once. The
+    // ledger does not change — A1 does not carry links — so no refresh().
+    const askResetPassword = async (row) => {
+        const accepted = await confirm({
+            title: t('settings.confirmTitle'),
+            message: t('admin.confirmResetPassword', { name: row.username }),
+            confirmLabel: t('admin.resetPassword'),
+            confirmColor: 'warning',
+        });
+        if (!accepted) {
+            return;
+        }
+        setIssuingFor(row.id);
+        const result = await issuePasswordResetLink(row.id);
+        if (!result.success) {
+            setIssuingFor(null);
+            setError(result.message);
+            return;
+        }
+        setResetLink({ name: row.username, link: result.data?.resetLink ?? '' });
+    };
+
+    const closeResetLink = () => {
+        const issued = resetLink;
+        setResetLink(null);
+        setIssuingFor(null);
+        if (issued?.name) {
+            notify(t('admin.resetPasswordDone', { name: issued.name }), { severity: 'success' });
+        }
+    };
 
     return (
         <Box sx={{ minHeight: '100vh', bgcolor: 'background.default', pb: 6 }}>
@@ -255,6 +302,7 @@ export default function AdminPage() {
                                             <TableCell>{t('auth.username')}</TableCell>
                                             <TableCell>{t('admin.role')}</TableCell>
                                             <TableCell>{t('admin.status')}</TableCell>
+                                            <TableCell>{t('admin.email')}</TableCell>
                                             <TableCell>{t('admin.totpStatus')}</TableCell>
                                             <TableCell>{t('admin.createdAt')}</TableCell>
                                             <TableCell align="right">{t('admin.actions')}</TableCell>
@@ -270,6 +318,9 @@ export default function AdminPage() {
                                                 <TableCell>
                                                     {row.disabled ? t('admin.disabled') : t('admin.active')}
                                                 </TableCell>
+                                                {/* Already masked by the server (a***@example.com); the
+                                                    full address never reaches this page (DA-12). */}
+                                                <TableCell>{row.emailMasked || '—'}</TableCell>
                                                 <TableCell>
                                                     <Chip
                                                         size="small"
@@ -289,6 +340,7 @@ export default function AdminPage() {
                                                                 <Button
                                                                     size="small"
                                                                     color="warning"
+                                                                    disabled={issuingFor === row.id}
                                                                     onClick={async () => {
                                                                         const accepted = await confirm({
                                                                             title: t('settings.confirmTitle'),
@@ -310,9 +362,25 @@ export default function AdminPage() {
                                                                 </Button>
                                                             )
                                                             : null}
+                                                        {/* One-time reset link (R23 §4.8): shown on every
+                                                            other row — a link is handed over by the
+                                                            administrator, so it exists regardless of the
+                                                            account's email or disabled state. The
+                                                            administrator's own row has none: that way
+                                                            out is the server script. */}
+                                                        {row.id !== user?.id ? (
+                                                            <Button
+                                                                size="small"
+                                                                color="warning"
+                                                                disabled={issuingFor === row.id}
+                                                                onClick={() => askResetPassword(row)}
+                                                            >
+                                                                {t('admin.resetPassword')}
+                                                            </Button>
+                                                        ) : null}
                                                         <Button
                                                             size="small"
-                                                            disabled={row.id === user?.id}
+                                                            disabled={row.id === user?.id || issuingFor === row.id}
                                                             onClick={async () => {
                                                                 const result = await updateUser(row.id, { disabled: !row.disabled });
                                                                 if (!result.success) setError(result.message);
@@ -323,7 +391,7 @@ export default function AdminPage() {
                                                         </Button>
                                                         <Button
                                                             size="small"
-                                                            disabled={row.id === user?.id && row.role === 'admin'}
+                                                            disabled={(row.id === user?.id && row.role === 'admin') || issuingFor === row.id}
                                                             onClick={async () => {
                                                                 const result = await updateUser(row.id, {
                                                                     role: row.role === 'admin' ? 'user' : 'admin',
@@ -337,7 +405,7 @@ export default function AdminPage() {
                                                         <Button
                                                             size="small"
                                                             color="error"
-                                                            disabled={row.id === user?.id}
+                                                            disabled={row.id === user?.id || issuingFor === row.id}
                                                             onClick={async () => {
                                                                 const accepted = await confirm({
                                                                     title: t('settings.confirmTitle'),
@@ -499,6 +567,86 @@ export default function AdminPage() {
                     </Suspense>
                 </Stack>
             </Container>
+
+            <ResetLinkDialog info={resetLink} inputRef={linkInputRef} onClose={closeResetLink} />
         </Box>
+    );
+}
+
+/**
+ * The dialog that shows a freshly issued reset link (R23 admin-page §4.8).
+ * The link is shown once: the backdrop and Escape do nothing — the only way
+ * out is "Done", and after that the link exists solely in the recipient's
+ * hands (the server keeps its hash). Copying falls back to selecting the
+ * input's text, never to an error.
+ */
+function ResetLinkDialog({ info, inputRef, onClose }) {
+    const { t } = useTranslation();
+    const [copied, setCopied] = useState(false);
+    const revertTimerRef = useRef(null);
+
+    useEffect(() => () => clearTimeout(revertTimerRef.current), []);
+
+    if (!info) {
+        return null;
+    }
+
+    const copy = async () => {
+        let copiedToClipboard = false;
+        try {
+            if (navigator.clipboard?.writeText) {
+                await navigator.clipboard.writeText(info.link);
+                copiedToClipboard = true;
+            }
+        } catch {
+            // Fall through to selecting the text.
+        }
+        if (!copiedToClipboard && inputRef.current?.select) {
+            // No clipboard (insecure context, permission denied): the link is
+            // selected on screen so it can be copied by hand; not an error.
+            inputRef.current.select();
+            return;
+        }
+        setCopied(true);
+        clearTimeout(revertTimerRef.current);
+        revertTimerRef.current = setTimeout(() => setCopied(false), 2000);
+    };
+
+    return (
+        <Dialog
+            open
+            fullWidth
+            maxWidth="sm"
+            aria-labelledby="reset-link-title"
+        >
+            <DialogTitle id="reset-link-title">{t('admin.resetLinkTitle')}</DialogTitle>
+            <DialogContent>
+                <Stack spacing={2} sx={{ pt: 0.5 }}>
+                    <Typography variant="body2" color="text.secondary" sx={{ lineHeight: 1.6 }}>
+                        {t('admin.resetLinkDesc', { name: info.name })}
+                    </Typography>
+                    <TextField
+                        fullWidth
+                        value={info.link}
+                        inputRef={inputRef}
+                        onFocus={(event) => event.target.select()}
+                        slotProps={{
+                            input: {
+                                readOnly: true,
+                                sx: MONO,
+                            },
+                        }}
+                    />
+                    <Stack direction="row" spacing={1} sx={{ justifyContent: 'flex-end' }}>
+                        <Button variant="contained" onClick={copy}>
+                            {copied ? t('admin.resetLinkCopied') : t('admin.resetLinkCopy')}
+                        </Button>
+                        <Button variant="text" color="inherit" onClick={onClose}>
+                            {t('admin.resetLinkDone')}
+                        </Button>
+                    </Stack>
+                </Stack>
+            </DialogContent>
+        </Dialog>
     );
 }

@@ -410,7 +410,9 @@ test('admin: the users table shows each account’s two-step state and when it r
 
     const bob = page.getByRole('row', { name: /bob/ });
     await expect(bob.getByText('On', { exact: true })).toBeVisible();
-    const registered = bob.locator('td').nth(4);
+    // The masked email column (R23) sits after "status": registered is td 5.
+    await expect(bob.locator('td').nth(3)).toHaveText('—');
+    const registered = bob.locator('td').nth(5);
     await expect(registered).toHaveText(/\S/);
     await expect(registered).toHaveAttribute('title', /2026/);
 
@@ -422,7 +424,7 @@ test('admin: the users table shows each account’s two-step state and when it r
     const carol = page.getByRole('row', { name: /carol/ });
     await expect(carol.getByText('Off', { exact: true })).toBeVisible();
     await expect(carol.getByRole('button', { name: 'Reset two-step' })).toHaveCount(0);
-    await expect(carol.locator('td').nth(4)).toHaveText('—');
+    await expect(carol.locator('td').nth(5)).toHaveText('—');
 });
 
 test('admin: resetting two-step verification asks first, sends the account id, and reloads the table', async ({ page }) => {

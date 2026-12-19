@@ -51,6 +51,13 @@ const GATE_EXEMPT = [
     ['POST', /^\/auth\/register$/],
     ['POST', /^\/auth\/totp\/verify$/],
     ['POST', /^\/auth\/totp\/recover$/],
+    // (R23) The two password-recovery endpoints act on a token, never on the
+    // caller's session — same (b) group as the other pre-login endpoints. The
+    // two email-binding endpoints are deliberately NOT listed: they are
+    // signed-in features and stay gated, so a binding request can never carry
+    // an IP before the consent step is done (R23 D103).
+    ['POST', /^\/auth\/password\/request-reset$/],
+    ['POST', /^\/auth\/password\/reset$/],
 ];
 
 // The steps have a fixed order, and enrolment comes second: a binding

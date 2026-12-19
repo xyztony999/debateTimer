@@ -1,6 +1,9 @@
 # 辩论赛计时器 Debate Match Timer
 
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
+[![CI](https://github.com/xyztony999/debateTimer/actions/workflows/ci.yml/badge.svg)](https://github.com/xyztony999/debateTimer/actions/workflows/ci.yml)
+
+> 发版规则见 [RELEASING.md](RELEASING.md)，参与贡献见 [CONTRIBUTING.md](CONTRIBUTING.md)。
 
 因 React 的 Create React App 已被官方弃用，本项目已迁移至 **Vite** 构建，并使用 **Bun** 作为包管理器与脚本运行工具。网页通过 GitHub Actions 自动构建并部署。`master` 分支为主程序，`deploy/production` 分支为封装的静态网页版本。
 
@@ -122,12 +125,19 @@ bun run build && bunx --package @lhci/cli@0.15.1 lhci autorun
 2. `/gallery`：卡片列表（阶段数/总时长/模式构成）+ 详情 + 一键「复制到我的模板」
 3. 管理员可强制下架；导入脚本支持 `--public`，`server/scripts/presets/` 预置 UOMDC/BP/奥瑞冈样例赛制
 
+### 站内公告
+
+1. 管理员可在后台发布一条全站公告：正文纯文本（最长 500 字）、可选一个链接、分「普通 / 重要」两级（只影响颜色）、可设自动下线时间，也可随时撤下；发布新公告即替换旧公告
+2. 登录后的应用页顶部显示公告横幅（登录页与投屏大屏页不显示）；用户可关闭，关闭状态只记在本机浏览器，换设备会再看到一次；每次发布、修改、撤下都写入审计日志
+
 ### 账号安全与隐私
 
 1. 登录支持两步验证（验证器 App 的动态口令）：普通账号在设置页自愿开启，管理员账号必须开启
 2. 丢失验证器时用一次性恢复码登录，或由管理员重置
 3. 注册需阅读并同意隐私说明；说明更新后，已有用户下次登录时重新确认
 4. 注册、登录、两步验证、账号与管理操作会写入审计日志，管理员可在后台按事件类型、用户名、时间筛选查看；日志留存 184 天后自动删除
+5. 忘记密码：管理员可在后台为其他账号签发 24 小时内有效、只能用一次的重置链接，转交给对方设置新密码；重置成功后该账号全部设备下线，两步验证绑定不变
+6. 配置邮件服务（SMTP）后，还可在设置页绑定并验证邮箱，忘记密码时用已验证的邮箱接收重置邮件；未配置时这部分界面不出现，管理员签发链接照常可用
 
 ### PWA 与手机适配
 
@@ -156,11 +166,11 @@ bash /www/wwwroot/debatetimer-api/deploy/baota/deploy.sh --api-only
 
 想在自己服务器跑一套完整的前端 + API + MongoDB？见 [`deploy/selfhost/README.md`](deploy/selfhost/README.md)：
 一键脚本支持全栈一体化（一个 Node 进程同时托管页面与 API，`STATIC_DIR=../build`）或
-Nginx 静态 + API 反代两种拓扑，适合内网与社区私有化部署。自部署前请留意两步验证的主密钥、隐私说明与审计日志这三处，见自部署说明中的对应一节。
+Nginx 静态 + API 反代两种拓扑，适合内网与社区私有化部署。自部署前请留意两步验证的主密钥、隐私说明与审计日志这三处，见自部署说明中的对应一节；要用邮件找回密码，还需配置 SMTP 与 `PUBLIC_ORIGIN`，管理员签发重置链接不需要。
 
 ### 数据备份（服务器 cron）
 
-`server/scripts/backup.js`：纯驱动导出 `configurations / users / match_logs / app_settings / audit_logs` 为 NDJSON 快照（`server/backups/`），保留 14 天自动轮换；`--restore <名称> --force` 整库回放（含 ownerId 深层复活）。服务器 crontab 示例：
+`server/scripts/backup.js`：纯驱动导出 `configurations / users / match_logs / app_settings / audit_logs / announcements` 为 NDJSON 快照（`server/backups/`），保留 14 天自动轮换；`--restore <名称> --force` 整库回放（含 ownerId 深层复活）。服务器 crontab 示例：
 
 ```bash
 30 4 * * *  cd /www/wwwroot/debatetimer-api/server && node scripts/backup.js >> /www/wwwlogs/debatetimer-backup.log 2>&1

@@ -1,5 +1,5 @@
 import React, { lazy, Suspense, useEffect, useState } from 'react';
-import { Navigate, useSearchParams } from 'react-router-dom';
+import { Navigate, useNavigate, useSearchParams } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import Alert from '@mui/material/Alert';
 import Button from '@mui/material/Button';
@@ -27,6 +27,7 @@ const BASE = import.meta.env.BASE_URL || '/';
 
 export default function LoginPage() {
     const { t } = useTranslation();
+    const navigate = useNavigate();
     const { user, loading, status, login, register } = useAuth();
     const [searchParams] = useSearchParams();
     const nextParam = searchParams.get('next');
@@ -209,6 +210,21 @@ export default function LoginPage() {
                         onChange={(e) => setPassword(e.target.value)}
                         helperText={t('auth.passwordHint')}
                     />
+                    {/* Forgot-password entry (R23 FX-084): sign-in mode only —
+                        an account being created cannot be recovered yet. It
+                        stays visible without regard to mailReady: a link from
+                        an administrator works even without email (FX-086). */}
+                    {mode === 'login' ? (
+                        <Button
+                            type="button"
+                            variant="text"
+                            size="small"
+                            sx={{ alignSelf: 'center' }}
+                            onClick={() => navigate('/forgot-password')}
+                        >
+                            {t('auth.forgotPassword')}
+                        </Button>
+                    ) : null}
                     {mode === 'register' ? (
                         <Stack spacing={0.5}>
                             <FormControlLabel

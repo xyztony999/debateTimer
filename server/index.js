@@ -102,6 +102,22 @@ async function start() {
     }
 
     await users.createIndex({ username: 1 }, { unique: true });
+    // One verified email address maps to at most one account (R23, I14).
+    // Partial: only documents that actually carry an email sub-document are
+    // constrained; a concurrent verification racing another account's claim
+    // is rejected here and mapped to 409 by the route.
+    await users.createIndex(
+        { 'email.address': 1 },
+        { unique: true, partialFilterExpression: { 'email.address': { $exists: true } } },
+    );
+    // The reset-completion lookup scans by token hash (R23): the endpoint is
+    // anonymous and unthrottled, so every attempt — hostile ones included —
+    // must be an index seek, not a collection scan. Partial for the same
+    // reason as above: only accounts with an in-flight reset carry the field.
+    await users.createIndex(
+        { 'passwordReset.tokenHash': 1 },
+        { partialFilterExpression: { 'passwordReset.tokenHash': { $exists: true } } },
+    );
     await sessions.createIndex({ tokenHash: 1 }, { unique: true });
     await sessions.createIndex({ expiresAt: 1 }, { expireAfterSeconds: 0 });
     await configurations.createIndex({ ownerId: 1, name: 1 }, { unique: true });
@@ -140,6 +156,9 @@ async function start() {
         auditLogs,
         requireAuth,
     }));
+    // (R23: the recovery endpoints' own limiters are wired inside the auth
+    // router — the per-IP reset brake rides the route, the per-email and
+    // per-account keys are checked in their handlers.)
     // Privacy notice read is anonymous and rate-limited per IP; consent
     // acceptance needs a session.
     app.use('/api/privacy', createPrivacyRateLimiter(), createPrivacyRouter({

@@ -127,8 +127,11 @@ export function docsToNdjson(docs) {
 // Date fields the code reads as Date objects, which are ISO text in a backup
 // file. `audit_logs.expireAt` carries the retention: the TTL index removes a
 // document by a BSON date and ignores anything else, so a restore that left it
-// as text would never expire (checked on a real MongoDB 7.0).
-const DATE_KEYS = new Set(['at', 'expireAt', 'consentedAt', 'boundAt', 'expiresAt']);
+// as text would never expire (checked on a real MongoDB 7.0). On `users`,
+// `expiresAt` covers the R23 token sub-documents (`passwordReset`,
+// `emailPending`) and `verifiedAt` the verified email — a text expiry would
+// break the routes' "not expired yet" comparisons.
+const DATE_KEYS = new Set(['at', 'expireAt', 'consentedAt', 'boundAt', 'expiresAt', 'verifiedAt']);
 const DATED_COLLECTIONS = new Set(['audit_logs', 'users']);
 
 function reviveDates(value) {

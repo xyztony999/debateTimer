@@ -285,7 +285,8 @@
 
 **【R23】A9（非 HTTP）服务器脚本 `reset-password.js`**
 
-- 用法：`node scripts/reset-password.js --username <name>`（`--yes` 跳过确认，沿 reset-totp.js）；需要服务器命令行权限——该带外权限即执行授权（DA-13）。
+- 用法：`node scripts/reset-password.js --username <name>`（`--yes` 跳过确认，沿 reset-totp.js）；需要服务器命令行权限——该带外权限即执行授权（DA-13）。自动化：stdin 为管道时只读一次、按提示顺序取行（不带 `--yes` 为确认用户名、新口令、再输一遍；带 `--yes` 为新口令、再输一遍；行数不足打印「输入不完整」并以非零码退出，解析纯函数为 `scripts/lib/resetPasswordAccount.js` 的 `splitPipedLines`/`assignPipedAnswers`）。
+- 退出码：**0 仅表示口令确已重置**；确认没通过、两次输入不一致、口令不合要求、账号不存在、输入不完整与 Ctrl+C 取消均以非零码结束（【R23 复查修订 M-1】此前这些分支直接 return，退出码失真为 0）。
 - 流程：确认提示 → 交互读取新口令两遍（不回显、不进 argv 以免进 shell 历史）→ `validatePassword`（与注册同一套，8–200）→ `$set: { passwordHash }` 并 `$unset: { passwordReset: '', emailPending: '' }`（组合防护，S-01 API I17）→ `destroyUserSessions` → 审计 `password_reset_completed`（actor null、subject 目标、consent `system`、detail `{ channel: 'script' }`，无请求来源故无 IP）。
 - 与 A8 的关系：A8 不能对自己签发，独管理员忘记口令时没有界面能解围，本脚本是唯一自救通道（用户裁定语境，PRD FR-9）。
 
@@ -363,10 +364,11 @@
 
 ## 6. 更新记录
 
-| 版本 | 日期 | 变更类型 | 更新说明 |
-|------|------|---------|---------|
+| 版本 | 日期 | 变更类型 | 更新说明 | 目标节 |
+|------|------|---------|---------|--------|
+| v1.2 | 2026-12-19 | rule_changed | 【R23 复查修订（M-1，就地，版本号不变）】A9 脚本 stdin 为管道时只读一次、按提示顺序取行（解析纯函数 `splitPipedLines`/`assignPipedAnswers`，行数不足非零码退出）；退出码改为说真话——0 仅表示口令确已重置，其余失败路径（确认未通过、两次不一致、口令不合要求、账号不存在、输入不完整、Ctrl+C）均非零码（此前直接 return 失真为 0）；`resetPasswordByUsername` 业务规则零变更 | §4.4.2 |
 | v1.2 | 2026-12-19 | interface_added | 【R23】新增 A8 密码重置链接签发（三段式 `POST /api/admin/password-reset/issue`，body `{userId}` 沿 A7 先例；不能对自己签发；签发不改口令不销毁会话，明文链接仅在签发响应出现一次，PUBLIC_ORIGIN/Host 拼接基址）与非 HTTP 的 A9 服务器脚本 reset-password.js（交互输入新口令、channel=script、清除在途邮箱候选） | §4.4.1、§4.4.2 |
 | v1.2 | 2026-12-19 | interface_changed | 【R23】A1 响应追加 `emailMasked`（string 或 null，读出时脱敏、不落库；完整地址任何管理接口不返回，「验证中」候选不进响应） | §4.4.2、§3.4 |
 | v1.2 | 2026-12-19 | rule_added / event_added | 【R23】设计决策 DA-11~DA-13；校验规则增「不能对自己签发」「不返回完整邮箱」两行；审计事件增 `password_reset_issued`（A8）与 `password_reset_completed`（A9 脚本，channel `script`）；限流：A1~A8 均无限流（管理面一致），A9 非适用 | §1.3、§4.4.3、§4.5 |
-| v1.1 | 2026-11-24 | interface_added / interface_changed / rule_added | R20 增量设计：新增 A7 两步验证重置（三段式 `POST /api/admin/totp/reset`）；A1 响应新增 `totpEnabled`；A2、A3、A6、A7 写审计事件；A4 改为「写 user_deleted → 清洗审计日志 → 写 audit_scrubbed → 销毁会话 → 删模板 → 删账号 → 广播」；设计决策 DA-7~DA-10 |
-| v1.0 | 2026-11-11 | initial | 逆向归档初稿：按 d3 分册模板从现有实现（admin.js 六端点 + 鉴权链 + 代管放行）归纳；章节按主数据类裁剪（第 2 章不适用）。验证：`bun test server/` 85 pass / 0 fail（本归档会话执行） |
+| v1.1 | 2026-11-24 | interface_added / interface_changed / rule_added | R20 增量设计：新增 A7 两步验证重置（三段式 `POST /api/admin/totp/reset`）；A1 响应新增 `totpEnabled`；A2、A3、A6、A7 写审计事件；A4 改为「写 user_deleted → 清洗审计日志 → 写 audit_scrubbed → 销毁会话 → 删模板 → 删账号 → 广播」；设计决策 DA-7~DA-10 | — |
+| v1.0 | 2026-11-11 | initial | 逆向归档初稿：按 d3 分册模板从现有实现（admin.js 六端点 + 鉴权链 + 代管放行）归纳；章节按主数据类裁剪（第 2 章不适用）。验证：`bun test server/` 85 pass / 0 fail（本归档会话执行） | — |

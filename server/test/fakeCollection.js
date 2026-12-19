@@ -4,9 +4,11 @@
  * Covers the subset the server actually uses: equality / $ne / $exists /
  * $lt-family / $in / $or / $and matchers (dot paths included), update
  * operators ($set / $unset / $pull / $inc / $setOnInsert), aggregation-pipeline
- * updates ($set with $cond / $eq / "$field" references), upserts, cursors with
- * sort / skip / limit / projection, countDocuments and the delete family.
- * ObjectId and Date values keep their types.
+ * updates ($set with $cond / $eq / "$field" references, $unset stages and the
+ * $$NOW variable), upserts, cursors with sort / skip / limit / projection,
+ * countDocuments and the delete family. ObjectId and Date values keep their
+ * types. It does NOT enforce unique indexes — tests that need E11000 wrap the
+ * collection themselves.
  */
 import { ObjectId } from 'mongodb';
 
@@ -161,6 +163,11 @@ export function matchesQuery(doc, query = {}) {
 
 function evaluate(expression, doc) {
     if (typeof expression === 'string' && expression.startsWith('$')) {
+        // System variable (e.g. $$NOW in an aggregation-pipeline update): the
+        // current moment, like MongoDB evaluates it.
+        if (expression === '$$NOW') {
+            return new Date();
+        }
         return getPath(doc, expression.slice(1));
     }
     if (isPlainObject(expression)) {
@@ -188,13 +195,22 @@ function applyUpdate(doc, update) {
             // document as it was BEFORE that stage.
             const before = clone(doc);
             for (const [key, value] of Object.entries(stage)) {
-                if (key !== '$set') {
-                    throw new Error(`fakeCollection: unsupported pipeline stage ${key}`);
+                if (key === '$set') {
+                    const resolved = Object.entries(value).map(([path, expression]) => [path, evaluate(expression, before)]);
+                    for (const [path, result] of resolved) {
+                        setPath(doc, path, result);
+                    }
+                    continue;
                 }
-                const resolved = Object.entries(value).map(([path, expression]) => [path, evaluate(expression, before)]);
-                for (const [path, result] of resolved) {
-                    setPath(doc, path, result);
+                if (key === '$unset') {
+                    // String or array of dot paths, per the aggregation stage.
+                    const paths = Array.isArray(value) ? value : [value];
+                    for (const path of paths) {
+                        unsetPath(doc, path);
+                    }
+                    continue;
                 }
+                throw new Error(`fakeCollection: unsupported pipeline stage ${key}`);
             }
         }
         return;

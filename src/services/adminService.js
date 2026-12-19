@@ -117,3 +117,22 @@ export async function resetTotp(userId) {
         return toServiceError(error, 'Reset two-step verification');
     }
 }
+
+/**
+ * Issues a one-time password-reset link for another account (R23, D-01 A8).
+ * The plain link exists once — in this response — and nothing of it is
+ * stored server-side beyond its hash; issuing does not change the password
+ * or touch the target's sessions. Not allowed on the administrator's own
+ * account (the server script is that way out).
+ */
+export async function issuePasswordResetLink(userId) {
+    try {
+        const { data, status } = await apiClient.post('/api/admin/password-reset/issue', { userId });
+        if (!data.success) {
+            return { success: false, message: data.message || `Request failed (${status})` };
+        }
+        return data;
+    } catch (error) {
+        return toServiceError(error, 'Issue password reset link');
+    }
+}

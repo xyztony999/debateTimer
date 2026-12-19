@@ -1,0 +1,283 @@
+/**
+ * Mail delivery for password recovery and email verification (round R23).
+ *
+ * S-01 decides when to send, what to say and in which language; this module
+ * only delivers over generic SMTP (P-06). "Configured" means BOTH SMTP_HOST
+ * and SMTP_FROM are set — anything less is treated as not configured, and the
+ * whole mail surface stays down rather than half-working (R23 D96, same
+ * pattern as the missing TOTP master key). The probe result is cached per
+ * process: the environment does not change while the server runs.
+ *
+ * Plain text only (no HTML): lowers the injection surface and shows the link
+ * as a raw URL the client can click (R23 §8.1). The copy below is the agreed
+ * three-language wording of R23 §8.2/§8.3, verbatim. Mail bodies, links and
+ * addresses are never logged: a delivery failure is logged as the event name
+ * plus describeDeliveryError(error) — a fixed-shape summary that redacts
+ * addresses, URLs and 64-hex tokens out of the message text (provider bounce
+ * texts routinely echo the recipient address, and database errors echo the
+ * duplicate key value, so the raw error object never reaches the log).
+ */
+import nodemailer from 'nodemailer';
+import {
+    RESET_LINK_PATH,
+    VERIFY_LINK_PATH,
+    buildTokenLink,
+    publicLinkBase,
+} from './resetTokens.js';
+
+const SUPPORTED_LANGS = Object.freeze(['en', 'fr-CA', 'zh-Hans']);
+
+// Log redaction for delivery/database errors (R23 §8.1 "no full addresses in
+// server logs"). Only these four fields are read; the rest of the error
+// (envelope, body, stack, config) is dropped. SMTP rejection texts echo the
+// recipient ("550 5.1.1 <user@example.com>: Recipient address rejected"), and
+// links carry the one-time token, so both are redacted too.
+const LOG_EMAIL_RE = /[A-Za-z0-9._%+'-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}/g;
+const LOG_URL_RE = /https?:\/\/[^\s<>"']+/gi;
+const LOG_TOKEN_RE = /\b[0-9a-fA-F]{64}\b/g;
+
+/**
+ * Pure summary of a delivery (or database) error that is safe to log: takes
+ * only `code`, `command`, `responseCode` and the message text, with email
+ * addresses replaced by [address], URLs by [link] and 64-hex tokens by
+ * [token]. Without a message it names the error's type instead.
+ */
+export function describeDeliveryError(error) {
+    const parts = [];
+    if (error?.code !== undefined && error?.code !== null) {
+        parts.push(`code=${String(error.code)}`);
+    }
+    if (typeof error?.command === 'string' && error.command !== '') {
+        parts.push(`command=${error.command}`);
+    }
+    if (error?.responseCode !== undefined && error?.responseCode !== null) {
+        parts.push(`responseCode=${String(error.responseCode)}`);
+    }
+    const summary = typeof error?.message === 'string' && error.message !== ''
+        ? error.message.replace(LOG_URL_RE, '[link]').replace(LOG_EMAIL_RE, '[address]').replace(LOG_TOKEN_RE, '[token]')
+        : error === null || error === undefined
+            ? String(error)
+            : error?.name ?? typeof error;
+    return parts.length > 0 ? `${parts.join(' ')} — ${summary}` : summary;
+}
+
+/** Language of a mail: the requested one, or English when absent/unknown. */
+export function resolveMailLang(lng) {
+    return SUPPORTED_LANGS.includes(lng) ? lng : 'en';
+}
+
+// --- Background deliveries (M-2) -------------------------------------------
+// The password-request route answers before it touches any account data, so
+// its mail work runs after the response. In-flight tasks are tracked so a
+// failure is always handed to the route's onFailure (never an unhandled
+// rejection) and tests can wait for everything to settle.
+
+const inFlightDeliveries = new Set();
+
+/**
+ * Runs `task()` in the background: the route has already answered. A failure
+ * is handed to `onFailure` — nothing here rejects, so no unhandled rejection
+ * can ever reach the process-level handler.
+ */
+export function deliverInBackground(task, onFailure) {
+    const running = (async () => {
+        try {
+            await task();
+        } catch (error) {
+            onFailure(error);
+        }
+    })();
+    inFlightDeliveries.add(running);
+    running.then(() => {
+        inFlightDeliveries.delete(running);
+    }, () => {
+        inFlightDeliveries.delete(running);
+    });
+    return running;
+}
+
+/** Resolves once every background delivery handed to deliverInBackground so far has settled. Test hook. */
+export async function settleDeliveries() {
+    while (inFlightDeliveries.size > 0) {
+        await Promise.all([...inFlightDeliveries]);
+    }
+}
+
+let readinessCache = { key: null, ready: false };
+
+/**
+ * SMTP readiness: SMTP_HOST and SMTP_FROM both non-empty AND PUBLIC_ORIGIN a
+ * valid link origin (M-4) — without it the emailed links would fall back to
+ * the caller-controlled Host header, so the whole mail surface stays down
+ * exactly like a missing SMTP key. Cached; the key includes PUBLIC_ORIGIN.
+ */
+export function isMailReady(env = process.env) {
+    const key = `${env.SMTP_HOST ?? ''}|${env.SMTP_FROM ?? ''}|${env.PUBLIC_ORIGIN ?? ''}`;
+    if (readinessCache.key !== key) {
+        readinessCache = {
+            key,
+            ready: Boolean(String(env.SMTP_HOST ?? '').trim())
+                && Boolean(String(env.SMTP_FROM ?? '').trim())
+                && publicLinkBase(env) !== null,
+        };
+    }
+    return readinessCache.ready;
+}
+
+function createTransport(env = process.env) {
+    const port = Number(env.SMTP_PORT) || 587;
+    return nodemailer.createTransport({
+        host: env.SMTP_HOST,
+        port,
+        // 465 is implicit TLS; 587 (default) speaks STARTTLS on connect.
+        secure: port === 465,
+        // Authentication is optional — an unauthenticated internal relay works.
+        auth: env.SMTP_USER && env.SMTP_PASS ? { user: env.SMTP_USER, pass: env.SMTP_PASS } : undefined,
+    });
+}
+
+function stripTrailingSlash(origin) {
+    return String(origin ?? '').replace(/\/+$/, '');
+}
+
+export function buildMailLink(origin, path, token) {
+    return buildTokenLink(stripTrailingSlash(origin), path, token);
+}
+
+/** Message for the reset mail (R23 §8.2) in `lng`, with the link in place. */
+export function resetMailMessage(lng, link) {
+    const lang = resolveMailLang(lng);
+    if (lang === 'zh-Hans') {
+        return {
+            subject: '重置你的 Debate Match Timer 密码',
+            text: [
+                '有人请求重置与这个邮箱关联的 Debate Match Timer 账号的密码。',
+                '',
+                '如果是你本人操作，请打开下面的链接设置新密码：',
+                '',
+                link,
+                '',
+                '这个链接 24 小时内有效，只能使用一次；再次请求重置会使它作废。',
+                '链接过期或无法使用时，请回到登录页的「忘记密码？」重新请求，或联系管理员。',
+                '',
+                '如果不是你本人操作，请忽略这封邮件，你的账号不会受影响，密码不会被更改。',
+                '',
+                '—— Debate Match Timer',
+            ].join('\n'),
+        };
+    }
+    if (lang === 'fr-CA') {
+        return {
+            subject: 'Réinitialiser votre mot de passe Debate Match Timer',
+            text: [
+                'Quelqu’un a demandé la réinitialisation du mot de passe du compte Debate Match Timer associé à cette adresse courriel.',
+                '',
+                'S’il s’agit de vous, ouvrez le lien ci-dessous pour choisir un nouveau mot de passe :',
+                '',
+                link,
+                '',
+                'Ce lien est valable 24 heures et à usage unique ; une nouvelle demande l’invalide.',
+                'Si le lien a expiré ou ne fonctionne pas, revenez à « Mot de passe oublié ? » sur la page de connexion pour redemander un courriel, ou contactez l’administrateur.',
+                '',
+                'Si ce n’est pas vous, ignorez ce courriel. Votre compte est intact et votre mot de passe n’a pas été modifié.',
+                '',
+                '—— Debate Match Timer',
+            ].join('\n'),
+        };
+    }
+    return {
+        subject: 'Reset your Debate Match Timer password',
+        text: [
+            'Someone asked to reset the password of the Debate Match Timer account linked to this email address.',
+            '',
+            'If this was you, open the link below to choose a new password:',
+            '',
+            link,
+            '',
+            'The link works for 24 hours and can be used once; requesting another reset invalidates it.',
+            'If the link has expired or doesn\'t work, go to "Forgot password?" on the sign-in page and request a new email, or contact the administrator.',
+            '',
+            'If this wasn\'t you, ignore this email. Your account is safe and your password hasn\'t been changed.',
+            '',
+            '—— Debate Match Timer',
+        ].join('\n'),
+    };
+}
+
+/** Message for the verification mail (R23 §8.3) in `lng`, with the link in place. */
+export function verificationMailMessage(lng, link) {
+    const lang = resolveMailLang(lng);
+    if (lang === 'zh-Hans') {
+        return {
+            subject: '确认你的 Debate Match Timer 邮箱',
+            text: [
+                '有人为这个邮箱关联的 Debate Match Timer 账号发起了邮箱验证。',
+                '',
+                '如果是你本人操作，请打开下面的链接完成验证：',
+                '',
+                link,
+                '',
+                '这个链接 24 小时内有效，只能使用一次；重新发起验证会使它作废。',
+                '链接过期或无法使用时，请登录后在设置页的「账号与安全」里重新发送验证邮件。',
+                '',
+                '如果不是你本人操作，请忽略这封邮件。在验证完成之前，该账号不会与这个邮箱关联，你可以不做任何处理。',
+                '',
+                '—— Debate Match Timer',
+            ].join('\n'),
+        };
+    }
+    if (lang === 'fr-CA') {
+        return {
+            subject: 'Confirmer votre adresse courriel Debate Match Timer',
+            text: [
+                'Quelqu’un a lancé la vérification du courriel du compte Debate Match Timer associé à cette adresse.',
+                '',
+                'S’il s’agit de vous, ouvrez le lien ci-dessous pour terminer la vérification :',
+                '',
+                link,
+                '',
+                'Ce lien est valable 24 heures et à usage unique ; un nouvel envoi l’invalide.',
+                'Si le lien a expiré ou ne fonctionne pas, connectez-vous et redemandez un courriel de vérification dans « Compte et sécurité » à la page des paramètres.',
+                '',
+                'Si ce n’est pas vous, ignorez ce courriel. Tant que la vérification n’est pas terminée, le compte n’est pas associé à cette adresse ; vous n’avez rien à faire.',
+                '',
+                '—— Debate Match Timer',
+            ].join('\n'),
+        };
+    }
+    return {
+        subject: 'Confirm your Debate Match Timer email',
+        text: [
+            'Someone started email verification for the Debate Match Timer account linked to this email address.',
+            '',
+            'If this was you, open the link below to finish the verification:',
+            '',
+            link,
+            '',
+            'The link works for 24 hours and can be used once; starting the verification again invalidates it.',
+            'If the link has expired or doesn\'t work, sign in and request a new verification email under "Account and security" on the settings page.',
+            '',
+            'If this wasn\'t you, ignore this email. Until the verification is completed, the account is not linked to this address, and you don\'t need to do anything.',
+            '',
+            '—— Debate Match Timer',
+        ].join('\n'),
+    };
+}
+
+/**
+ * Sends the reset mail. The token exists in plain text only inside the
+ * message; nothing is logged here. The optional `transport` lets tests
+ * capture the envelope without touching SMTP.
+ */
+export async function sendResetMail({ to, lng, token, origin }, { transport = createTransport(), env = process.env } = {}) {
+    const link = buildMailLink(origin, RESET_LINK_PATH, token);
+    const { subject, text } = resetMailMessage(lng, link);
+    await transport.sendMail({ from: env.SMTP_FROM, to, subject, text });
+}
+
+/** Sends the verification mail (see sendResetMail). */
+export async function sendVerificationMail({ to, lng, token, origin }, { transport = createTransport(), env = process.env } = {}) {
+    const link = buildMailLink(origin, VERIFY_LINK_PATH, token);
+    const { subject, text } = verificationMailMessage(lng, link);
+    await transport.sendMail({ from: env.SMTP_FROM, to, subject, text });
+}

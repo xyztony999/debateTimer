@@ -3,9 +3,10 @@
 // branches are unit-tested directly (see auditView.test.js).
 
 /**
- * The twenty audit event types in the five groups of select-pool SP-12, in
- * display order. The ids are the wire values of EP-AUDIT-01; the labels come
- * from i18n (`audit.eventGroup.<group>`, `audit.event.<type>`).
+ * The audit event types in the six groups of select-pool SP-12, in display
+ * order. The ids are the wire values of EP-AUDIT-01; the labels come from
+ * i18n (`audit.eventGroup.<group>`, `audit.event.<type>`). R21 added the
+ * `announce` group with the three notice events of module P-05.
  */
 export const AUDIT_EVENT_GROUPS = Object.freeze([
     {
@@ -21,6 +22,7 @@ export const AUDIT_EVENT_GROUPS = Object.freeze([
         id: 'content',
         types: ['registration_setting_changed', 'gallery_published', 'gallery_unpublished', 'template_deleted_by_admin'],
     },
+    { id: 'announce', types: ['announce_published', 'announce_updated', 'announce_withdrawn'] },
     { id: 'audit', types: ['audit_scrubbed'] },
 ]);
 

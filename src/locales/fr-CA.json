@@ -322,7 +322,38 @@
         "regNeverSet": "Pas encore défini ici. Valeur du serveur : {{state}}",
         "stateOpen": "Ouverte",
         "stateClosed": "Fermée",
-        "totpUnavailableBanner": "La vérification en deux étapes n’est pas configurée sur ce serveur ; l’obligation pour les administrateurs n’est donc pas active. Configurez-la sur le serveur comme indiqué dans le guide de déploiement."
+        "totpUnavailableBanner": "La vérification en deux étapes n’est pas configurée sur ce serveur ; l’obligation pour les administrateurs n’est donc pas active. Configurez-la sur le serveur comme indiqué dans le guide de déploiement.",
+        "announceTitle": "Annonces",
+        "announceDesc": "Une annonce affichée en haut de chaque page connectée. La publication, la modification et le retrait sont consignés dans le journal d’audit.",
+        "announceEmpty": "Aucune annonce pour le moment.",
+        "announceText": "Texte",
+        "announceCount": "{{n}}/500",
+        "announceTextTooLong": "Le texte ne peut pas dépasser 500 caractères.",
+        "announceLink": "Lien (facultatif)",
+        "announceLinkInvalid": "Saisissez un lien complet commençant par http(s).",
+        "announceLinkValue": "Voir le lien",
+        "announceLevel": "Niveau",
+        "announceLevelNormal": "Normale",
+        "announceLevelImportant": "Importante",
+        "announceOfflineAt": "Heure de retrait automatique (facultatif)",
+        "announceOfflinePast": "L’heure de retrait automatique doit être dans le futur.",
+        "announceOfflineClear": "Effacer",
+        "announcePublish": "Publier",
+        "announceSave": "Enregistrer",
+        "announceWithdraw": "Retirer",
+        "announceWithdrawConfirm": "Une fois retirée, cette annonce ne sera plus visible. La retirer ?",
+        "announcePublished": "Annonce publiée",
+        "announceUpdated": "Annonce modifiée",
+        "announceWithdrawn": "Annonce retirée",
+        "announceErrorNone": "Aucune annonce pour le moment. Actualisez la page et réessayez.",
+        "announceErrorWithdrawn": "Cette annonce a été retirée. Actualisez la page et publiez de nouveau.",
+        "announceLastAction": "Dernière action : {{actor}} · {{action}} · {{time}}",
+        "announceStatusLive": "En vigueur",
+        "announceStatusWithdrawn": "Retirée",
+        "announceAutoOfflinePassed": "Retrait auto passé",
+        "announceTimePublished": "Publiée le {{time}}",
+        "announceTimeUpdated": "modifiée le {{time}}",
+        "announceTimeOffline": "retrait auto {{time}}"
     },
     "privacy": {
         "gate": {
@@ -427,6 +458,9 @@
             "gallery_published": "Modèle publié sur la galerie",
             "gallery_unpublished": "Modèle retiré de la galerie",
             "template_deleted_by_admin": "Modèle supprimé par un administrateur",
+            "announce_published": "Annonce publiée",
+            "announce_updated": "Annonce modifiée",
+            "announce_withdrawn": "Annonce retirée",
             "audit_scrubbed": "Relevés d’un compte supprimé nettoyés"
         },
         "eventGroup": {
@@ -434,6 +468,7 @@
             "privacy": "Avis de confidentialité",
             "account": "Administration des comptes",
             "content": "Paramètres et contenu",
+            "announce": "Annonces",
             "audit": "Audit"
         },
         "detail": {
@@ -451,7 +486,11 @@
             "deleted": "Relevés supprimés",
             "anonymized": "Relevés anonymisés",
             "templateId": "ID du modèle",
-            "by": "Par"
+            "by": "Par",
+            "level": "Niveau de l’annonce",
+            "hasLink": "Avec lien",
+            "textLength": "Longueur du texte",
+            "hasOfflineAt": "Retrait auto défini"
         }
     },
     "share": {
@@ -547,6 +586,12 @@
         "sortCopies": "Populaires",
         "noMatch": "Aucun modèle correspondant",
         "credit": "Par {{name}}"
+    },
+    "announce": {
+        "label": "Avis",
+        "importantTag": "Importante",
+        "linkLabel": "Voir le détail",
+        "close": "Fermer l’avis"
     },
     "pwa": {
         "offline": "Hors ligne : chrono disponible, synchro indisponible",

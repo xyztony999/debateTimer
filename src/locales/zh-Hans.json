@@ -322,7 +322,38 @@
         "regNeverSet": "尚未在后台设置，当前按服务器默认：{{state}}",
         "stateOpen": "开放",
         "stateClosed": "关闭",
-        "totpUnavailableBanner": "服务器未配置两步验证的密钥，管理员强制绑定暂未生效。请按部署说明在服务器上配置。"
+        "totpUnavailableBanner": "服务器未配置两步验证的密钥，管理员强制绑定暂未生效。请按部署说明在服务器上配置。",
+        "announceTitle": "公告管理",
+        "announceDesc": "向所有登录用户展示一条全站公告，显示在各页面顶部。每次发布、修改、撤下都会记入审计日志。",
+        "announceEmpty": "当前没有公告。",
+        "announceText": "正文",
+        "announceCount": "{{n}}/500",
+        "announceTextTooLong": "正文不能超过 500 个字符。",
+        "announceLink": "链接（可选）",
+        "announceLinkInvalid": "请输入 http(s) 开头的完整链接。",
+        "announceLinkValue": "查看链接",
+        "announceLevel": "级别",
+        "announceLevelNormal": "普通",
+        "announceLevelImportant": "重要",
+        "announceOfflineAt": "自动下线时间（可选）",
+        "announceOfflinePast": "自动下线时间需要晚于现在。",
+        "announceOfflineClear": "清除",
+        "announcePublish": "发布公告",
+        "announceSave": "保存修改",
+        "announceWithdraw": "撤下",
+        "announceWithdrawConfirm": "撤下后用户将不再看到这条公告。确定撤下吗？",
+        "announcePublished": "公告已发布",
+        "announceUpdated": "公告已修改",
+        "announceWithdrawn": "公告已撤下",
+        "announceErrorNone": "当前没有公告，请刷新页面后重试。",
+        "announceErrorWithdrawn": "这条公告已经被撤下，请刷新页面后重新发布。",
+        "announceLastAction": "最后操作：{{actor}} · {{action}} · {{time}}",
+        "announceStatusLive": "生效中",
+        "announceStatusWithdrawn": "已撤下",
+        "announceAutoOfflinePassed": "已自动下线",
+        "announceTimePublished": "发布于 {{time}}",
+        "announceTimeUpdated": "修改于 {{time}}",
+        "announceTimeOffline": "自动下线 {{time}}"
     },
     "privacy": {
         "gate": {
@@ -427,6 +458,9 @@
             "gallery_published": "模板发布到广场",
             "gallery_unpublished": "模板下架",
             "template_deleted_by_admin": "管理员删除模板",
+            "announce_published": "发布公告",
+            "announce_updated": "修改公告",
+            "announce_withdrawn": "撤下公告",
             "audit_scrubbed": "清理已删账号的记录"
         },
         "eventGroup": {
@@ -434,6 +468,7 @@
             "privacy": "隐私说明",
             "account": "账号治理",
             "content": "设置与内容",
+            "announce": "站内公告",
             "audit": "审计"
         },
         "detail": {
@@ -451,7 +486,11 @@
             "deleted": "删除的记录",
             "anonymized": "匿名的记录",
             "templateId": "模板 ID",
-            "by": "操作方"
+            "by": "操作方",
+            "level": "公告级别",
+            "hasLink": "含链接",
+            "textLength": "正文字数",
+            "hasOfflineAt": "设有自动下线"
         }
     },
     "share": {
@@ -547,6 +586,12 @@
         "sortCopies": "最热",
         "noMatch": "没有匹配的模板",
         "credit": "贡献者：{{name}}"
+    },
+    "announce": {
+        "label": "公告",
+        "importantTag": "重要",
+        "linkLabel": "查看详情",
+        "close": "关闭公告"
     },
     "pwa": {
         "offline": "离线模式：计时可用，云同步暂不可用",

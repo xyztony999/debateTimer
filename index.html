@@ -1,6 +1,11 @@
 <!DOCTYPE html>
 <html lang="en">
   <head>
+    <!-- no-referrer: the reset and verification links carry a one-time token in
+         the URL, and this page loads third-party fonts; a full-URL Referer would
+         hand the token to the font host (M-5). The app never reads
+         document.referrer and opens no window that depends on it. -->
+    <meta name="referrer" content="no-referrer" />
     <meta charset="utf-8" />
     <link rel="icon" href="%BASE_URL%favicon.ico" sizes="48x48" />
     <link rel="icon" type="image/svg+xml" href="%BASE_URL%favicon.svg" />

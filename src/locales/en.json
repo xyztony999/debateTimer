@@ -261,7 +261,8 @@
             "tooMany": "Too many attempts. Sign in again in {{minutes}} minutes.",
             "tooMany_one": "Too many attempts. Sign in again in 1 minute.",
             "expired": "Verification timed out. Sign in again."
-        }
+        },
+        "forgotPassword": "Forgot password?"
     },
     "admin": {
         "title": "Administration",
@@ -353,7 +354,16 @@
         "announceAutoOfflinePassed": "Auto-offline",
         "announceTimePublished": "Published {{time}}",
         "announceTimeUpdated": "edited {{time}}",
-        "announceTimeOffline": "auto-offline {{time}}"
+        "announceTimeOffline": "auto-offline {{time}}",
+        "email": "Email",
+        "resetPassword": "Reset password",
+        "confirmResetPassword": "This creates a one-time reset link for {{name}}, valid for 24 hours. Any earlier link stops working. Issue it?",
+        "resetLinkTitle": "Reset link created",
+        "resetLinkDesc": "Hand this link to {{name}}. It works for 24 hours and can be used once; issuing a new one invalidates it.",
+        "resetLinkCopy": "Copy link",
+        "resetLinkCopied": "Copied",
+        "resetLinkDone": "Done",
+        "resetPasswordDone": "Reset link issued for {{name}}"
     },
     "privacy": {
         "gate": {
@@ -420,6 +430,35 @@
             "prev": "Previous",
             "next": "Next",
             "pageInfo": "Page {{page}} of {{pages}}, {{total}} entries"
+        },
+        "email": {
+            "cardTitle": "Email",
+            "cardDesc": "A verified email lets you reset a forgotten password yourself. It’s used only for account recovery.",
+            "none": "Not set",
+            "addressLabel": "Email address",
+            "bind": "Add email",
+            "change": "Change email",
+            "resend": "Resend verification email",
+            "pendingSince": "A verification email was sent to {{address}} at {{time}}; it works for 24 hours.",
+            "changeHint": "Your current email keeps working for recovery until the new one is verified.",
+            "verified": "Verified",
+            "passwordPrompt": "To confirm it’s you, enter your sign-in password.",
+            "wrongPassword": "Wrong password.",
+            "taken": "This email is already in use by another account.",
+            "requested": "Verification email sent. Check your inbox and click the link to finish.",
+            "tooMany": "Too many emails. Try again in {{minutes}} minutes.",
+            "bindDone": "Email verified",
+            "promptTitle": "Add an email for easier password recovery",
+            "promptBody": "Once your email is verified, you can reset a forgotten password yourself without contacting an administrator.",
+            "promptDismiss": "Don’t show again",
+            "verify": {
+                "title": "Verify email",
+                "done": "Email verified: {{address}}",
+                "invalid": "This link is invalid or expired. Request a new verification email from settings.",
+                "loginFirst": "Sign in first; the verification continues automatically after.",
+                "goSettings": "Go to settings"
+            },
+            "invalid": "Please enter a valid email address."
         }
     },
     "audit": {
@@ -432,7 +471,10 @@
             "login_failed": "Sign-in failed",
             "totp_succeeded": "Two-step code accepted",
             "totp_failed": "Two-step code rejected",
-            "recovery_code_used": "Recovery code used"
+            "recovery_code_used": "Recovery code used",
+            "password_reset_issued": "A reset link was issued for you",
+            "password_reset_completed": "Your password was reset",
+            "email_bind_completed": "Your email was verified"
         },
         "loginReason": {
             "invalid_credentials": "Wrong username or password",
@@ -461,7 +503,12 @@
             "announce_published": "Notice published",
             "announce_updated": "Notice updated",
             "announce_withdrawn": "Notice withdrawn",
-            "audit_scrubbed": "Records of a deleted account scrubbed"
+            "audit_scrubbed": "Records of a deleted account scrubbed",
+            "password_reset_issued": "Reset link issued",
+            "password_reset_email_requested": "Reset email requested",
+            "password_reset_completed": "Password reset completed",
+            "email_bind_requested": "Email verification started",
+            "email_bind_completed": "Email verified"
         },
         "eventGroup": {
             "auth": "Sign-in and two-step",
@@ -469,7 +516,8 @@
             "account": "Account administration",
             "content": "Settings and content",
             "announce": "Announcements",
-            "audit": "Audit"
+            "audit": "Audit",
+            "recovery": "Recovery and email"
         },
         "detail": {
             "role": "Role",
@@ -490,7 +538,9 @@
             "level": "Notice level",
             "hasLink": "Has link",
             "textLength": "Text length",
-            "hasOfflineAt": "Auto-offline set"
+            "hasOfflineAt": "Auto-offline set",
+            "maskedAddress": "Email (masked)",
+            "action": "Action"
         }
     },
     "share": {
@@ -597,5 +647,33 @@
         "offline": "Offline: timer works, cloud sync unavailable",
         "install": "Install",
         "installHint": "Install to desktop/home screen for offline timing"
+    },
+    "recovery": {
+        "title": "Reset your password",
+        "subtitle": "Forgot your password? Two ways back in: ask an administrator to reset it, or — if you have an email on file — reset it yourself.",
+        "adminChannel": "No email on file? Contact an administrator — they can give you a one-time reset link.",
+        "emailTitle": "Reset by email",
+        "emailLabel": "Your account’s email address",
+        "emailSubmit": "Send reset email",
+        "emailInvalid": "Please enter a valid email address.",
+        "emailSent": "If this email belongs to an account, we’ve just sent a reset email. Check your inbox; the link works for 24 hours.",
+        "tooMany": "Too many requests. Try again in {{minutes}} minutes.",
+        "ipNotice": "Submitting records the source IP of this request.",
+        "emailUnavailable": "Email recovery isn’t available on this server. Contact an administrator.",
+        "backToLogin": "Back to sign-in",
+        "reset": {
+            "title": "Set a new password",
+            "subtitle": "Your reset link is valid. Choose a new password, then sign in with it.",
+            "newPassword": "New password",
+            "confirmPassword": "Confirm new password",
+            "passwordHint": "8–200 characters.",
+            "mismatch": "The two passwords don’t match.",
+            "submit": "Reset password",
+            "done": "Your password has been reset. You can now sign in with your new password.",
+            "totpNote": "If your account uses two-step verification, you’ll still enter a code when you sign in.",
+            "goLogin": "Go to sign-in",
+            "invalidLink": "This link is invalid or expired. Contact an administrator or request a new email.",
+            "toggleVisibility": "Show or hide the password"
+        }
     }
 }

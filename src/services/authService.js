@@ -1,5 +1,6 @@
 import { apiClient, unwrap } from './apiClient';
 import { normalizeTotpCode } from '../utils/authFlow';
+import { normalizeEmailAddress } from '../utils/recovery';
 
 // Calls made while there is no usable session must not trip the 401 → /login
 // redirect: the sign-in and gate pages own that decision themselves.
@@ -64,6 +65,66 @@ export const authService = {
         return unwrap(
             apiClient.post('/api/auth/totp/recover', { ticket, recoveryCode }, skipRedirect),
             'Recovery code',
+        );
+    },
+
+    /**
+     * POST /api/auth/password/request-reset (R23) — asks for a reset email to
+     * a verified address. The answer is the same whether or not the address
+     * belongs to an account (D94), and errors carry no account information
+     * either; the page decides what to show. `lng` picks the email language
+     * (en / fr-CA / zh-Hans; the server falls back to en).
+     */
+    requestResetEmail(address, lng) {
+        return unwrap(
+            apiClient.post('/api/auth/password/request-reset', {
+                address: normalizeEmailAddress(address),
+                ...(lng ? { lng } : {}),
+            }, skipRedirect),
+            'Password reset email',
+        );
+    },
+
+    /**
+     * POST /api/auth/password/reset (R23) — completes a reset through the
+     * one-time link token. The token exists only here and in the URL it came
+     * from; the answer carries nothing but the confirmation sentence.
+     */
+    completePasswordReset(token, password) {
+        return unwrap(
+            apiClient.post('/api/auth/password/reset', { token, password }, skipRedirect),
+            'Password reset',
+        );
+    },
+
+    /**
+     * POST /api/auth/email/request-verification (R23) — starts binding or
+     * changing the account's email. Sent with the session on purpose: a
+     * session that has died (401) or still owes a step (403 GATE_REQUIRED)
+     * is the interceptor's business, exactly like every other settings call.
+     * `password` completes the proof when the sign-in is not recent (D111).
+     */
+    requestEmailVerification(address, { password, lng } = {}) {
+        return unwrap(
+            apiClient.post('/api/auth/email/request-verification', {
+                address: normalizeEmailAddress(address),
+                ...(password ? { password } : {}),
+                ...(lng ? { lng } : {}),
+            }),
+            'Email verification',
+        );
+    },
+
+    /**
+     * POST /api/auth/email/verify (R23) — turns the pending candidate into the
+     * account's verified email. Called from the public /verify-email landing
+     * page, which shows its own sign-in hint on a 401, so the automatic
+     * redirect must stay out of the way (S-01 PageSpec FX-186a).
+     */
+    verifyEmail(token) {
+        return unwrap(
+            apiClient.post('/api/auth/email/verify', { token }, skipRedirect),
+            'Email verify',
         );
     },
 };

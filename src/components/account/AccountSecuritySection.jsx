@@ -28,6 +28,7 @@ import { pageCount } from '../../utils/auditView';
 import { classifyPasswordProofFailure } from '../../utils/authFlow';
 import { formatDateTime } from '../../utils/dateTime';
 import TotpEnrollPanel from './TotpEnrollPanel';
+import { EmailSection } from './EmailCard';
 
 const MONO = { fontFamily: 'Monaco, Consolas, "Courier New", monospace' };
 const DASH = '—';
@@ -431,9 +432,10 @@ function MyLoginsCard() {
 
 /**
  * "Account and security" — the block at the foot of the settings page: the
- * account's two-step verification and its own sign-in history. Loaded on
- * demand, so none of this is in the first screen of the timer or sign-in page
- * (S-01 PageSpec §1 FX-005, §5).
+ * account's two-step verification, its own sign-in history and — while the
+ * server delivers mail — the email card with its one-time prompt (R23 §5.4,
+ * third card). Loaded on demand, so none of this is in the first screen of
+ * the timer or sign-in page (S-01 PageSpec §1 FX-005, §5).
  */
 export default function AccountSecuritySection() {
     const { t } = useTranslation();
@@ -445,6 +447,7 @@ export default function AccountSecuritySection() {
             <Stack spacing={3}>
                 <TotpCard />
                 <MyLoginsCard />
+                <EmailSection />
             </Stack>
         </Box>
     );

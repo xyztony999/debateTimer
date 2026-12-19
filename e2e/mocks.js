@@ -6,7 +6,17 @@ export const AUTH_ME = {
     success: true,
     data: { id: 'e2euser', username: 'e2e', role: 'user' },
 };
-export const AUTH_STATUS = { success: true, data: { hasUsers: true, registrationOpen: false } };
+// `mailReady` (R23 D110): no SMTP unless a spec says otherwise, so the email
+// card and the forgot-password email form stay folded everywhere by default.
+export const AUTH_STATUS = { success: true, data: { hasUsers: true, registrationOpen: false, mailReady: false } };
+
+/** STATUS with the mail side switched on (the deploy has SMTP configured). */
+export function authStatus({ mailReady = true, ...rest } = {}) {
+    return {
+        success: true,
+        data: { hasUsers: true, registrationOpen: false, mailReady, ...rest },
+    };
+}
 
 export const CONFIG_DOC = {
     name: 'E2E 赛制',
@@ -275,6 +285,7 @@ export const ADMIN_SELF = {
     disabled: false,
     totpEnabled: true,
     createdAt: Date.UTC(2026, 9, 31, 14, 17, 45),
+    emailMasked: null,
 };
 
 /** One more account, as GET /api/admin/users lists it. */
@@ -286,9 +297,89 @@ export function adminUser(overrides = {}) {
         disabled: false,
         totpEnabled: false,
         createdAt: Date.UTC(2026, 10, 1, 6, 13, 18),
+        emailMasked: null,
         ...overrides,
     };
 }
+
+// --- R23: password recovery and the account's email --------------------------
+
+/** A one-time link token, shaped like the server's (64 hex). */
+export const RESET_TOKEN = 'e2e'.concat('a'.repeat(61));
+
+/** POST /api/auth/password/request-reset — the unified answer (D94). */
+export const RESET_EMAIL_SENT = { success: true };
+
+/** POST /api/auth/password/reset — the success sentence carries no data. */
+export const PASSWORD_RESET_DONE = {
+    success: true,
+    message: 'Password has been reset. You can now sign in with your new password.',
+};
+
+/** POST /api/auth/email/request-verification — a binding just started. */
+export function emailRequested(action = 'bind') {
+    return { success: true, data: { action, expiresIn: 86400 } };
+}
+
+/** POST /api/auth/email/verify — the candidate became the verified address. */
+export function emailVerified(address = 'e2e@example.com') {
+    return { success: true, data: { email: address, action: 'bind' } };
+}
+
+/** POST /api/admin/password-reset/issue — the link, shown once (D-01 A8). */
+export function resetLinkIssued(token = RESET_TOKEN) {
+    return {
+        success: true,
+        data: {
+            resetLink: `https://debatetimer.tonyxyz.com/reset-password?token=${token}`,
+            expiresIn: 86400,
+        },
+    };
+}
+
+/** 400 EMAIL_FORMAT — the address shape was refused. */
+export const EMAIL_FORMAT_400 = {
+    status: 400,
+    json: { success: false, code: 'EMAIL_FORMAT', message: 'Please enter a valid email address' },
+};
+
+/** 400 PASSWORD_REQUIRED — the D111 protocol: the proof was not given yet. */
+export const PASSWORD_REQUIRED_400 = {
+    status: 400,
+    json: {
+        success: false,
+        code: 'PASSWORD_REQUIRED',
+        message: 'Password is required to change email settings',
+    },
+};
+
+/** 400 Password is incorrect — the proof was given and refused. */
+export const WRONG_PASSWORD_400 = {
+    status: 400,
+    json: { success: false, message: 'Password is incorrect' },
+};
+
+/** 400 LINK_INVALID — invalid, expired and used links all answer this. */
+export const LINK_INVALID_400 = {
+    status: 400,
+    json: {
+        success: false,
+        code: 'LINK_INVALID',
+        message: 'Reset link is invalid or expired, please contact the administrator or request a new email',
+    },
+};
+
+/** 409 EMAIL_TAKEN — another account already uses the address. */
+export const EMAIL_TAKEN_409 = {
+    status: 409,
+    json: { success: false, code: 'EMAIL_TAKEN', message: 'This email is already in use by another account' },
+};
+
+/** 503 EMAIL_UNAVAILABLE — the server has no SMTP. */
+export const EMAIL_UNAVAILABLE_503 = {
+    status: 503,
+    json: { success: false, code: 'EMAIL_UNAVAILABLE', message: 'Email features are not available on this server' },
+};
 
 /**
  * Installs the standard anonymous/auth API surface used by app bootstrap.

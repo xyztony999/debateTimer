@@ -261,7 +261,8 @@
             "tooMany": "Trop de tentatives. Reconnectez-vous dans {{minutes}} minutes.",
             "tooMany_one": "Trop de tentatives. Reconnectez-vous dans 1 minute.",
             "expired": "La vérification a expiré. Reconnectez-vous."
-        }
+        },
+        "forgotPassword": "Mot de passe oublié ?"
     },
     "admin": {
         "title": "Administration",
@@ -353,7 +354,16 @@
         "announceAutoOfflinePassed": "Retrait auto passé",
         "announceTimePublished": "Publiée le {{time}}",
         "announceTimeUpdated": "modifiée le {{time}}",
-        "announceTimeOffline": "retrait auto {{time}}"
+        "announceTimeOffline": "retrait auto {{time}}",
+        "email": "Courriel",
+        "resetPassword": "Réinitialiser le mot de passe",
+        "confirmResetPassword": "Un lien de réinitialisation à usage unique valable 24 h sera créé pour {{name}} ; tout lien précédent devient invalide. Émettre ?",
+        "resetLinkTitle": "Lien de réinitialisation créé",
+        "resetLinkDesc": "Transmettez ce lien à {{name}}. Il est valable 24 h et à usage unique ; une nouvelle émission l’invalide.",
+        "resetLinkCopy": "Copier le lien",
+        "resetLinkCopied": "Copié",
+        "resetLinkDone": "Terminer",
+        "resetPasswordDone": "Lien de réinitialisation émis pour {{name}}"
     },
     "privacy": {
         "gate": {
@@ -420,6 +430,35 @@
             "prev": "Précédente",
             "next": "Suivante",
             "pageInfo": "Page {{page}} sur {{pages}}, {{total}} entrées"
+        },
+        "email": {
+            "cardTitle": "Courriel",
+            "cardDesc": "Un courriel vérifié vous permet de réinitialiser un mot de passe oublié vous-même. Il ne sert qu’à la récupération de compte.",
+            "none": "Aucun",
+            "addressLabel": "Adresse courriel",
+            "bind": "Ajouter le courriel",
+            "change": "Changer le courriel",
+            "resend": "Renvoyer le courriel de vérification",
+            "pendingSince": "Un courriel de vérification a été envoyé à {{address}} le {{time}} ; il est valable 24 heures.",
+            "changeHint": "Votre courriel actuel reste valable pour la récupération jusqu’à ce que le nouveau soit vérifié.",
+            "verified": "Vérifié",
+            "passwordPrompt": "Pour confirmer qu’il s’agit bien de vous, saisissez votre mot de passe.",
+            "wrongPassword": "Mot de passe incorrect.",
+            "taken": "Ce courriel est déjà utilisé par un autre compte.",
+            "requested": "Courriel de vérification envoyé. Ouvrez-le et cliquez sur le lien pour terminer.",
+            "tooMany": "Trop de courriels. Réessayez dans {{minutes}} minutes.",
+            "bindDone": "Courriel vérifié",
+            "promptTitle": "Ajoutez un courriel pour retrouver plus facilement votre mot de passe",
+            "promptBody": "Une fois votre courriel vérifié, vous pourrez réinitialiser un mot de passe oublié sans passer par un administrateur.",
+            "promptDismiss": "Ne plus afficher",
+            "verify": {
+                "title": "Vérifier le courriel",
+                "done": "Courriel vérifié : {{address}}",
+                "invalid": "Ce lien est invalide ou expiré. Demandez un nouveau courriel de vérification depuis les paramètres.",
+                "loginFirst": "Connectez-vous d’abord ; la vérification se poursuivra automatiquement.",
+                "goSettings": "Aller aux paramètres"
+            },
+            "invalid": "Saisissez une adresse courriel valide."
         }
     },
     "audit": {
@@ -432,7 +471,10 @@
             "login_failed": "Échec de la connexion",
             "totp_succeeded": "Code à deux étapes accepté",
             "totp_failed": "Code à deux étapes refusé",
-            "recovery_code_used": "Code de récupération utilisé"
+            "recovery_code_used": "Code de récupération utilisé",
+            "password_reset_issued": "Un lien de réinitialisation a été émis pour vous",
+            "password_reset_completed": "Votre mot de passe a été réinitialisé",
+            "email_bind_completed": "Votre courriel a été vérifié"
         },
         "loginReason": {
             "invalid_credentials": "Nom d’utilisateur ou mot de passe erroné",
@@ -461,7 +503,12 @@
             "announce_published": "Annonce publiée",
             "announce_updated": "Annonce modifiée",
             "announce_withdrawn": "Annonce retirée",
-            "audit_scrubbed": "Relevés d’un compte supprimé nettoyés"
+            "audit_scrubbed": "Relevés d’un compte supprimé nettoyés",
+            "password_reset_issued": "Lien de réinitialisation émis",
+            "password_reset_email_requested": "Courriel de réinitialisation demandé",
+            "password_reset_completed": "Mot de passe réinitialisé",
+            "email_bind_requested": "Vérification du courriel demandée",
+            "email_bind_completed": "Courriel vérifié"
         },
         "eventGroup": {
             "auth": "Connexion et deux étapes",
@@ -469,7 +516,8 @@
             "account": "Administration des comptes",
             "content": "Paramètres et contenu",
             "announce": "Annonces",
-            "audit": "Audit"
+            "audit": "Audit",
+            "recovery": "Récupération et courriel"
         },
         "detail": {
             "role": "Rôle",
@@ -490,7 +538,9 @@
             "level": "Niveau de l’annonce",
             "hasLink": "Avec lien",
             "textLength": "Longueur du texte",
-            "hasOfflineAt": "Retrait auto défini"
+            "hasOfflineAt": "Retrait auto défini",
+            "maskedAddress": "Courriel (masqué)",
+            "action": "Action"
         }
     },
     "share": {
@@ -597,5 +647,33 @@
         "offline": "Hors ligne : chrono disponible, synchro indisponible",
         "install": "Installer",
         "installHint": "Installer pour un chrono hors ligne"
+    },
+    "recovery": {
+        "title": "Réinitialiser votre mot de passe",
+        "subtitle": "Mot de passe oublié ? Deux façons de le retrouver : demandez à un administrateur, ou — si un courriel est associé à votre compte — réinitialisez-le vous-même.",
+        "adminChannel": "Pas de courriel associé ? Contactez un administrateur ; il vous donnera un lien de réinitialisation à usage unique.",
+        "emailTitle": "Réinitialiser par courriel",
+        "emailLabel": "Adresse courriel du compte",
+        "emailSubmit": "Envoyer le courriel de réinitialisation",
+        "emailInvalid": "Saisissez une adresse courriel valide.",
+        "emailSent": "Si ce courriel correspond à un compte, nous venons d’envoyer un courriel de réinitialisation. Vérifiez votre boîte de réception ; le lien est valable 24 heures.",
+        "tooMany": "Trop de demandes. Réessayez dans {{minutes}} minutes.",
+        "ipNotice": "L’envoi consigne l’adresse IP source de cette demande.",
+        "emailUnavailable": "La récupération par courriel n’est pas disponible sur ce serveur. Contactez un administrateur.",
+        "backToLogin": "Retour à la connexion",
+        "reset": {
+            "title": "Définir un nouveau mot de passe",
+            "subtitle": "Votre lien de réinitialisation est valide. Choisissez un nouveau mot de passe, puis connectez-vous avec.",
+            "newPassword": "Nouveau mot de passe",
+            "confirmPassword": "Confirmer le nouveau mot de passe",
+            "passwordHint": "8 à 200 caractères.",
+            "mismatch": "Les deux mots de passe ne correspondent pas.",
+            "submit": "Réinitialiser le mot de passe",
+            "done": "Votre mot de passe a été réinitialisé. Vous pouvez maintenant vous connecter avec le nouveau.",
+            "totpNote": "Si votre compte utilise la vérification en deux étapes, un code vous sera toujours demandé à la connexion.",
+            "goLogin": "Aller à la connexion",
+            "invalidLink": "Ce lien est invalide ou expiré. Contactez un administrateur ou redemandez un courriel.",
+            "toggleVisibility": "Afficher ou masquer le mot de passe"
+        }
     }
 }

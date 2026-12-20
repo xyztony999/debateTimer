@@ -2,11 +2,11 @@
 
 | 属性 | 值 |
 |------|-----|
-| 版本 | v1.1 |
-| 日期 | 2026-11-24 |
+| 版本 | v1.2 |
+| 日期 | 2026-12-19 |
 | 模块编码 | D-02（基础数据域，无子模块） |
-| 状态 | v1.0 为逆向归档（系统已上线，如实反映现有实现）；v1.1 增量以【R20】标注，属前瞻设计，待代码阶段实现 |
-| 关联 | S-01 账号与准入（注册开关的业务消费方）、D-01 权限与用户治理（设置读写通道挂 admin 路由）、S-02 赛制模板管理 / S-03 模板广场（预置导入的写入目标）、P-04 审计日志（开关变更事件的接收方） |
+| 状态 | v1.0 为逆向归档（系统已上线，如实反映现有实现）；v1.1 增量以【R20】标注，已随 R20 实现发布（2026-11-24，PR #91）；v1.2 增量以【R24】标注，属前瞻设计，待代码阶段实现 |
+| 关联 | S-01 账号与准入（注册开关的业务消费方）、D-01 权限与用户治理（设置读写通道挂 admin 路由；【R24】站点设置区域的呈现归属）、S-02 赛制模板管理 / S-03 模板广场（预置导入的写入目标）、P-04 审计日志（开关变更事件的接收方）、P-06 邮件发送（【R24】邮件模板单例的存储宿主——存储语义归本域，内容校验与净化归 P-06） |
 | 实现索引 | server/lib/authPolicy.js、server/routes/admin.js:41-102、server/routes/auth.js:35-54、server/index.js:87、server/scripts/backup.js、server/scripts/import-configurations.js |
 
 ## 1. 业务目标与范围
@@ -14,6 +14,8 @@
 ### 1.1 业务目标（G1）
 
 承载 BA 范围外的系统级配置两件事：**① 系统级设置的持久化存储**——`app_settings` 单文档模式，当前唯一实例为「注册开放开关」（管理侧持久化，重启与备份恢复后保持）；**② 预置赛制批量导入**——服务端 CLI 脚本把预置样例赛制（UOMDC/BP/奥瑞冈等）批量灌入库并可直接发布到模板广场，供新部署开箱即用（FL 2.3.2.2）。
+
+【R24】v1.2 起扩展为三件事：**③ 邮件模板的存储宿主**——`app_settings` 新增 `_id='mail_templates'` 单例文档（`templates` 一个字段装六份自定义模板；存储语义归本域，内容校验、净化、渲染与回退归 P-06，见 P-06 PRD §5/§7；决策 D121/D127）；**站点设置区域**——后台左侧导航的「站点设置」区域承载本模块设置项的管理面呈现（现有注册开关在此区域，后续站点级设置也放这里；区域是呈现分组，不新增存储形态，用户裁定 D116、AA v1.6 D-02 功能说明）。
 
 ### 1.2 功能范围（G2）
 
@@ -23,6 +25,8 @@
 - 回落语义：管理员从未写过时按 env `ALLOW_REGISTRATION`（默认关闭）；写过之后 DB 值优先，env 仅作紧急开关（删 app_settings 的 registration 文档可恢复 env 语义，server/.env.example 注释）
 - 备份容错：app_settings 纳入备份集合清单，恢复副本必须保留开关，否则静默回落 env（server/scripts/backup.js COLLECTIONS 及注释）
 - 预置导入脚本：`node scripts/import-configurations.js --file <export.json> --owner <username> [--dry-run] [--force] [--public]`，支持 4 种 JSON/NDJSON 导入格式，同名模板默认跳过、`--force` 覆盖（保留原 `_id` 与 createdAt），`--public` 直接发布到广场（server/scripts/import-configurations.js:12-35, 89-183）
+- 【R24】邮件模板单例存储：`app_settings` 新增 `_id='mail_templates'` 文档，`templates` 字段按 `type:language` 六键装自定义模板（subject/html/updatedAt/updatedBy，数值时间戳）；未编辑的键不存在即默认模板；字段结构、封闭键集、净化与校验语义见 P-06 PRD §5.1/§5.2/§7（FR-3）——本域只提供「单例文档 + 读写通道」的存储语义，与注册开关同款
+- 【R24】站点设置区域登记：后台「站点设置」区域（D-01 FR-10 分区之一）呈现本模块设置项；现有注册开关的管理界面归属该区域（D-01 FR-1 的读取语义与 FR-7 审计不变）；新增站点级设置时按「新增一个单例文档与读写端点」的既有扩展机制执行（§1.3 DS-1）
 
 **不做什么**：
 - 不定义注册准入的业务规则——「何时允许注册、首用户短路、关闭时访客提示」归 S-01-03（本模块只提供存储与读写通道）
@@ -30,6 +34,8 @@
 - 不做运行时热加载/多设置项注册框架（新增设置项 = 新增一个单例文档与读写端点）
 - 导入脚本不做 schema 演进迁移以外的数据清洗（老 schema 由 parse/migrate 链路归一化）
 - 【R20】不提供审计日志的存储与查阅（属 P-04）；本模块只在开关变化时调用审计写入器
+- 【R24】不承担邮件模板内容的校验、净化、渲染与回退（属 P-06 PRD §5.2/§5.4/§5.5）；本域只保证单例文档的存储与备份存活
+- 【R24】不建站点设置区域的通用配置框架/界面生成器：区域是后台导航的呈现分组（D-01 FR-10），设置项仍按单例文档逐个登记
 
 ### 1.3 决策记录（现有实现的关键取舍）
 
@@ -66,6 +72,14 @@
 - 冲突策略：同 owner 同名默认跳过并提示；`--force` 时 replaceOne 保留原 `_id` 与 createdAt（server/scripts/import-configurations.js:147-173）
 - 收尾：建 `ownerId+name` 唯一索引与 `updatedAt` 降序索引；输出 inserted/updated/skipped 统计；finally 关闭 Mongo 连接（server/scripts/import-configurations.js:175-183）
 
+### FR-3 【R24】邮件模板单例存储
+
+- 文档形如 `{_id: 'mail_templates', templates: { '<type>:<language>': {subject, html, updatedAt, updatedBy}, ... }, updatedAt}`；键集封闭（`password_reset`/`email_verify` × `zh-Hans`/`en`/`fr-CA` 六键，未知键在 P-06 校验层拒绝，本域不感知键语义）
+- **未编辑的键不存在**——「默认模板」只在 P-06 的代码里，数据库不存默认值副本（D127；文档被删即全部回默认，容错语义与注册开关被删回落 env 同款）
+- 时间字段用数值时间戳（epoch-ms）：沿 P-05 D74 教训，`app_settings` 经备份往返时无需进日期还原清单（备份的日期还原名单不含 app_settings——P-04 §5.6 只还原 `audit_logs`/`users` 的 Date 字段）
+- 读写通道挂 admin 路由（路径由 D3 按 API 规范定稿，`requireAuth`+`requireAdmin`，不加入 `GATE_EXEMPT`）；审计事件（`mail_template_updated`/`mail_template_reset`）由 P-06 写入点触发，本域不新增审计
+- 备份与还原随 `app_settings` 集合既有名单走，无需改备份脚本
+
 ## 4. 非功能需求（N1）
 
 - 设置读取路径在 `/api/auth/status` 每请求一次（并行 count + findOne），量级无压力
@@ -95,6 +109,7 @@
 | 对象名 | 分类 | 与上级关系 | 核心业务字段 | 关键枚举字段 | 备注 |
 |--------|------|-----------|------------|------------|------|
 | AppSetting·注册开关 | 值对象（单例文档） | — | registrationOpen / updatedAt / updatedBy | registrationOpen: true / false | 固定 `_id='registration'`；source(env/admin) 为读取时派生 |
+| 【R24】AppSetting·邮件模板集 | 值对象（单例文档） | — | templates（六键对象）、updatedAt | type: password_reset/email_verify；language: zh-Hans/en/fr-CA（键语义归 P-06，本域只管存储） | 固定 `_id='mail_templates'`；键不存在即默认模板；字段、生命周期与不变量见 P-06 PRD §7 与第二部分 |
 | 导入任务 | 子流程（运维脚本型） | 输入文件 + owner → 批量 Configuration | 见 FR-2 字段清单 | — | 一次性批处理，无持久化过程数据 |
 
 ### 6.3 子流程 I/O 契约
@@ -149,5 +164,6 @@
 
 | 版本 | 日期 | 更新说明 |
 |------|------|---------|
+| v1.2 | 2026-12-19 | 【R24】增量设计（站点设置区域与邮件模板存储）：新增 FR-3 邮件模板单例存储——`app_settings` 新增 `_id='mail_templates'` 单例文档（`templates` 一字段装六份自定义模板，未编辑键不存在即默认、数值时间戳、备份随集合名单走、读写挂 admin 路由）；存储语义归本域、内容校验/净化/渲染/回退归 P-06（P-06 PRD §5/§7，决策 D121/D127/D133）；登记站点设置区域（后台「站点设置」区域承载注册开关的管理面呈现，后续站点级设置也放这里——呈现分组，不新增存储形态与框架，用户裁定 D116/D122）；§1.1 范围、§1.2 做什么/不做什么、§6.2 领域对象清单同步。决策编号接续自 D124 |
 | v1.1 | 2026-11-24 | R20 增量设计：注册开关变更写审计事件 `registration_setting_changed`（仅实际变化时）；管理页显示最后修改人与时间及来源；N4 由「部分」转为通过 |
 | v1.0 | 2026-11-11 | 逆向归档初稿：按 D2 分册模板从现有实现（app_settings 单文档模式、import-configurations 脚本）归纳生成 |

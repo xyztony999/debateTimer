@@ -35,11 +35,16 @@ const TOTP_CHANNEL_VALUES = new Set(['self', 'forced_enrollment', 'admin', 'cli'
 // reset events narrow `channel` to this vocabulary, the totp_* events to the
 // one above.
 const PASSWORD_RESET_CHANNEL_VALUES = new Set(['admin', 'email', 'script']);
-// First binding vs. change of an email address (EP-IDENT-11, R23).
-const EMAIL_ACTION_VALUES = new Set(['bind', 'change']);
+// First binding vs. change of an email address, and (R24) a candidate created
+// together with a sign-up (EP-IDENT-11 third value `register`).
+const EMAIL_ACTION_VALUES = new Set(['bind', 'change', 'register']);
 // The only email form audit details may hold: first local-part character +
 // "***@" + a dotted domain. A full address must never reach the log (R23 D98).
 const MASKED_ADDRESS_RE = /^.\*\*\*@[^\s@]+\.[^\s@]+$/;
+// Mail template identity (R24, module P-06): the closed six-key set — detail
+// records the key, never the content (DA-12).
+const MAIL_TEMPLATE_TYPE_VALUES = new Set(['password_reset', 'email_verify']);
+const MAIL_TEMPLATE_LANGUAGE_VALUES = new Set(['zh-Hans', 'en', 'fr-CA']);
 // …versus where an agreement to the privacy notice was given.
 const CONSENT_CHANNEL_VALUES = new Set(['register', 'login_gate']);
 const UNPUBLISH_BY_VALUES = new Set(['owner', 'admin']);
@@ -70,6 +75,12 @@ const FIELD_VALIDATORS = {
     // the validator makes a full address un-storable in the first place.
     maskedAddress: (v) => typeof v === 'string' && MASKED_ADDRESS_RE.test(v),
     action: (v) => EMAIL_ACTION_VALUES.has(v),
+    // Mail template events (R24, P-06): the key parts and the trimmed lengths
+    // of the saved copy — the subject/body text itself is never stored (DA-12).
+    type: (v) => MAIL_TEMPLATE_TYPE_VALUES.has(v),
+    language: (v) => MAIL_TEMPLATE_LANGUAGE_VALUES.has(v),
+    subjectLength: isCount,
+    bodyLength: isCount,
     version: (v) => typeof v === 'string' && /^[0-9A-Za-z.-]{1,32}$/.test(v),
     attemptedUsername: (v) => typeof v === 'string' && ATTEMPTED_USERNAME_RE.test(v),
     rebind: (v) => typeof v === 'boolean',
@@ -130,11 +141,27 @@ export const AUDIT_DETAIL_KEYS = Object.freeze({
     password_reset_completed: ['channel'],
     email_bind_requested: ['action', 'maskedAddress'],
     email_bind_completed: ['action', 'maskedAddress'],
+    // Mail template management (R24, module P-06). Both are success-class: a
+    // save that fails validation writes neither storage nor an event, and a
+    // reset of an untouched key is an idempotent replay (DA-11). Only the key
+    // and the lengths are recorded — never the subject or the body (DA-12).
+    mail_template_updated: ['type', 'language', 'subjectLength', 'bodyLength'],
+    mail_template_reset: ['type', 'language'],
+    // The admin test send (R24 add-on D160~D163): a real outbound mail, so the
+    // outcome is a fact worth keeping whether it succeeded or not. Detail is
+    // the masked recipient only — no reason, no body (the redacted failure
+    // summary goes to the server log).
+    mail_test_sent: ['maskedAddress'],
 });
 
 export const AUDIT_EVENT_TYPES = Object.freeze(Object.keys(AUDIT_DETAIL_KEYS));
 
-const FAILURE_TYPES = new Set(['login_failed', 'totp_failed']);
+// Event types that may carry result:"failure" (P-04 AUDIT_FAILURE_TYPES).
+// mail_test_sent joined in R24 (D162): the test send is the first admin-
+// triggered governance action whose FAILURE is an expected, recorded outcome —
+// the whole point of the test is to expose a broken channel configuration.
+const FAILURE_TYPES = new Set(['login_failed', 'totp_failed', 'mail_test_sent']);
+export const AUDIT_FAILURE_TYPES = Object.freeze([...FAILURE_TYPES]);
 
 /** Event types a regular account may see in "my sign-in history". */
 export const AUDIT_SELF_TYPES = Object.freeze([
@@ -238,8 +265,13 @@ export function buildAuditEvent({
     if (!AUDIT_EVENT_TYPES.includes(type)) {
         throw new AuditShapeError(`Unknown audit event type: ${String(type)}`);
     }
-    const expected = FAILURE_TYPES.has(type) ? 'failure' : 'success';
-    if (result !== expected) {
+    // mail_test_sent (R24 D162) records whichever way the delivery ended —
+    // the test exists to expose a broken channel, so both outcomes are facts.
+    const resultOk = type === 'mail_test_sent'
+        ? result === 'success' || result === 'failure'
+        : result === (FAILURE_TYPES.has(type) ? 'failure' : 'success');
+    if (!resultOk) {
+        const expected = FAILURE_TYPES.has(type) ? 'failure' : 'success';
         throw new AuditShapeError(`Audit event ${type} must have result "${expected}"`);
     }
     if (detail === null || typeof detail !== 'object' || Array.isArray(detail)) {

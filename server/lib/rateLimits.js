@@ -108,3 +108,30 @@ export function createEmailBindRateLimiter(env = process.env) {
         max: positiveNumber(env.EMAIL_BIND_RATE_MAX, 5),
     });
 }
+
+/**
+ * POST /api/auth/register — second key for sign-ups that carry an email
+ * address (R24 D28): keyed by the NORMALISED ADDRESS (5 per hour by default),
+ * counted whether or not the address is taken, so one address cannot be
+ * flooded with verification mails through the registration form. Rides on
+ * top of the per-IP register limiter — either key hitting means 429.
+ */
+export function createRegisterEmailRateLimiter(env = process.env) {
+    return createKeyedRequestLimiter({
+        windowMs: positiveNumber(env.AUTH_REGISTER_EMAIL_RATE_WINDOW_MS, 3_600_000),
+        max: positiveNumber(env.AUTH_REGISTER_EMAIL_RATE_MAX, 5),
+    });
+}
+
+/**
+ * POST /api/admin/mail/test — per-ACCOUNT brake on test sends (R24 add-on
+ * D161, 5 per hour by default): every call is a real SMTP delivery. The key
+ * is the account, not the IP — the admin surface is signed in, and an
+ * account key survives network changes.
+ */
+export function createMailTestRateLimiter(env = process.env) {
+    return createKeyedRequestLimiter({
+        windowMs: positiveNumber(env.MAIL_TEST_RATE_WINDOW_MS, 3_600_000),
+        max: positiveNumber(env.MAIL_TEST_RATE_MAX, 5),
+    });
+}

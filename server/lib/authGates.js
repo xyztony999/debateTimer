@@ -53,11 +53,17 @@ const GATE_EXEMPT = [
     ['POST', /^\/auth\/totp\/recover$/],
     // (R23) The two password-recovery endpoints act on a token, never on the
     // caller's session — same (b) group as the other pre-login endpoints. The
-    // two email-binding endpoints are deliberately NOT listed: they are
-    // signed-in features and stay gated, so a binding request can never carry
+    // email-binding REQUEST endpoint is deliberately NOT listed: it is a
+    // signed-in feature and stays gated, so a binding request can never carry
     // an IP before the consent step is done (R23 D103).
     ['POST', /^\/auth\/password\/request-reset$/],
     ['POST', /^\/auth\/password\/reset$/],
+    // (R24 D29) EMAIL-VERIFY became single-factor — any browser may open the
+    // link. It acts on the account the TOKEN belongs to, never on the
+    // caller's session, exactly like the password reset above; the 24 h
+    // single-use high-entropy token is the whole proof. The request endpoint
+    // (with its password proof) keeps its gate.
+    ['POST', /^\/auth\/email\/verify$/],
 ];
 
 // The steps have a fixed order, and enrolment comes second: a binding

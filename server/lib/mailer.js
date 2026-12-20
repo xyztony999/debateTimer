@@ -1,21 +1,29 @@
 /**
- * Mail delivery for password recovery and email verification (round R23).
+ * Mail delivery for password recovery and email verification (rounds R23/R24).
  *
  * S-01 decides when to send, what to say and in which language; this module
- * only delivers over generic SMTP (P-06). "Configured" means BOTH SMTP_HOST
- * and SMTP_FROM are set — anything less is treated as not configured, and the
- * whole mail surface stays down rather than half-working (R23 D96, same
- * pattern as the missing TOTP master key). The probe result is cached per
- * process: the environment does not change while the server runs.
+ * delivers over generic SMTP (P-06). "Configured" means BOTH SMTP_HOST and
+ * SMTP_FROM are set AND PUBLIC_ORIGIN is a valid link origin — anything less
+ * is treated as not configured, and the whole mail surface stays down rather
+ * than half-working (R23 D96, same pattern as the missing TOTP master key).
+ * The probe result is cached per process: the environment does not change
+ * while the server runs.
  *
- * Plain text only (no HTML): lowers the injection surface and shows the link
- * as a raw URL the client can click (R23 §8.1). The copy below is the agreed
- * three-language wording of R23 §8.2/§8.3, verbatim. Mail bodies, links and
- * addresses are never logged: a delivery failure is logged as the event name
- * plus describeDeliveryError(error) — a fixed-shape summary that redacts
- * addresses, URLs and 64-hex tokens out of the message text (provider bounce
- * texts routinely echo the recipient address, and database errors echo the
- * duplicate key value, so the raw error object never reaches the log).
+ * Since R24 the subject and body come from the editable mail templates
+ * (mailTemplates.renderMailMessage): the message carries the sanitised HTML
+ * plus a plain-text alternative derived from it. When no template record is
+ * editable or rendering fails, the built-in default is used — whose derived
+ * plain text IS the registered R23 §8.2/§8.3 wording kept verbatim in
+ * resetMailMessage/verificationMailMessage below (they remain the copy
+ * source for the default templates and the derivation test baseline).
+ * Delivery never fails because a template did (P-06 B1).
+ *
+ * Mail bodies, links and addresses are never logged: a delivery failure is
+ * logged as the event name plus describeDeliveryError(error) — a fixed-shape
+ * summary that redacts addresses, URLs and 64-hex tokens out of the message
+ * text (provider bounce texts routinely echo the recipient address, and
+ * database errors echo the duplicate key value, so the raw error object
+ * never reaches the log).
  */
 import nodemailer from 'nodemailer';
 import {
@@ -24,6 +32,7 @@ import {
     buildTokenLink,
     publicLinkBase,
 } from './resetTokens.js';
+import { renderMailMessage } from './mailTemplates.js';
 
 const SUPPORTED_LANGS = Object.freeze(['en', 'fr-CA', 'zh-Hans']);
 
@@ -144,7 +153,9 @@ export function buildMailLink(origin, path, token) {
     return buildTokenLink(stripTrailingSlash(origin), path, token);
 }
 
-/** Message for the reset mail (R23 §8.2) in `lng`, with the link in place. */
+/** Message for the reset mail (R23 §8.2) in `lng`, with the link in place. Keep
+ * in sync with the default password_reset templates in mailTemplates.js — the
+ * derived plain text of those templates must equal this output word for word. */
 export function resetMailMessage(lng, link) {
     const lang = resolveMailLang(lng);
     if (lang === 'zh-Hans') {
@@ -265,19 +276,87 @@ export function verificationMailMessage(lng, link) {
 }
 
 /**
- * Sends the reset mail. The token exists in plain text only inside the
- * message; nothing is logged here. The optional `transport` lets tests
- * capture the envelope without touching SMTP.
+ * Sends the reset mail through the editable template (P-06 D140). The token
+ * exists in plain text only inside the link argument handed to the renderer;
+ * nothing is logged here. The optional `transport` lets tests capture the
+ * envelope without touching SMTP; `templates` is the app_settings collection
+ * (omit it to render straight from the built-in defaults).
  */
-export async function sendResetMail({ to, lng, token, origin }, { transport = createTransport(), env = process.env } = {}) {
+export async function sendResetMail({ to, lng, token, origin }, { transport = createTransport(), env = process.env, templates = null } = {}) {
     const link = buildMailLink(origin, RESET_LINK_PATH, token);
-    const { subject, text } = resetMailMessage(lng, link);
-    await transport.sendMail({ from: env.SMTP_FROM, to, subject, text });
+    const { subject, html, text } = await renderMailMessage('password_reset', lng, link, templates);
+    await transport.sendMail({ from: env.SMTP_FROM, to, subject, html, text });
 }
 
-/** Sends the verification mail (see sendResetMail). */
-export async function sendVerificationMail({ to, lng, token, origin }, { transport = createTransport(), env = process.env } = {}) {
+/** Sends the verification mail through the editable template (see sendResetMail). */
+export async function sendVerificationMail({ to, lng, token, origin }, { transport = createTransport(), env = process.env, templates = null } = {}) {
     const link = buildMailLink(origin, VERIFY_LINK_PATH, token);
-    const { subject, text } = verificationMailMessage(lng, link);
+    const { subject, html, text } = await renderMailMessage('email_verify', lng, link, templates);
+    await transport.sendMail({ from: env.SMTP_FROM, to, subject, html, text });
+}
+
+// --- Test mail (R24 add-on D160~D163) ----------------------------------------
+//
+// POST /api/admin/mail/test verifies the CHANNEL, not the templates: a broken
+// template must not mask a broken SMTP configuration, so this copy is fixed,
+// code-built, three-language and never stored or editable (D160). Plain text
+// only — layout is what the admin preview is for. The body carries the send
+// time and nothing else: no keys, no configuration values, no tokens.
+
+export function testMailMessage(lng, now = new Date()) {
+    const lang = resolveMailLang(lng);
+    const time = new Intl.DateTimeFormat(lang === 'zh-Hans' ? 'zh-Hans' : lang === 'fr-CA' ? 'fr-CA' : 'en', {
+        dateStyle: 'medium',
+        timeStyle: 'short',
+    }).format(now);
+    if (lang === 'zh-Hans') {
+        return {
+            subject: 'Debate Match Timer 测试邮件',
+            text: [
+                '这是一封测试邮件，由管理员在后台「邮件」区域发出。',
+                '',
+                `发信时间：${time}`,
+                '',
+                '如果你收到了它，说明邮件通道配置正确；模板邮件也会经同一通道投递。模板的排版请在后台预览中查看。',
+                '',
+                '—— Debate Match Timer',
+            ].join('\n'),
+        };
+    }
+    if (lang === 'fr-CA') {
+        return {
+            subject: 'Courriel de test Debate Match Timer',
+            text: [
+                'Ceci est un courriel de test envoyé par un administrateur depuis la zone d’administration.',
+                '',
+                `Envoyé le : ${time}`,
+                '',
+                'Si vous le recevez, le service de courriel est correctement configuré ; les courriels générés par les modèles passent par le même service. Consultez l’aperçu des modèles dans l’interface d’administration.',
+                '',
+                '—— Debate Match Timer',
+            ].join('\n'),
+        };
+    }
+    return {
+        subject: 'Debate Match Timer test email',
+        text: [
+            'This is a test email sent by an administrator from the admin area.',
+            '',
+            `Sent at: ${time}`,
+            '',
+            'If you received it, the mail channel is configured correctly; template emails go through the same channel. Check the template layout in the admin preview.',
+            '',
+            '—— Debate Match Timer',
+        ].join('\n'),
+    };
+}
+
+/**
+ * Sends the fixed test mail and WAITS for the SMTP result (the admin test
+ * endpoint exists to show it). Throws on delivery failure — the route turns
+ * that into `sent:false` plus a describeDeliveryError summary.
+ */
+export async function sendTestMail(to, lng, { transport = createTransport(), env = process.env, now = new Date() } = {}) {
+    const { subject, text } = testMailMessage(lng, now);
     await transport.sendMail({ from: env.SMTP_FROM, to, subject, text });
 }

@@ -1121,14 +1121,13 @@ describe('EMAIL-REQUEST-VERIFICATION — signed in, gated, password-proofed', ()
     });
 });
 
-describe('EMAIL-VERIFY — the session holder completes the candidate', () => {
-    test('a valid token promotes the candidate, refreshes the verified address and audits the completion', async () => {
+describe('EMAIL-VERIFY — single factor, the token names the account (R24 D29)', () => {
+    test('a valid token promotes the candidate, refreshes the verified address and audits the completion — no session needed', async () => {
         const w = await startWorld();
         try {
             const account = await w.seed({ username: 'own', pendingAddress: 'new@example.com', consented: true });
-            const { cookie } = await w.signIn(account);
             const res = await w.call('POST', '/api/auth/email/verify', {
-                cookie, body: { token: SEEDED_PENDING_TOKEN },
+                body: { token: SEEDED_PENDING_TOKEN },
             });
             expect(res.status).toBe(200);
             expect(await res.json()).toEqual({ success: true, data: { email: 'new@example.com', action: 'bind' } });
@@ -1202,7 +1201,12 @@ describe('EMAIL-VERIFY — the session holder completes the candidate', () => {
         }
     });
 
-    test('the verification link belongs to the account that requested it — another session cannot spend it', async () => {
+    test('the link acts on the account it belongs to — a browser signed in as someone else completes it just the same', async () => {
+        // R24 single factor (D29): the token was delivered to the candidate
+        // address, and that delivery is the whole proof. A caller holding a
+        // different account's session (an "already signed in elsewhere"
+        // reader) promotes the token's own account; the caller's account is
+        // untouched.
         const w = await startWorld();
         try {
             const requester = await w.seed({ username: 'requester', pendingAddress: 'mine@example.com', consented: true });
@@ -1213,9 +1217,14 @@ describe('EMAIL-VERIFY — the session holder completes the candidate', () => {
                 body: { token: SEEDED_PENDING_TOKEN },
                 ip: '198.51.100.66',
             });
-            expect(res.status).toBe(400); // the candidate hangs off the requester, not the caller
-            const still = await w.world.users.findOne({ _id: requester.id });
-            expect(still.emailPending).toBeDefined();
+            expect(res.status).toBe(200);
+            expect((await res.json()).data).toEqual({ email: 'mine@example.com', action: 'bind' });
+            const promoted = await w.world.users.findOne({ _id: requester.id });
+            expect(promoted.email.address).toBe('mine@example.com');
+            expect(promoted.emailPending).toBeUndefined();
+            const caller = await w.world.users.findOne({ _id: other.id });
+            expect(caller.email).toBeUndefined();
+            expect(caller.emailPending).toBeUndefined();
         } finally {
             w.stop();
         }
@@ -1272,6 +1281,380 @@ describe('EMAIL-VERIFY — the session holder completes the candidate', () => {
                 success: false, message: 'This email is already in use by another account', code: 'EMAIL_TAKEN',
             });
         } finally {
+            w.stop();
+        }
+    });
+});
+
+// ---------------------------------- REGISTER with an optional email (R24) --
+
+describe('REGISTER with an optional email (R24 D118/D142~D144)', () => {
+    // Sequential sign-ups in one world need the env switch: without a stored
+    // admin setting (and with ALLOW_REGISTRATION unset) only the first user
+    // can register. Saved/restored around each use so host env cannot leak.
+    const openRegistration = () => {
+        process.env.ALLOW_REGISTRATION = 'true';
+    };
+
+    test('without an email nothing changes: same response shape, no candidate, no mail', async () => {
+        const w = await startWorld();
+        try {
+            process.env.PUBLIC_ORIGIN = 'https://debatetimer.tonyxyz.com';
+            const res = await w.call('POST', '/api/auth/register', {
+                body: {
+                    username: 'plain_user',
+                    password: PASSWORD,
+                    agree: true,
+                    privacyVersion: PRIVACY_NOTICE_VERSION,
+                },
+            });
+            expect(res.status).toBe(201);
+            const body = await res.json();
+            // First account in a fresh world: admin, owing the 2FA enrolment
+            // step (the TOTP key is configured in this harness).
+            expect(body).toEqual({
+                success: true,
+                data: {
+                    status: 'ok', id: expect.any(String), username: 'plain_user',
+                    role: 'admin', pending: ['totp_enroll'],
+                },
+            });
+            const stored = await w.world.users.findOne({ username: 'plain_user' });
+            expect(stored.emailPending).toBeUndefined();
+            expect(stored.email).toBeUndefined();
+            expect(w.world.mailer.sent).toHaveLength(0);
+        } finally {
+            delete process.env.PUBLIC_ORIGIN;
+            w.stop();
+        }
+    });
+
+    test('with an email: candidate stored, session response unchanged, verification mail delivered after the response', async () => {
+        const w = await startWorld();
+        try {
+            process.env.PUBLIC_ORIGIN = 'https://debatetimer.tonyxyz.com';
+            const res = await w.call('POST', '/api/auth/register', {
+                body: {
+                    username: 'with_mail',
+                    password: PASSWORD,
+                    agree: true,
+                    privacyVersion: PRIVACY_NOTICE_VERSION,
+                    email: '  New@Example.Com ',
+                },
+            });
+            expect(res.status).toBe(201);
+            // The response does not grow email fields (D105 / R24); the shape
+            // is identical to the no-email response above.
+            const body = await res.json();
+            expect(body.data).toEqual({
+                status: 'ok', id: expect.any(String), username: 'with_mail',
+                role: 'admin', pending: ['totp_enroll'],
+            });
+
+            await settleDeliveries();
+            const mail = w.world.mailer.sent[0];
+            expect(mail).toMatchObject({ kind: 'verify', to: 'new@example.com', origin: 'https://debatetimer.tonyxyz.com' });
+            expect(mail.token).toMatch(/^[0-9a-f]{64}$/);
+
+            const stored = await w.world.users.findOne({ username: 'with_mail' });
+            expect(stored.emailPending.address).toBe('new@example.com');
+            expect(stored.emailPending.tokenHash).toBe(hashToken(mail.token));
+            expect(stored.emailPending.expiresAt.getTime() - stored.emailPending.requestedAt.getTime()).toBe(DAY_MS);
+            expect(stored.email).toBeUndefined(); // not verified yet
+
+            // The request event only exists after the delivery succeeded and
+            // names the sign-up source.
+            const events = await w.trail();
+            const requested = events.find((e) => e.type === 'email_bind_requested');
+            expect(requested).toBeDefined();
+            expect(requested.result).toBe('success');
+            expect(requested.detail).toEqual({ action: 'register', maskedAddress: 'n***@example.com' });
+            expect(requested.actorUserId).toEqual(stored._id);
+            // Neither the full address nor the plain token may appear anywhere.
+            expect(JSON.stringify(events)).not.toContain('new@example.com');
+            expect(JSON.stringify(events)).not.toContain(mail.token);
+        } finally {
+            delete process.env.PUBLIC_ORIGIN;
+            w.stop();
+        }
+    });
+
+    test('a failed delivery rolls nothing back: account stays, no request event', async () => {
+        const w = await startWorld();
+        try {
+            process.env.PUBLIC_ORIGIN = 'https://debatetimer.tonyxyz.com';
+            w.world.mailer.failNext = true;
+            const res = await w.call('POST', '/api/auth/register', {
+                body: {
+                    username: 'undelivered', password: PASSWORD, agree: true,
+                    privacyVersion: PRIVACY_NOTICE_VERSION, email: 'me@example.com',
+                },
+            });
+            expect(res.status).toBe(201);
+            await settleDeliveries();
+            const stored = await w.world.users.findOne({ username: 'undelivered' });
+            expect(stored.emailPending.address).toBe('me@example.com'); // candidate kept for a settings retry
+            expect(await w.world.auditLogs.countDocuments({ type: 'email_bind_requested' })).toBe(0);
+        } finally {
+            delete process.env.PUBLIC_ORIGIN;
+            w.stop();
+        }
+    });
+
+    test('with the mail channel off the field is ignored — no candidate, no mail, no error', async () => {
+        const w = await startWorld({ realMailer: true }); // no SMTP env: mailReady=false
+        try {
+            const res = await w.call('POST', '/api/auth/register', {
+                body: {
+                    username: 'offline', password: PASSWORD, agree: true,
+                    privacyVersion: PRIVACY_NOTICE_VERSION, email: 'ignored@example.com',
+                },
+            });
+            expect(res.status).toBe(201);
+            const stored = await w.world.users.findOne({ username: 'offline' });
+            expect(stored.emailPending).toBeUndefined();
+            const auditTypes = (await w.trail()).map((e) => e.type);
+            expect(auditTypes).toEqual(['registered', 'privacy_consented']);
+        } finally {
+            w.stop();
+        }
+    });
+
+    test('a malformed address answers 400 EMAIL_FORMAT and stores nothing', async () => {
+        const w = await startWorld();
+        try {
+            let suffix = 0;
+            for (const email of ['no-at-sign', 'two@@at@example.com']) {
+                suffix += 1;
+                const res = await w.call('POST', '/api/auth/register', {
+                    body: {
+                        username: `fmt_${suffix}`, password: PASSWORD, agree: true,
+                        privacyVersion: PRIVACY_NOTICE_VERSION, email,
+                    },
+                });
+                expect(res.status).toBe(400);
+                expect(await res.json()).toEqual({
+                    success: false, message: 'Please enter a valid email address', code: 'EMAIL_FORMAT',
+                });
+            }
+            expect(w.world.mailer.sent).toHaveLength(0);
+        } finally {
+            w.stop();
+        }
+    });
+
+    test('a VERIFIED address of another account answers 409 EMAIL_TAKEN; a pending candidate of another account does not block', async () => {
+        const w = await startWorld();
+        try {
+            process.env.PUBLIC_ORIGIN = 'https://debatetimer.tonyxyz.com';
+            openRegistration();
+            await w.seed({ username: 'owner', withEmail: 'bound@example.com' });
+            const taken = await w.call('POST', '/api/auth/register', {
+                body: {
+                    username: 'latecomer', password: PASSWORD, agree: true,
+                    privacyVersion: PRIVACY_NOTICE_VERSION, email: 'Bound@Example.com',
+                },
+            });
+            expect(taken.status).toBe(409);
+            expect(await taken.json()).toEqual({
+                success: false, message: 'This email is already in use', code: 'EMAIL_TAKEN',
+            });
+            expect(await w.world.users.findOne({ username: 'latecomer' })).toBeNull();
+
+            // Someone else's PENDING candidate blocks nobody: two accounts may
+            // hold the same candidate address, first verification wins (I14).
+            const first = await w.call('POST', '/api/auth/register', {
+                body: {
+                    username: 'racer_one', password: PASSWORD, agree: true,
+                    privacyVersion: PRIVACY_NOTICE_VERSION, email: 'race@example.com',
+                },
+            });
+            const second = await w.call('POST', '/api/auth/register', {
+                body: {
+                    username: 'racer_two', password: PASSWORD, agree: true,
+                    privacyVersion: PRIVACY_NOTICE_VERSION, email: 'race@example.com',
+                },
+            });
+            expect(first.status).toBe(201);
+            expect(second.status).toBe(201);
+            await settleDeliveries();
+            expect(w.world.mailer.sent.filter((m) => m.to === 'race@example.com')).toHaveLength(2);
+        } finally {
+            delete process.env.PUBLIC_ORIGIN;
+            delete process.env.ALLOW_REGISTRATION;
+            w.stop();
+        }
+    });
+
+    test('the per-address limit counts regardless of the outcome — the sixth request with one address answers 429', async () => {
+        const w = await startWorld();
+        try {
+            process.env.PUBLIC_ORIGIN = 'https://debatetimer.tonyxyz.com';
+            openRegistration();
+            const register = (username, email) => w.call('POST', '/api/auth/register', {
+                body: { username, password: PASSWORD, agree: true, privacyVersion: PRIVACY_NOTICE_VERSION, email },
+                ip: '198.51.100.50',
+            });
+            for (let index = 0; index < 5; index += 1) {
+                const res = await register(`bucket_${index}`, 'same@example.com');
+                expect(res.status).toBe(201);
+            }
+            const sixth = await register('bucket_5', 'same@example.com');
+            expect(sixth.status).toBe(429);
+            expect(sixth.headers.get('retry-after')).toEqual(expect.any(String));
+
+            // A different address keeps its own bucket.
+            const other = await register('other_bucket', 'other@example.com');
+            expect(other.status).toBe(201);
+        } finally {
+            delete process.env.PUBLIC_ORIGIN;
+            delete process.env.ALLOW_REGISTRATION;
+            w.stop();
+        }
+    });
+
+    test('the per-address limit runs before the toggle: requests while registration is closed still burn the bucket', async () => {
+        const w = await startWorld();
+        try {
+            process.env.PUBLIC_ORIGIN = 'https://debatetimer.tonyxyz.com';
+            // A stored admin "closed" setting governs once users exist.
+            await w.seed({ username: 'founder' });
+            await w.world.appSettings.insertOne({ _id: 'registration', registrationOpen: false });
+            let suffix = 0;
+            const register = () => {
+                suffix += 1;
+                return w.call('POST', '/api/auth/register', {
+                    body: {
+                        username: `closed_${suffix}`, password: PASSWORD, agree: true,
+                        privacyVersion: PRIVACY_NOTICE_VERSION, email: 'closed@example.com',
+                    },
+                });
+            };
+            for (let index = 0; index < 5; index += 1) {
+                const res = await register();
+                expect(res.status).toBe(403); // closed — but counted (R24 §9.1)
+            }
+            const sixth = await register();
+            expect(sixth.status).toBe(429);
+            // Not even a malformed address escapes: the key is the address,
+            // and counting happens before the format check ever runs.
+            const seventh = await w.call('POST', '/api/auth/register', {
+                body: {
+                    username: 'closed_7', password: PASSWORD, agree: true,
+                    privacyVersion: PRIVACY_NOTICE_VERSION, email: 'closed@example.com',
+                },
+            });
+            expect(seventh.status).toBe(429);
+        } finally {
+            delete process.env.PUBLIC_ORIGIN;
+            w.stop();
+        }
+    });
+});
+
+describe('EMAIL-VERIFY completes a sign-up candidate (R24)', () => {
+    test('the token from the sign-up mail completes anonymously and names the register source', async () => {
+        const w = await startWorld();
+        try {
+            process.env.PUBLIC_ORIGIN = 'https://debatetimer.tonyxyz.com';
+            const res = await w.call('POST', '/api/auth/register', {
+                body: {
+                    username: 'signup_verify', password: PASSWORD, agree: true,
+                    privacyVersion: PRIVACY_NOTICE_VERSION, email: 'verify.me@example.com',
+                },
+            });
+            expect(res.status).toBe(201);
+            await settleDeliveries();
+            const token = w.world.mailer.sent[0].token;
+
+            // No cookie at all — any browser may open the link (D29).
+            const done = await w.call('POST', '/api/auth/email/verify', { body: { token } });
+            expect(done.status).toBe(200);
+            expect((await done.json()).data).toEqual({ email: 'verify.me@example.com', action: 'register' });
+
+            const stored = await w.world.users.findOne({ username: 'signup_verify' });
+            expect(stored.email.address).toBe('verify.me@example.com');
+            expect(stored.emailPending).toBeUndefined();
+
+            const completed = (await w.trail()).find((e) => e.type === 'email_bind_completed');
+            expect(completed.detail).toEqual({ action: 'register', maskedAddress: 'v***@example.com' });
+            expect(completed.actorUserId).toEqual(stored._id);
+        } finally {
+            delete process.env.PUBLIC_ORIGIN;
+            w.stop();
+        }
+    });
+
+    test('a settings-origin candidate completes as "bind"; a change as "change"', async () => {
+        const w = await startWorld();
+        try {
+            const account = await w.seed({ username: 'settings_bind', pendingAddress: 'bind.me@example.com', consented: true });
+            const done = await w.call('POST', '/api/auth/email/verify', { body: { token: SEEDED_PENDING_TOKEN } });
+            expect(done.status).toBe(200);
+            expect((await done.json()).data.action).toBe('bind');
+
+            // The account now has a verified address; a new candidate completes as "change".
+            const token = 'b5c6d7e8'.repeat(8);
+            await w.world.users.updateOne({ _id: account.id }, {
+                $set: {
+                    emailPending: {
+                        address: 'change.me@example.com',
+                        tokenHash: hashToken(token),
+                        expiresAt: new Date(Date.now() + DAY_MS),
+                        requestedAt: new Date(),
+                    },
+                },
+            });
+            const change = await w.call('POST', '/api/auth/email/verify', { body: { token } });
+            expect(change.status).toBe(200);
+            expect((await change.json()).data.action).toBe('change');
+        } finally {
+            w.stop();
+        }
+    });
+
+    test('a candidate re-requested from the settings page completes as "bind", not "register"', async () => {
+        // The settings request overwrote the sign-up candidate and recorded
+        // its own `bind` request event, so the completion inherits the
+        // SETTINGS source, not the sign-up one.
+        const w = await startWorld();
+        try {
+            process.env.PUBLIC_ORIGIN = 'https://debatetimer.tonyxyz.com';
+            // A pre-seeded account keeps the registrant a plain user: the
+            // binding endpoint stays gated, and an admin still owing the 2FA
+            // enrolment would be refused with 403 GATE_REQUIRED (D23).
+            await w.seed({ username: 'founder' });
+            process.env.ALLOW_REGISTRATION = 'true';
+            const res = await w.call('POST', '/api/auth/register', {
+                body: {
+                    username: 'switch_source', password: PASSWORD, agree: true,
+                    privacyVersion: PRIVACY_NOTICE_VERSION, email: 'first@example.com',
+                },
+            });
+            expect(res.status).toBe(201);
+            await settleDeliveries();
+            // The sign-up response already carries the session cookie; the
+            // fresh session needs no extra password proof.
+            const cookie = res.headers.get('set-cookie').split(';')[0];
+
+            const rebind = await w.call('POST', '/api/auth/email/request-verification', {
+                cookie,
+                body: { address: 'second@example.com', password: PASSWORD },
+            });
+            expect(rebind.status).toBe(200);
+            await settleDeliveries();
+            const rebindToken = w.world.mailer.sent.at(-1).token;
+            expect(rebindToken).not.toBe(w.world.mailer.sent[0].token); // the old link died
+
+            const done = await w.call('POST', '/api/auth/email/verify', { body: { token: rebindToken } });
+            expect(done.status).toBe(200);
+            expect((await done.json()).data.action).toBe('bind');
+            const stored = await w.world.users.findOne({ username: 'switch_source' });
+            expect(stored.email.address).toBe('second@example.com');
+            expect(stored.emailPending).toBeUndefined();
+        } finally {
+            delete process.env.PUBLIC_ORIGIN;
+            delete process.env.ALLOW_REGISTRATION;
             w.stop();
         }
     });

@@ -118,6 +118,14 @@ async function start() {
         { 'passwordReset.tokenHash': 1 },
         { partialFilterExpression: { 'passwordReset.tokenHash': { $exists: true } } },
     );
+    // Same pattern for the email-verification token (R24 D146): EMAIL-VERIFY
+    // is anonymous and unthrottled and (since R24) locates the account by the
+    // candidate's token hash alone — no _id precondition, so this must be a
+    // seek too. Only accounts with an in-flight candidate carry the field.
+    await users.createIndex(
+        { 'emailPending.tokenHash': 1 },
+        { partialFilterExpression: { 'emailPending.tokenHash': { $exists: true } } },
+    );
     await sessions.createIndex({ tokenHash: 1 }, { unique: true });
     await sessions.createIndex({ expiresAt: 1 }, { expireAfterSeconds: 0 });
     await configurations.createIndex({ ownerId: 1, name: 1 }, { unique: true });
@@ -193,6 +201,7 @@ async function start() {
         sessions,
         configurations,
         appSettings,
+        announcements,
         sse,
         requireAuth,
         requireAdmin,

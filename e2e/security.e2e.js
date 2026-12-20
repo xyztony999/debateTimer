@@ -159,6 +159,11 @@ test('the words naming the notice inside the consent sentence open the notice to
     // The in-form link is separate from the one above the form.
     await expect(page.getByText(CONSENT_LABEL)).toBeVisible();
 
+    // W-7: the link reads as a link at rest — constant underline in primary
+    // colour, not body-coloured hover-only (walkthrough finding).
+    const inFormLink = page.getByRole('button', { name: 'Privacy Notice', exact: true });
+    await expect(inFormLink).toHaveClass(/MuiLink-underlineAlways/);
+
     await page.getByRole('button', { name: 'Privacy Notice', exact: true }).click();
     const dialog = page.getByRole('dialog');
     await expect(dialog.getByRole('heading', { name: 'Privacy Notice' })).toBeVisible();
@@ -652,9 +657,10 @@ test('the administrator binds an authenticator with a password proof, a scanned 
     await page.getByRole('checkbox', { name: 'I’ve saved my recovery codes' }).check();
     await done.click();
 
-    // The account is re-read: nothing owed, on to the admin page.
+    // The account is re-read: nothing owed, on to the admin page — which has
+    // been the read-only overview area since R24 (D151).
     await expect(page).toHaveURL(/\/admin$/);
-    await expect(page.getByText('Administration', { exact: true })).toBeVisible();
+    await expect(page.getByText('12 in total', { exact: true })).toBeVisible();
     // Never persisted client-side.
     expect(await page.evaluate(() => JSON.stringify({ ...localStorage, ...sessionStorage })))
         .not.toMatch(/JBSWY3DP|ABCDE-FGH23|s3cret-pw|e2eticket/);

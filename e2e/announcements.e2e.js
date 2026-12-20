@@ -34,14 +34,20 @@ function adminSession(page) {
     }));
 }
 
-function emptyAdminLists(page) {
-    return Promise.all([
-        page.route('**/api/admin/users', (route) => route.fulfill({ json: { success: true, data: [] } })),
-        page.route('**/api/admin/configurations', (route) => route.fulfill({ json: { success: true, data: [] } })),
-        page.route('**/api/admin/settings/registration', (route) => route.fulfill({
-            json: { success: true, data: { registrationOpen: false, source: 'env', envDefault: false, updatedAt: null, updatedBy: null } },
-        })),
-    ]);
+// R24: the announcement card is its own area at /admin/announcements, which
+// loads only the announcement endpoints (mockBaseApi carries the defaults
+// for the other areas). Spec-specific routes go in before the goto.
+async function prepareAnnouncementArea(page) {
+    await useLanguage(page);
+    await mockBaseApi(page);
+    await adminSession(page);
+}
+
+async function gotoAnnouncementArea(page) {
+    await page.goto('/admin/announcements');
+    // The AppBar title names the current area; the card header repeats the
+    // card's own name.
+    await expect(page.getByRole('heading', { level: 1, name: 'Announcements', exact: true })).toBeVisible();
 }
 
 // A `datetime-local` value a week out, in the local zone the form reads.
@@ -67,8 +73,9 @@ test('with nothing in force the signed-in pages stay clear, and the read happens
     await expect(page.getByRole('heading', { level: 1, name: 'Debate timer' })).toBeVisible();
     await expect(dismiss(page)).toHaveCount(0);
 
-    // A second page load asks again — but only once for it.
-    await page.goto('/settings');
+    // A second page load asks again — but only once for it. The account tab
+    // is where the section lives since R24 (FX-15a).
+    await page.goto('/settings/account');
     await expect(page.getByRole('heading', { level: 2, name: 'Account and security' })).toBeVisible();
     await expect(dismiss(page)).toHaveCount(0);
     expect(reads).toHaveLength(2);
@@ -192,10 +199,7 @@ test('the banner stays off the excluded surfaces and never asks there', async ({
 test('admin: the card publishes a notice and withdraws it, while the banner waits for a reload', async ({ page }) => {
     const publishBodies = [];
     let stored = null;
-    await useLanguage(page);
-    await mockBaseApi(page);
-    await adminSession(page);
-    await emptyAdminLists(page);
+    await prepareAnnouncementArea(page);
     await page.route('**/api/announce/announcement/detail', (route) =>
         route.fulfill({ json: stored
             ? { success: true, data: { announcement: { ...stored, autoOfflinePassed: false } } }
@@ -225,8 +229,7 @@ test('admin: the card publishes a notice and withdraws it, while the banner wait
         });
     });
 
-    await page.goto('/admin');
-    await expect(page.getByText('Administration', { exact: true })).toBeVisible();
+    await gotoAnnouncementArea(page);
     const card = page.locator('.MuiCard-root').filter({ has: page.getByText('Announcements', { exact: true }) });
     await expect(card.getByText('No announcement right now.')).toBeVisible();
     // A withdrawn notice would be the only reason these vanish; with none
@@ -282,14 +285,11 @@ test('admin: the card publishes a notice and withdraws it, while the banner wait
 });
 
 test('admin: the card says a failed publish instead of losing the typed notice', async ({ page }) => {
-    await useLanguage(page);
-    await mockBaseApi(page);
-    await adminSession(page);
-    await emptyAdminLists(page);
+    await prepareAnnouncementArea(page);
     await page.route('**/api/announce/announcement/publish', (route) =>
         route.fulfill({ status: 400, json: { success: false, message: 'Invalid announcement link' } }));
 
-    await page.goto('/admin');
+    await gotoAnnouncementArea(page);
     const card = page.locator('.MuiCard-root').filter({ has: page.getByText('Announcements', { exact: true }) });
     await expect(card.getByText('No announcement right now.')).toBeVisible();
     await card.getByLabel('Text', { exact: true }).fill(MAINTENANCE);
@@ -305,16 +305,13 @@ test('admin: the card says a failed publish instead of losing the typed notice',
 // 409 branch must show exactly the English entry — never the server's
 // 'Announcement withdrawn' sentence.
 test('admin: a save that lost the race says so in the interface language', async ({ page }) => {
-    await useLanguage(page);
-    await mockBaseApi(page);
-    await adminSession(page);
-    await emptyAdminLists(page);
+    await prepareAnnouncementArea(page);
     await page.route('**/api/announce/announcement/detail', (route) =>
         route.fulfill({ json: announcementDetail() }));
     await page.route('**/api/announce/announcement/update', (route) =>
         route.fulfill({ status: 409, json: { success: false, message: 'Announcement withdrawn' } }));
 
-    await page.goto('/admin');
+    await gotoAnnouncementArea(page);
     const card = page.locator('.MuiCard-root').filter({ has: page.getByText('Announcements', { exact: true }) });
     await expect(card.getByText('Live', { exact: true })).toBeVisible();
     // The detail mock carries the last audit event (W3); the operator line

@@ -3,11 +3,13 @@
 // branches are unit-tested directly (see auditView.test.js).
 
 /**
- * The audit event types in the seven groups of select-pool SP-12, in display
+ * The audit event types in the eight groups of select-pool SP-12, in display
  * order. The ids are the wire values of EP-AUDIT-01; the labels come from
  * i18n (`audit.eventGroup.<group>`, `audit.event.<type>`). R21 added the
  * `announce` group with the three notice events of module P-05; R23 added the
- * `recovery` group with the five password-recovery and email events.
+ * `recovery` group with the five password-recovery and email events; R24
+ * added the `mail` group with the two template events of module P-06 and the
+ * test send (EP-AUDIT-01 at 31 values).
  */
 export const AUDIT_EVENT_GROUPS = Object.freeze([
     {
@@ -31,6 +33,7 @@ export const AUDIT_EVENT_GROUPS = Object.freeze([
             'email_bind_requested', 'email_bind_completed',
         ],
     },
+    { id: 'mail', types: ['mail_template_updated', 'mail_template_reset', 'mail_test_sent'] },
     { id: 'audit', types: ['audit_scrubbed'] },
 ]);
 

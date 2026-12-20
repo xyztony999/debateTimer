@@ -136,3 +136,20 @@ export async function issuePasswordResetLink(userId) {
         return toServiceError(error, 'Issue password reset link');
     }
 }
+
+/**
+ * The overview area's one aggregate read (R24, D-01 A10): seven status items
+ * the server gathers live, read-only. Any source failing fails the whole
+ * answer with 500 — the area shows its retry, not half the numbers.
+ */
+export async function getOverviewSummary() {
+    try {
+        const { data, status } = await apiClient.get('/api/admin/overview/summary');
+        if (!data.success) {
+            return { success: false, message: data.message || `Request failed (${status})` };
+        }
+        return data;
+    } catch (error) {
+        return toServiceError(error, 'Get overview summary');
+    }
+}

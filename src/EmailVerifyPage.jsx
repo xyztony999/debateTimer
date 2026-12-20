@@ -1,5 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { Navigate, useNavigate, useSearchParams } from 'react-router-dom';
+import { useNavigate, useSearchParams } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import Alert from '@mui/material/Alert';
 import Button from '@mui/material/Button';
@@ -9,21 +9,22 @@ import Typography from '@mui/material/Typography';
 import MarkEmailReadOutlinedIcon from '@mui/icons-material/MarkEmailReadOutlined';
 import LinkOffOutlinedIcon from '@mui/icons-material/LinkOffOutlined';
 import AuthShell from './components/AuthShell';
-import { useFeedback } from './context/FeedbackContext';
 import { useAuth } from './context/AuthContext';
 import { authService } from './services/authService';
 import { classifyEmailVerifyFailure, isRecoveryToken } from './utils/recovery';
 
 /**
- * `/verify-email?token=…` (R23, S-01-account PageSpec §5.5) — where the link
- * in the verification email lands. The verify call runs by itself once: the
- * token in the URL proves the inbox, the session proves the account (both
- * are required by the endpoint).
+ * `/verify-email?token=…` (R24, password-recovery PageSpec §5.4) — where the
+ * link in the verification email lands. Since the endpoint went single-factor
+ * (the token in the URL is itself the proof of the inbox), the page never
+ * asks for a sign-in: the verify call runs by itself whether the visitor is
+ * signed out, or signed in as the same account or another one on this
+ * browser (FX-31b/31c). Opening the link on another device is a normal path,
+ * not a special case.
  *
- * The page decides its own session questions: without a session it says so
- * and hands over to the sign-in form with this page as the return address,
- * instead of the axios interceptor doing it (FX-186a). On success the account
- * is re-read so the settings page shows the verified address.
+ * Only what comes after the verification depends on the session: the card's
+ * button is "go to settings" for a signed-in visitor and "go to sign-in" for
+ * a signed-out one (FX-31e).
  */
 export default function EmailVerifyPage() {
     const { t } = useTranslation();
@@ -31,68 +32,68 @@ export default function EmailVerifyPage() {
     const [searchParams] = useSearchParams();
     const token = searchParams.get('token');
     const { user, loading, refresh } = useAuth();
-    const { notify } = useFeedback();
 
     // state: idle → running → done | invalid | taken | failed
     const [state, setState] = useState('idle');
     const [verifiedAddress, setVerifiedAddress] = useState('');
-    const [failure, setFailure] = useState(null);
-    // StrictMode mounts effects twice: the verify call must run once (FX-20c).
+    // StrictMode mounts effects twice: the first run wins, retries only
+    // happen through the explicit "try again" button (FX-31b/31g).
     const ranRef = useRef(false);
 
     const tokenValid = isRecoveryToken(token);
-    const goSettings = () => navigate('/settings');
+
+    // FX-31b: the call is anonymous — it goes out with or without a session,
+    // and it does not wait for the session probe either. The once-only marker
+    // is written by the effect (StrictMode's double mount) or by the retry
+    // button; the call itself never touches the marker.
+    const runVerify = async () => {
+        setState('running');
+        const result = await authService.verifyEmail(token);
+        const classified = result.success ? null : classifyEmailVerifyFailure(result);
+        if (result.success) {
+            setVerifiedAddress(String(result.data?.email ?? ''));
+            setState('done');
+            // A signed-in visitor's header is stale until /me is re-read; a
+            // signed-out one refreshes nothing.
+            refresh();
+            return;
+        }
+        if (classified.kind === 'invalidLink') {
+            setState('invalid');
+            return;
+        }
+        if (classified.kind === 'taken') {
+            setState('taken');
+            return;
+        }
+        setState('failed');
+    };
 
     useEffect(() => {
-        if (ranRef.current || !tokenValid || loading || !user) {
+        if (ranRef.current || !tokenValid) {
             return;
         }
         ranRef.current = true;
-        setState('running');
-        (async () => {
-            const result = await authService.verifyEmail(token);
-            if (result.success) {
-                setVerifiedAddress(String(result.data?.email ?? ''));
-                setState('done');
-                notify(t('account.email.bindDone'), { severity: 'success' });
-                refresh();
-                return;
-            }
-            const classified = classifyEmailVerifyFailure(result);
-            if (classified.kind === 'invalidLink') {
-                setState('invalid');
-                return;
-            }
-            if (classified.kind === 'taken') {
-                setState('taken');
-                return;
-            }
-            setFailure(classified.message);
-            setState('failed');
-        })();
-    }, [tokenValid, loading, user, token, notify, refresh, t]);
+        runVerify();
+    }, [runVerify, tokenValid]);
 
     if (!tokenValid) {
         // No well-formed token: there is nothing to verify, whoever you are
-        // (FX-20b) — the invalid card renders straight away.
-        return <InvalidLinkCard t={t} onGoSettings={goSettings} />;
-    }
-
-    if (!loading && !user) {
-        // The return address carries the token: after signing in the visitor
-        // comes back here and the verify call runs by itself (FX-20a).
-        const next = `/verify-email?token=${encodeURIComponent(token)}`;
+        // (FX-31a) — the invalid card renders straight away.
         return (
-            <React.Fragment>
-                <AuthShell maxWidth={420}>
-                    <Alert severity="info">{t('account.email.verify.loginFirst')}</Alert>
-                </AuthShell>
-                <Navigate to={`/login?next=${encodeURIComponent(next)}`} replace />
-            </React.Fragment>
+            <InvalidLinkCard
+                user={user}
+                loading={loading}
+                onGoSettings={() => navigate('/settings/account')}
+                onGoLogin={() => navigate('/login')}
+            />
         );
     }
 
-    if (loading || state === 'idle' || state === 'running') {
+    const goSettings = () => navigate('/settings/account');
+    const goLogin = () => navigate('/login');
+
+    if (state === 'running' || state === 'idle') {
         return (
             <AuthShell maxWidth={420}>
                 <LinearProgress aria-label={t('account.email.verify.title')} />
@@ -112,47 +113,89 @@ export default function EmailVerifyPage() {
                         <Typography variant="body1" sx={{ textAlign: 'center', lineHeight: 1.6 }}>
                             {t('account.email.verify.done', { address: verifiedAddress })}
                         </Typography>
+                        <Typography variant="body2" color="text.secondary" sx={{ textAlign: 'center', lineHeight: 1.6 }}>
+                            {t('account.email.verify.doneNote')}
+                        </Typography>
                     </Stack>
-                    <Button variant="contained" size="large" onClick={goSettings} sx={{ py: 1.25 }}>
-                        {t('account.email.verify.goSettings')}
-                    </Button>
+                    <NextStepButton user={user} loading={loading} onGoSettings={goSettings} onGoLogin={goLogin} />
                 </Stack>
             </AuthShell>
         );
     }
 
     if (state === 'invalid') {
-        return <InvalidLinkCard t={t} onGoSettings={goSettings} />;
+        return (
+            <InvalidLinkCard
+                user={user}
+                loading={loading}
+                onGoSettings={goSettings}
+                onGoLogin={goLogin}
+            />
+        );
     }
 
     if (state === 'taken') {
+        // Another account completed the same address first (FX-31f): the
+        // candidate stays on its account, and the account that just signed up
+        // is unaffected.
         return (
             <AuthShell maxWidth={420}>
                 <Stack spacing={2.5}>
                     <Alert severity="warning">{t('account.email.taken')}</Alert>
-                    <Button variant="contained" onClick={goSettings} sx={{ alignSelf: 'center' }}>
-                        {t('account.email.verify.goSettings')}
-                    </Button>
+                    <Typography variant="body2" color="text.secondary" sx={{ lineHeight: 1.6 }}>
+                        {t('account.email.verify.takenNote')}
+                    </Typography>
+                    <NextStepButton user={user} loading={loading} onGoSettings={goSettings} onGoLogin={goLogin} />
                 </Stack>
             </AuthShell>
         );
     }
 
-    // Anything else: the server's own wording, plus the way out.
+    // Network or server trouble (FX-31g): the token is not used up by a
+    // failed try, so the page can ask the same thing again.
     return (
         <AuthShell maxWidth={420}>
             <Stack spacing={2.5}>
-                <Alert severity="error">{failure || t('common.actionFailed')}</Alert>
-                <Button variant="contained" onClick={goSettings} sx={{ alignSelf: 'center' }}>
-                    {t('account.email.verify.goSettings')}
+                <Alert severity="error">{t('common.loadFailed')}</Alert>
+                <Button variant="contained" onClick={runVerify} sx={{ alignSelf: 'center' }}>
+                    {t('common.retry')}
                 </Button>
             </Stack>
         </AuthShell>
     );
 }
 
-/** The card a link that cannot be used at all gets (FX-20b, FX-20d). */
-function InvalidLinkCard({ t, onGoSettings }) {
+/**
+ * The card's one action, decided by the session (FX-31e): signed in — any
+ * account — goes to the settings page to see its own email state; signed out
+ * goes to sign-in. The branch waits for the boot's session probe so the
+ * button does not flip in front of the visitor.
+ */
+function NextStepButton({ user, loading, onGoSettings, onGoLogin }) {
+    const { t } = useTranslation();
+    if (loading) {
+        return null;
+    }
+    return user ? (
+        <Button variant="contained" size="large" onClick={onGoSettings} sx={{ py: 1.25 }}>
+            {t('account.email.verify.goSettings')}
+        </Button>
+    ) : (
+        <Button variant="contained" size="large" onClick={onGoLogin} sx={{ py: 1.25 }}>
+            {t('account.email.verify.goLogin')}
+        </Button>
+    );
+}
+
+/**
+ * The card a link that cannot be used gets (FX-31d). Invalid, expired and
+ * used links all say the one sentence; the small line underneath is always
+ * there — the server's answer does not tell a registration-sourced candidate
+ * from one started in the settings, and for a sign-up the one thing worth
+ * knowing is that the account itself exists and works.
+ */
+function InvalidLinkCard({ user, loading, onGoSettings, onGoLogin }) {
+    const { t } = useTranslation();
     return (
         <AuthShell maxWidth={420}>
             <Stack spacing={2.5}>
@@ -162,9 +205,10 @@ function InvalidLinkCard({ t, onGoSettings }) {
                         {t('account.email.verify.invalid')}
                     </Typography>
                 </Stack>
-                <Button variant="contained" onClick={onGoSettings} sx={{ alignSelf: 'center' }}>
-                    {t('account.email.verify.goSettings')}
-                </Button>
+                <Typography variant="body2" color="text.secondary" sx={{ lineHeight: 1.6 }}>
+                    {t('account.email.verify.invalidRegisterNote')}
+                </Typography>
+                <NextStepButton user={user} loading={loading} onGoSettings={onGoSettings} onGoLogin={onGoLogin} />
             </Stack>
         </AuthShell>
     );

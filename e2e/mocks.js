@@ -286,6 +286,8 @@ export const ADMIN_SELF = {
     totpEnabled: true,
     createdAt: Date.UTC(2026, 9, 31, 14, 17, 45),
     emailMasked: null,
+    emailStatus: 'unbound',
+    emailPendingMasked: null,
 };
 
 /** One more account, as GET /api/admin/users lists it. */
@@ -298,8 +300,137 @@ export function adminUser(overrides = {}) {
         totpEnabled: false,
         createdAt: Date.UTC(2026, 10, 1, 6, 13, 18),
         emailMasked: null,
+        emailStatus: 'unbound',
+        emailPendingMasked: null,
         ...overrides,
     };
+}
+
+// --- R24: the partitioned admin areas ----------------------------------------
+
+/**
+ * One registration-setting read (D-02 S1): the server default in force
+ * unless a spec overrides the fields.
+ */
+export function registrationSetting(overrides = {}) {
+    return {
+        registrationOpen: false,
+        source: 'env',
+        envDefault: false,
+        updatedAt: null,
+        updatedBy: null,
+        ...overrides,
+    };
+}
+
+/**
+ * GET /api/admin/overview/summary (D-01 A10): the seven live aggregates the
+ * overview area reads in one go. `mailReady: false` matches AUTH_STATUS, so
+ * the mail area shows its not-enabled banner unless a spec turns it on.
+ */
+export function overviewSummary(overrides = {}) {
+    return {
+        success: true,
+        data: {
+            userCount: 12,
+            newUsers7d: 2,
+            registration: registrationSetting({ source: 'env' }),
+            announcement: null,
+            mailReady: false,
+            selfTotp: { enabled: true },
+            recentAudit: {
+                items: [
+                    auditItem({ n: 2, type: 'login_succeeded', actor: { id: 'u1', username: ADMIN_SELF.username }, subject: null }),
+                    auditItem({ n: 1, type: 'registered', actor: { id: 'u3', username: 'carol' }, subject: { id: 'u3', username: 'carol' } }),
+                ],
+                total: 128,
+            },
+            ...overrides,
+        },
+    };
+}
+
+/** POST /api/admin/mail/test — the SMTP call went through (D161). */
+export const MAIL_TEST_SENT = { success: true, data: { sent: true } };
+
+/**
+ * POST /api/admin/mail/test — the SMTP call answered, and it refused: a
+ * readable, sanitized reason, no secrets (the mailer's describeDeliveryError
+ * shape).
+ */
+export function mailTestFailed(reason = '535 5.7.8 [address] the credentials were refused') {
+    return { success: true, data: { sent: false, reason } };
+}
+
+/** POST /api/admin/mail/test — the per-account rate limit answered 429. */
+export const MAIL_TEST_RATE_LIMITED = {
+    status: 429,
+    json: { success: false, message: 'Too many test emails' },
+    headers: { 'Retry-After': '300' },
+};
+
+// --- R24: the admin mail templates -------------------------------------------
+
+/** One template as MAIL-TPL-CURRENT lists it (P-06 API §4.4.3). */
+export function mailTemplate({ type = 'password_reset', language = 'zh-Hans', edited = false, subject, html, ...rest } = {}) {
+    const defaults = {
+        'password_reset': {
+            'zh-Hans': { subject: '重置你的 Debate Match Timer 密码', html: '<p>有人请求重置与这个邮箱关联的…</p><a href="{{link}}">设置新密码</a>' },
+            'en': { subject: 'Reset your Debate Match Timer password', html: '<p>Someone asked to reset…</p><a href="{{link}}">Choose a new password</a>' },
+            'fr-CA': { subject: 'Réinitialiser votre mot de passe Debate Match Timer', html: '<p>Quelqu’un a demandé…</p><a href="{{link}}">Choisir un nouveau mot de passe</a>' },
+        },
+        'email_verify': {
+            'zh-Hans': { subject: '确认你的 Debate Match Timer 邮箱', html: '<p>有人为这个邮箱关联的…</p><a href="{{link}}">完成验证</a>' },
+            'en': { subject: 'Confirm your Debate Match Timer email', html: '<p>Someone started email verification…</p><a href="{{link}}">Finish the verification</a>' },
+            'fr-CA': { subject: 'Confirmer votre adresse courriel Debate Match Timer', html: '<p>Quelqu’un a lancé la vérification…</p><a href="{{link}}">Terminer la vérification</a>' },
+        },
+    }[type][language];
+    const hasCustom = typeof subject === 'string' || typeof html === 'string';
+    const effective = hasCustom || edited
+        ? { subject: subject ?? defaults.subject, html: html ?? `<p>Custom body</p><a href="{{link}}">go</a>` }
+        : defaults;
+    return {
+        type,
+        language,
+        edited: edited || hasCustom,
+        subject: effective.subject,
+        html: effective.html,
+        updatedAt: (edited || hasCustom) ? Date.UTC(2026, 11, 19, 10, 30, 0) : null,
+        updatedBy: (edited || hasCustom) ? 'boss' : null,
+        defaultSubject: defaults.subject,
+        defaultHtml: defaults.html,
+        ...rest,
+    };
+}
+
+/**
+ * GET /api/admin/mail-templates/current — the six templates, fixed order,
+ * with the channel state alongside (the same judgment as STATUS mailReady).
+ */
+export function mailTemplatesCurrent({ mailReady = false, overrides = {} } = {}) {
+    const templates = [];
+    for (const type of ['password_reset', 'email_verify']) {
+        for (const language of ['zh-Hans', 'en', 'fr-CA']) {
+            templates.push(mailTemplate({ type, language, ...(overrides[`${type}:${language}`] ?? {}) }));
+        }
+    }
+    return { success: true, data: { mailReady, templates } };
+}
+
+/** POST /api/admin/mail-templates/save — echoes the stored, sanitized copy. */
+export function mailTemplateSaved({ type, language, subject, html }) {
+    return {
+        success: true,
+        data: mailTemplate({
+            type, language, edited: true, subject, html,
+            updatedAt: Date.UTC(2026, 11, 19, 11, 0, 0), updatedBy: 'boss',
+        }),
+    };
+}
+
+/** POST /api/admin/mail-templates/reset — the template is the default again. */
+export function mailTemplateReset({ type, language }) {
+    return { success: true, data: mailTemplate({ type, language, edited: false }) };
 }
 
 // --- R23: password recovery and the account's email --------------------------
@@ -375,6 +506,15 @@ export const EMAIL_TAKEN_409 = {
     json: { success: false, code: 'EMAIL_TAKEN', message: 'This email is already in use by another account' },
 };
 
+/**
+ * 409 EMAIL_TAKEN from REGISTER (R24 D27): the sign-up's own sentence — a
+ * verified address elsewhere — with both ways out named in the UI wording.
+ */
+export const REGISTER_EMAIL_TAKEN_409 = {
+    status: 409,
+    json: { success: false, code: 'EMAIL_TAKEN', message: 'This email is already in use' },
+};
+
 /** 503 EMAIL_UNAVAILABLE — the server has no SMTP. */
 export const EMAIL_UNAVAILABLE_503 = {
     status: 503,
@@ -410,6 +550,20 @@ export async function mockBaseApi(page) {
     await page.route('**/api/auth/totp/status', (route) => route.fulfill({ json: totpStatus() }));
     await page.route('**/api/audit/logs/list**', (route) => route.fulfill({ json: auditPage([]) }));
     await page.route('**/api/audit/logins/list**', (route) => route.fulfill({ json: auditPage([]) }));
+    // The admin areas (R24): every area reads only its own endpoint, and the
+    // defaults here keep a stray area visit from failing a spec — an
+    // overriding route registered later takes precedence.
+    await page.route('**/api/admin/users', (route) => route.fulfill({ json: { success: true, data: [] } }));
+    await page.route('**/api/admin/configurations', (route) => route.fulfill({ json: { success: true, data: [] } }));
+    await page.route('**/api/admin/settings/registration', (route) =>
+        route.fulfill({ json: { success: true, data: registrationSetting() } }));
+    await page.route('**/api/admin/overview/summary', (route) =>
+        route.fulfill({ json: overviewSummary() }));
+    await page.route('**/api/admin/mail/test', (route) => route.fulfill({ json: MAIL_TEST_SENT }));
+    // The mail area's six templates (R24): all defaults unless a spec says
+    // otherwise — an overriding route registered later takes precedence.
+    await page.route('**/api/admin/mail-templates/current', (route) =>
+        route.fulfill({ json: mailTemplatesCurrent() }));
     // The site announcement (R21): nothing in force unless a spec says
     // otherwise, so the banner stays hidden on every page.
     await page.route('**/api/announce/announcement/current', (route) =>

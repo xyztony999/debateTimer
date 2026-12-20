@@ -7,7 +7,9 @@ import { OfflineBanner } from './components/PwaBits';
 import AnnouncementBanner from './components/AnnouncementBanner';
 
 const TimerControlPage = lazy(() => import('./TimerControlPage'));
-const SettingsPage = lazy(() => import('./DebateSetting'));
+// The settings page is three tabs on three URLs (R24 D153); one component
+// stays mounted across the three so unsaved template edits survive a switch.
+const SettingsPage = lazy(() => import('./settings/SettingsPage'));
 const LoginPage = lazy(() => import('./LoginPage'));
 // Post-login steps (privacy notice, mandatory two-step setup). Its own guard:
 // no session → /login, nothing owed → the original destination.
@@ -18,7 +20,17 @@ const GatePage = lazy(() => import('./GatePage'));
 const PasswordRecoveryPage = lazy(() => import('./PasswordRecoveryPage'));
 const ResetPasswordPage = lazy(() => import('./ResetPasswordPage'));
 const EmailVerifyPage = lazy(() => import('./EmailVerifyPage'));
-const AdminPage = lazy(() => import('./AdminPage'));
+// The admin console is a left-nav shell with seven areas (R24 D151); the
+// layout route keeps the navigation mounted while the areas load their own
+// data — each area pulls only what it needs.
+const AdminLayout = lazy(() => import('./components/admin/AdminLayout'));
+const AdminOverviewArea = lazy(() => import('./components/admin/OverviewArea'));
+const AdminUsersArea = lazy(() => import('./components/admin/UsersArea'));
+const AdminTemplatesArea = lazy(() => import('./components/admin/TemplatesArea'));
+const AdminAnnouncementsArea = lazy(() => import('./components/admin/AnnouncementsArea'));
+const AdminMailArea = lazy(() => import('./components/admin/MailArea'));
+const AdminAuditArea = lazy(() => import('./components/admin/AuditArea'));
+const AdminSettingsArea = lazy(() => import('./components/admin/SettingsArea'));
 const TimerDisplayPage = lazy(() => import('./TimerDisplayPage'));
 const RecordsPage = lazy(() => import('./RecordsPage'));
 const RecordDetailPage = lazy(() => import('./RecordDetailPage'));
@@ -59,6 +71,22 @@ function App() {
                                 )}
                             />
                             <Route
+                                path="/settings/timer"
+                                element={(
+                                    <ProtectedRoute>
+                                        <SettingsPage />
+                                    </ProtectedRoute>
+                                )}
+                            />
+                            <Route
+                                path="/settings/account"
+                                element={(
+                                    <ProtectedRoute>
+                                        <SettingsPage />
+                                    </ProtectedRoute>
+                                )}
+                            />
+                            <Route
                                 path="/records"
                                 element={(
                                     <ProtectedRoute>
@@ -74,14 +102,24 @@ function App() {
                                     </ProtectedRoute>
                                 )}
                             />
+                            {/* /admin is the overview area itself, in place — old
+                                links land there without a redirect (D151). */}
                             <Route
                                 path="/admin"
                                 element={(
                                     <ProtectedRoute adminOnly>
-                                        <AdminPage />
+                                        <AdminLayout />
                                     </ProtectedRoute>
                                 )}
-                            />
+                            >
+                                <Route index element={<AdminOverviewArea />} />
+                                <Route path="users" element={<AdminUsersArea />} />
+                                <Route path="templates" element={<AdminTemplatesArea />} />
+                                <Route path="announcements" element={<AdminAnnouncementsArea />} />
+                                <Route path="mail" element={<AdminMailArea />} />
+                                <Route path="audit" element={<AdminAuditArea />} />
+                                <Route path="settings" element={<AdminSettingsArea />} />
+                            </Route>
                             <Route path="*" element={<StatusPage variant="notFound" />} />
                         </Routes>
                     </Suspense>

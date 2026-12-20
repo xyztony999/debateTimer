@@ -112,7 +112,6 @@
         "confirmTitle": "Veuillez confirmer",
         "toolbar": "Barre de réglages",
         "pageTitle": "Réglages du chronomètre de débat",
-        "pageSubtitle": "Personnalisez les phases, durées et modes du chronomètre",
         "templateTitle": "Modèles",
         "templateDesc": "Créer, changer ou supprimer des modèles de débat",
         "templateCurrent": "Modèle actuel",
@@ -215,7 +214,14 @@
         "pidStation_interchange": "Correspondance",
         "pidStation_normal": "Normale",
         "pidMarker": "Repère de la phase active (premier = train par défaut)",
-        "pidLineColor": "Couleur de la ligne (premier = bleu par défaut)"
+        "pidLineColor": "Couleur de la ligne (premier = bleu par défaut)",
+        "tabTemplates": "Modèles de débat",
+        "tabTimer": "Réglages du chronomètre",
+        "tabAccount": "Compte et sécurité",
+        "unsavedTitle": "Modifications non enregistrées",
+        "unsavedBody": "L’onglet Modèles de débat comporte des modifications non enregistrées ; quitter les perdra.",
+        "unsavedLeave": "Quitter et abandonner",
+        "unsavedStay": "Rester sur la page"
     },
     "auth": {
         "loginTitle": "Connexion",
@@ -235,6 +241,7 @@
         "haveAccount": "Déjà un compte ? Se connecter",
         "needAccount": "Besoin d’un compte ? S’inscrire",
         "registrationClosed": "L’inscription publique est actuellement fermée. Demandez à un administrateur de créer un compte pour vous.",
+        "emailFormatError": "L’adresse courriel semble incorrecte — vérifiez-la et réessayez.",
         "privacyNoticeLine": "Pour protéger les comptes, nous consignons l’heure et l’adresse IP source de chaque tentative de connexion.",
         "privacyNoticeLink": "Avis de confidentialité",
         "privacyConsent": "J’ai lu et j’accepte l’avis de confidentialité",
@@ -262,7 +269,11 @@
             "tooMany_one": "Trop de tentatives. Reconnectez-vous dans 1 minute.",
             "expired": "La vérification a expiré. Reconnectez-vous."
         },
-        "forgotPassword": "Mot de passe oublié ?"
+        "forgotPassword": "Mot de passe oublié ?",
+        "emailOptional": "Courriel (facultatif)",
+        "emailHint": "Si vous en ajoutez un, un courriel de vérification sera envoyé ; votre compte fonctionne normalement avant la vérification.",
+        "emailTakenError": "Ce courriel est déjà utilisé. Choisissez-en un autre, ou laissez le champ vide pour continuer.",
+        "emailSentHint": "Un courriel de vérification a été envoyé à {{email}}. Votre compte fonctionne normalement avant la vérification ; ensuite, vous pourrez récupérer votre mot de passe par courriel."
     },
     "admin": {
         "title": "Administration",
@@ -270,8 +281,10 @@
         "subtitle": "Gérer les utilisateurs et tous les modèles.",
         "usersTitle": "Utilisateurs",
         "usersDesc": "Créer des comptes, les désactiver ou changer les rôles",
+        "usersEmpty": "Aucun compte pour l’instant.",
         "templatesTitle": "Tous les modèles",
         "templatesDesc": "Voir, modifier ou supprimer les modèles de chaque compte",
+        "templatesEmpty": "Aucun modèle de débat pour l’instant.",
         "role": "Rôle",
         "roleUser": "Utilisateur",
         "roleAdmin": "Admin",
@@ -355,7 +368,7 @@
         "announceTimePublished": "Publiée le {{time}}",
         "announceTimeUpdated": "modifiée le {{time}}",
         "announceTimeOffline": "retrait auto {{time}}",
-        "email": "Courriel",
+        "email": "État du courriel",
         "resetPassword": "Réinitialiser le mot de passe",
         "confirmResetPassword": "Un lien de réinitialisation à usage unique valable 24 h sera créé pour {{name}} ; tout lien précédent devient invalide. Émettre ?",
         "resetLinkTitle": "Lien de réinitialisation créé",
@@ -363,7 +376,74 @@
         "resetLinkCopy": "Copier le lien",
         "resetLinkCopied": "Copié",
         "resetLinkDone": "Terminer",
-        "resetPasswordDone": "Lien de réinitialisation émis pour {{name}}"
+        "resetPasswordDone": "Lien de réinitialisation émis pour {{name}}",
+        "nav": {
+            "overview": "Aperçu",
+            "users": "Utilisateurs",
+            "templates": "Modèles",
+            "announcements": "Annonces",
+            "mail": "Courriel",
+            "audit": "Journal d’audit",
+            "settings": "Paramètres du site",
+            "openMenu": "Ouvrir le menu de navigation"
+        },
+        "overview": {
+            "userCount": "{{count}} au total",
+            "registration": "Paramètre d’inscription",
+            "currentAnnouncement": "Annonce actuelle",
+            "newUsers7d": "{{count}} nouveaux ces 7 derniers jours",
+            "regChangedBy": "Défini par {{name}} le {{time}}",
+            "noAnnouncement": "Aucune annonce pour l’instant",
+            "selfNote": "Compte actuel",
+            "recentAudit": "Activité récente",
+            "viewAllAudit": "Tout afficher",
+            "quickLinks": "Accès rapides"
+        },
+        "mail": {
+            "channel": "Canal courriel",
+            "channelOn": "Activé",
+            "channelOff": "Non activé",
+            "channelOffBanner": "Le courriel n’est pas encore activé : une fois le service configuré sur le serveur, les modèles modifiés ici s’appliqueront automatiquement.",
+            "channelOffHint": "Pour l’activer, configurez le service de courriel en suivant le guide de déploiement.",
+            "recoveryTitle": "À propos de la récupération du mot de passe",
+            "recoveryBody": "La récupération a deux voies : un administrateur peut émettre un lien de réinitialisation à usage unique depuis la page Utilisateurs, disponible à tout moment ; une fois un courriel vérifié associé au compte, il est aussi possible de demander un courriel de réinitialisation depuis la page de connexion — cette voie nécessite l’activation du courriel.",
+            "test": {
+                "addressLabel": "Adresse du destinataire",
+                "send": "Envoyer un courriel de test",
+                "sending": "Envoi…",
+                "success": "Courriel de test envoyé à {{address}} — vérifiez la boîte de réception.",
+                "failed": "Échec du courriel de test : {{reason}}",
+                "tooMany": "Trop de tentatives — réessayez dans {{minutes}} minutes.",
+                "hint": "Envoie un vrai courriel de test à cette adresse avec la configuration actuelle."
+            },
+            "typeReset": "Courriel de réinitialisation",
+            "typeVerify": "Courriel de vérification",
+            "unchanged": "Non modifié",
+            "edited": "Modifié",
+            "editedBy": "Modifié par {{name}} le {{time}}",
+            "editTitle": "Modifier {{type}} · {{language}}",
+            "backToList": "Retour à la liste",
+            "subjectLabel": "Objet",
+            "htmlLabel": "Corps HTML",
+            "placeholderHint": "Paramètre disponible : {{link}} — emplacement du lien du courriel, au moins une fois.",
+            "placeholderPreview": "{{link}} — le lien du courriel apparaîtra ici",
+            "missingLink": "Le corps ne contient pas de paramètre {{link}} — le lien à usage unique n’aurait pas d’emplacement. Écrivez {{link}} au moins une fois dans le corps.",
+            "sanitized": "Contenu dangereux supprimé (balises de script, par exemple). L’aperçu et le résultat enregistré constituent le courriel final.",
+            "saved": "Enregistré. S’appliquera au prochain courriel envoyé.",
+            "reset": "Rétablir par défaut",
+            "resetConfirm": "Ceci abandonne le contenu personnalisé et restaure le texte par défaut. Continuer ?",
+            "resetDone": "Rétabli par défaut.",
+            "save": "Enregistrer",
+            "previewTab": "Aperçu",
+            "sourceTab": "Source",
+            "unsavedTitle": "Modifications non enregistrées",
+            "unsavedBody": "Ce modèle comporte des modifications non enregistrées ; quitter les perdra.",
+            "unsavedLeave": "Quitter et abandonner",
+            "unsavedStay": "Rester sur la page"
+        },
+        "emailStatusUnbound": "Aucun",
+        "emailStatusPending": "En attente de vérification",
+        "emailStatusVerified": "Vérifié"
     },
     "privacy": {
         "gate": {
@@ -433,7 +513,7 @@
         },
         "email": {
             "cardTitle": "Courriel",
-            "cardDesc": "Un courriel vérifié vous permet de réinitialiser un mot de passe oublié vous-même. Il ne sert qu’à la récupération de compte.",
+            "cardDesc": "Un courriel vérifié vous permet de réinitialiser un mot de passe oublié vous-même. Il ne sert qu’à la récupération de compte. Vous pouvez aussi en ajouter un à l’inscription (facultatif) ; le compte fonctionne normalement tant qu’il n’est pas vérifié.",
             "none": "Aucun",
             "addressLabel": "Adresse courriel",
             "bind": "Ajouter le courriel",
@@ -455,8 +535,11 @@
                 "title": "Vérifier le courriel",
                 "done": "Courriel vérifié : {{address}}",
                 "invalid": "Ce lien est invalide ou expiré. Demandez un nouveau courriel de vérification depuis les paramètres.",
-                "loginFirst": "Connectez-vous d’abord ; la vérification se poursuivra automatiquement.",
-                "goSettings": "Aller aux paramètres"
+                "goSettings": "Aller aux paramètres",
+                "doneNote": "Vous pouvez désormais récupérer votre mot de passe avec ce courriel.",
+                "invalidRegisterNote": "L’inscription a réussi et le compte fonctionne normalement ; pour récupérer par courriel plus tard, connectez-vous et renvoyez un courriel de vérification depuis les paramètres.",
+                "goLogin": "Aller à la connexion",
+                "takenNote": "La vérification n’a pas abouti. Si vous venez de vous inscrire, le compte n’est pas concerné."
             },
             "invalid": "Saisissez une adresse courriel valide."
         }
@@ -508,7 +591,10 @@
             "password_reset_email_requested": "Courriel de réinitialisation demandé",
             "password_reset_completed": "Mot de passe réinitialisé",
             "email_bind_requested": "Vérification du courriel demandée",
-            "email_bind_completed": "Courriel vérifié"
+            "email_bind_completed": "Courriel vérifié",
+            "mail_template_updated": "Modèle de courriel modifié",
+            "mail_template_reset": "Modèle de courriel rétabli par défaut",
+            "mail_test_sent": "Courriel de test envoyé"
         },
         "eventGroup": {
             "auth": "Connexion et deux étapes",
@@ -517,7 +603,8 @@
             "content": "Paramètres et contenu",
             "announce": "Annonces",
             "audit": "Audit",
-            "recovery": "Récupération et courriel"
+            "recovery": "Récupération et courriel",
+            "mail": "Courriel"
         },
         "detail": {
             "role": "Rôle",

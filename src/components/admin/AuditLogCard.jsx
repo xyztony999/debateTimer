@@ -22,6 +22,8 @@ import TableHead from '@mui/material/TableHead';
 import TableRow from '@mui/material/TableRow';
 import TextField from '@mui/material/TextField';
 import Typography from '@mui/material/Typography';
+import useMediaQuery from '@mui/material/useMediaQuery';
+import { useTheme } from '@mui/material/styles';
 import ExpandLessIcon from '@mui/icons-material/ExpandLess';
 import ExpandMoreIcon from '@mui/icons-material/ExpandMore';
 import { auditService } from '../../services/auditService';
@@ -76,6 +78,12 @@ function UserName({ account, t }) {
  */
 export default function AuditLogCard() {
     const { t, i18n } = useTranslation();
+    const theme = useTheme();
+    // Only the layout for the actual viewport is rendered (MailArea's
+    // isWide pattern) — no hidden duplicate in the DOM for locators to trip
+    // on, and no scrollable table under 900px (走查 W: 768 measured ~700px
+    // of content against a 688px card).
+    const isWide = useMediaQuery(theme.breakpoints.up('md'));
     const [draft, setDraft] = useState(EMPTY_FILTERS);
     const [data, setData] = useState(null); // { items, total }
     const [page, setPage] = useState(1);
@@ -195,93 +203,164 @@ export default function AuditLogCard() {
     } else if (state === 'range') {
         listing = <Alert severity="error">{t('admin.auditRangeError')}</Alert>;
     } else {
+        // One entry's seven values + its detail entries, shared by the
+        // ledger table (md+) and the stacked per-entry cards (<900px, the
+        // users ledger's pattern): one source of truth for the wording.
+        const auditValues = (item) => ({
+            full: formatDateTime(item.at, i18n.language, 'full'),
+            time: formatDateTime(item.at, i18n.language) ?? DASH,
+            event: t(`audit.event.${item.type}`, { defaultValue: String(item.type ?? '') }),
+            anonymized: item.anonymized,
+            result: t(`audit.result.${item.result}`, { defaultValue: String(item.result ?? '') }),
+            ip: item.ip
+                ? <Box component="span" sx={MONO}>{item.ip}</Box>
+                : DASH,
+            entries: detailEntries(item.type, item.detail),
+        });
+        const renderEntries = (entries) => (
+            <Stack spacing={0.5}>
+                {entries.map((entry) => (
+                    <Typography key={entry.key} variant="body2">
+                        <Typography component="span" variant="body2" color="text.secondary">
+                            {t(`audit.detail.${entry.key}`, { defaultValue: entry.key })}
+                            {': '}
+                        </Typography>
+                        <Box component="span" sx={MONO}>
+                            {detailText(entry.kind, entry.raw, t)}
+                        </Box>
+                    </Typography>
+                ))}
+            </Stack>
+        );
+        const expandButton = (id, entries, isOpen) => (
+            <IconButton
+                size="small"
+                aria-label={t('admin.auditDetail')}
+                aria-expanded={isOpen}
+                disabled={entries.length === 0}
+                onClick={() => toggleExpanded(id)}
+            >
+                {isOpen ? <ExpandLessIcon fontSize="small" /> : <ExpandMoreIcon fontSize="small" />}
+            </IconButton>
+        );
         listing = (
             <React.Fragment>
-                <Box sx={{ overflowX: 'auto', opacity: busy ? 0.5 : 1 }} aria-busy={busy}>
-                    <Table size="small" sx={{ whiteSpace: 'nowrap' }}>
-                        <TableHead>
-                            <TableRow>
-                                <TableCell>{t('account.logins.time')}</TableCell>
-                                <TableCell>{t('account.logins.event')}</TableCell>
-                                <TableCell>{t('account.logins.result')}</TableCell>
-                                <TableCell>{t('admin.auditColActor')}</TableCell>
-                                <TableCell>{t('admin.auditColSubject')}</TableCell>
-                                <TableCell>{t('admin.auditColIp')}</TableCell>
-                                <TableCell>{t('admin.auditDetail')}</TableCell>
-                            </TableRow>
-                        </TableHead>
-                        <TableBody>
-                            {items.length === 0
-                                ? (
+                {items.length === 0 ? (
+                    // The empty sentence is said once, at every width — the
+                    // strict single-match the e2e relies on.
+                    <Box sx={{ opacity: busy ? 0.5 : 1 }} aria-busy={busy}>
+                        <Typography variant="body2" color="text.secondary" sx={{ py: 1 }}>
+                            {t('admin.auditEmpty')}
+                        </Typography>
+                    </Box>
+                ) : isWide ? (
+                    /* Ledger table from md (≈900px, the admin skeleton's
+                        own compact breakpoint) up: the seven columns
+                        measured ~700px of content, wider than the 688px
+                        card at 768 — below md the same entries fold into
+                        stacked cards instead of an inner scroll. */
+                    <Box
+                        sx={{ overflowX: 'auto', opacity: busy ? 0.5 : 1 }}
+                        aria-busy={busy}
+                    >
+                            <Table size="small" sx={{ whiteSpace: 'nowrap' }}>
+                                <TableHead>
                                     <TableRow>
-                                        <TableCell colSpan={COLUMN_COUNT}>{t('admin.auditEmpty')}</TableCell>
+                                        <TableCell>{t('account.logins.time')}</TableCell>
+                                        <TableCell>{t('account.logins.event')}</TableCell>
+                                        <TableCell>{t('account.logins.result')}</TableCell>
+                                        <TableCell>{t('admin.auditColActor')}</TableCell>
+                                        <TableCell>{t('admin.auditColSubject')}</TableCell>
+                                        <TableCell>{t('admin.auditColIp')}</TableCell>
+                                        <TableCell>{t('admin.auditDetail')}</TableCell>
                                     </TableRow>
-                                )
-                                : items.map((item) => {
-                                    const isOpen = expanded.has(item.id);
-                                    const entries = detailEntries(item.type, item.detail);
-                                    const full = formatDateTime(item.at, i18n.language, 'full');
-                                    return (
-                                        <React.Fragment key={item.id}>
-                                            <TableRow>
-                                                <TableCell title={full ?? undefined}>
-                                                    {formatDateTime(item.at, i18n.language) ?? DASH}
-                                                </TableCell>
-                                                <TableCell>
-                                                    {t(`audit.event.${item.type}`, { defaultValue: String(item.type ?? '') })}
-                                                    {item.anonymized
-                                                        ? <Chip size="small" variant="outlined" label={t('admin.auditAnonymized')} sx={{ ml: 1 }} />
-                                                        : null}
-                                                </TableCell>
-                                                <TableCell>
-                                                    {t(`audit.result.${item.result}`, { defaultValue: String(item.result ?? '') })}
-                                                </TableCell>
-                                                <TableCell><UserName account={item.actor} /></TableCell>
-                                                <TableCell><UserName account={item.subject} /></TableCell>
-                                                <TableCell>
-                                                    {item.ip
-                                                        ? <Box component="span" sx={MONO}>{item.ip}</Box>
-                                                        : DASH}
-                                                </TableCell>
-                                                <TableCell>
-                                                    <IconButton
-                                                        size="small"
-                                                        aria-label={t('admin.auditDetail')}
-                                                        aria-expanded={isOpen}
-                                                        disabled={entries.length === 0}
-                                                        onClick={() => toggleExpanded(item.id)}
-                                                    >
-                                                        {isOpen ? <ExpandLessIcon fontSize="small" /> : <ExpandMoreIcon fontSize="small" />}
-                                                    </IconButton>
-                                                </TableCell>
-                                            </TableRow>
-                                            {isOpen
-                                                ? (
-                                                    <TableRow>
-                                                        <TableCell colSpan={COLUMN_COUNT} sx={{ py: 1.5, whiteSpace: 'normal' }}>
-                                                            <Stack spacing={0.5}>
-                                                                {entries.map((entry) => (
-                                                                    <Typography key={entry.key} variant="body2">
-                                                                        <Typography component="span" variant="body2" color="text.secondary">
-                                                                            {t(`audit.detail.${entry.key}`, { defaultValue: entry.key })}
-                                                                            {': '}
-                                                                        </Typography>
-                                                                        <Box component="span" sx={MONO}>
-                                                                            {detailText(entry.kind, entry.raw, t)}
-                                                                        </Box>
-                                                                    </Typography>
-                                                                ))}
-                                                            </Stack>
-                                                        </TableCell>
-                                                    </TableRow>
-                                                )
-                                                : null}
-                                        </React.Fragment>
-                                    );
-                                })}
-                        </TableBody>
-                    </Table>
+                                </TableHead>
+                                <TableBody>
+                                    {items.map((item) => {
+                                        const isOpen = expanded.has(item.id);
+                                        const v = auditValues(item);
+                                        return (
+                                            <React.Fragment key={item.id}>
+                                                <TableRow>
+                                                    <TableCell title={v.full ?? undefined}>{v.time}</TableCell>
+                                                    <TableCell>
+                                                        {v.event}
+                                                        {v.anonymized
+                                                            ? <Chip size="small" variant="outlined" label={t('admin.auditAnonymized')} sx={{ ml: 1 }} />
+                                                            : null}
+                                                    </TableCell>
+                                                    <TableCell>{v.result}</TableCell>
+                                                    <TableCell><UserName account={item.actor} /></TableCell>
+                                                    <TableCell><UserName account={item.subject} /></TableCell>
+                                                    <TableCell>{v.ip}</TableCell>
+                                                    <TableCell>{expandButton(item.id, v.entries, isOpen)}</TableCell>
+                                                </TableRow>
+                                                {isOpen
+                                                    ? (
+                                                        <TableRow>
+                                                            <TableCell colSpan={COLUMN_COUNT} sx={{ py: 1.5, whiteSpace: 'normal' }}>
+                                                                {renderEntries(v.entries)}
+                                                            </TableCell>
+                                                        </TableRow>
+                                                    )
+                                                    : null}
+                                            </React.Fragment>
+                                        );
+                                    })}
+                                </TableBody>
+                            </Table>
                 </Box>
+                ) : (
+                /* <900px: one labelled card per entry. Field labels
+                    reuse the ledger's column headers (D117 同一东西
+                    同名). */
+                <Box sx={{ opacity: busy ? 0.5 : 1 }} aria-busy={busy}>
+                            {items.map((item) => {
+                                const isOpen = expanded.has(item.id);
+                                const v = auditValues(item);
+                                return (
+                                    <Box key={item.id} sx={{ py: 1.5, borderBottom: 1, borderColor: 'divider' }}>
+                                        <Stack
+                                            direction="row"
+                                            spacing={1}
+                                            sx={{ alignItems: 'center', justifyContent: 'space-between' }}
+                                        >
+                                            <Typography variant="body2" sx={{ fontWeight: 600 }}>
+                                                {v.event}
+                                                {v.anonymized
+                                                    ? <Chip size="small" variant="outlined" label={t('admin.auditAnonymized')} sx={{ ml: 1 }} />
+                                                    : null}
+                                            </Typography>
+                                            {expandButton(item.id, v.entries, isOpen)}
+                                        </Stack>
+                                        <Stack spacing={0.5} sx={{ mt: 1 }}>
+                                            <Typography variant="body2">
+                                                <Box component="span" sx={{ color: 'text.secondary' }}>{t('account.logins.time')} </Box>
+                                                {v.time}
+                                            </Typography>
+                                            <Typography variant="body2">
+                                                <Box component="span" sx={{ color: 'text.secondary' }}>{t('account.logins.result')} </Box>
+                                                {v.result}
+                                            </Typography>
+                                            <Typography variant="body2">
+                                                <Box component="span" sx={{ color: 'text.secondary' }}>{t('admin.auditColActor')} </Box>
+                                                <UserName account={item.actor} />
+                                            </Typography>
+                                            <Typography variant="body2">
+                                                <Box component="span" sx={{ color: 'text.secondary' }}>{t('admin.auditColSubject')} </Box>
+                                                <UserName account={item.subject} />
+                                            </Typography>
+                                            <Typography variant="body2">
+                                                <Box component="span" sx={{ color: 'text.secondary' }}>{t('admin.auditColIp')} </Box>
+                                                {v.ip}
+                                            </Typography>
+                                        </Stack>
+                                        {isOpen ? <Box sx={{ mt: 1 }}>{renderEntries(v.entries)}</Box> : null}
+                                    </Box>
+                                );
+                            })}
+                </Box>
+                )}
                 <Stack direction="row" spacing={1} sx={{ alignItems: 'center', justifyContent: 'flex-end', mt: 1.5 }}>
                     <Typography variant="caption" color="text.secondary">
                         {t('admin.auditPageInfo', { page, pages, total })}

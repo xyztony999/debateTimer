@@ -35,14 +35,26 @@ export const authService = {
      * @param {{ agree: boolean, privacyVersion: string }} consent
      *   Agreement to the privacy notice travels with the sign-up request and
      *   names the version that was shown (R20 D50, D63).
+     * @param {{ email?: string, lng?: string }} [options]
+     *   An optional email address (R24 D118, S-01 API v1.3 REGISTER): when
+     *   given, the server writes the pending candidate and delivers the
+     *   verification email after the response. Left out — the field stays
+     *   empty, or the server has no mail — the request body is byte-for-byte
+     *   what it always was.
      */
-    register(username, password, consent) {
+    register(username, password, consent, { email, lng } = {}) {
+        const address = normalizeEmailAddress(email);
         return unwrap(
             apiClient.post('/api/auth/register', {
                 username,
                 password,
                 agree: consent?.agree === true,
                 privacyVersion: consent?.privacyVersion ?? '',
+                ...(address ? { email: address } : {}),
+                // The verification mail's language follows the interface; it
+                // rides along only with an address so an empty sign-up stays
+                // byte-for-byte what it always was (S-01 API REGISTER).
+                ...(address && lng ? { lng } : {}),
             }, skipRedirect),
             'Register',
         );

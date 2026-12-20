@@ -250,7 +250,7 @@ async function settingsVisitor(page, { mail = true, email = null, emailPending =
 
 test('settings: without mail on the server the email block is entirely absent', async ({ page }) => {
     await settingsVisitor(page, { mail: false });
-    await page.goto('/settings');
+    await page.goto('/settings/account');
     await expect(page.getByRole('heading', { name: 'Account and security' })).toBeVisible();
     await expect(page.getByText('Email', { exact: true })).toHaveCount(0);
     await expect(page.getByText('Add an email for easier password recovery')).toHaveCount(0);
@@ -272,7 +272,7 @@ test('settings: an account without an email sees the prompt and binds it after t
         return route.fulfill({ json: emailRequested('bind') });
     });
 
-    await page.goto('/settings');
+    await page.goto('/settings/account');
     const emailInput = page.getByRole('textbox', { name: 'Email address', exact: true });
     const bind = page.getByRole('button', { name: 'Add email', exact: true });
     await expect(emailInput).toBeVisible();
@@ -309,7 +309,7 @@ test('settings: an account without an email sees the prompt and binds it after t
 
 test('settings: the prompt can be dismissed for this browser and never comes back in the session', async ({ page }) => {
     await settingsVisitor(page);
-    await page.goto('/settings');
+    await page.goto('/settings/account');
     await expect(page.getByText('Add an email for easier password recovery')).toBeVisible();
     await page.getByRole('button', { name: 'Don’t show again' }).click();
     await expect(page.getByText('Add an email for easier password recovery')).toHaveCount(0);
@@ -327,7 +327,7 @@ test('settings: a verified account shows its address and can start a change; a t
         return attempts === 1 ? route.fulfill(EMAIL_TAKEN_409) : route.fulfill({ json: emailRequested('change') });
     });
 
-    await page.goto('/settings');
+    await page.goto('/settings/account');
     await expect(page.getByText('old@example.com')).toBeVisible();
     await expect(page.getByText(/· Verified/)).toBeVisible();
     // The prompt belongs to accounts without an email.
@@ -351,7 +351,10 @@ test('settings: a verified account shows its address and can start a change; a t
 
 // ------------------------------------------------------------ /verify-email
 
-test('verify-email: the link verifies by itself once the session is there', async ({ page }) => {
+const VERIFY_LINK_INVALID_PHRASE = 'This link is invalid or expired. Request a new verification email from settings.';
+const REGISTER_NOTE_PHRASE = /Signing up itself already succeeded and the account works as usual/;
+
+test('verify-email: a signed-in account verifies by itself and lands on the account tab', async ({ page }) => {
     await settingsVisitor(page);
     const bodies = [];
     await page.route('**/api/auth/email/verify', (route) => {
@@ -363,11 +366,13 @@ test('verify-email: the link verifies by itself once the session is there', asyn
 
     await expect.poll(() => bodies).toEqual([{ token: RESET_TOKEN }]);
     await expect(page.getByText('Email verified: e2e@example.com')).toBeVisible();
+    await expect(page.getByText('You can now recover your password with this email.')).toBeVisible();
+    // The way back goes straight to the account & security tab (FX-31e).
     await page.getByRole('button', { name: 'Go to settings' }).click();
-    await expect(page).toHaveURL(/\/settings$/);
+    await expect(page).toHaveURL(/\/settings\/account$/);
 });
 
-test('verify-email: a dead link is said so, and a signed-out visitor is sent to sign-in with the token kept', async ({ page }) => {
+test('verify-email: a dead link shows the invalid card, with the sign-up note always beneath it', async ({ page }) => {
     await settingsVisitor(page);
     const bodies = [];
     await page.route('**/api/auth/email/verify', (route) => {
@@ -384,17 +389,75 @@ test('verify-email: a dead link is said so, and a signed-out visitor is sent to 
 
     await page.goto(`/verify-email?token=${RESET_TOKEN}`);
     await expect.poll(() => bodies).toEqual([{ token: RESET_TOKEN }]);
-    await expect(page.getByText('This link is invalid or expired. Request a new verification email from settings.')).toBeVisible();
+    await expect(page.getByText(VERIFY_LINK_INVALID_PHRASE)).toBeVisible();
+    // The register-sourced note is constant: the answer does not say where a
+    // candidate came from, and for a sign-up the account itself is fine.
+    await expect(page.getByText(REGISTER_NOTE_PHRASE)).toBeVisible();
+    await page.getByRole('button', { name: 'Go to settings' }).click();
+    await expect(page).toHaveURL(/\/settings\/account$/);
+});
 
-    // Signed out: the page itself sends the visitor to sign-in, token along.
-    await page.route('**/api/auth/me', (route) => route.fulfill({ status: 401, json: { success: false, message: 'Authentication required' } }));
+test('verify-email: a link opened signed-out still verifies — no detour through sign-in', async ({ page }) => {
+    // The single-factor endpoint needs no session (D145): the same call an
+    // opened-on-another-device visitor makes, with nothing owed first.
+    const recoveryVisitorPage = async () => {
+        await useLanguage(page);
+        await mockBaseApi(page);
+        await page.route('**/api/auth/me', (route) => route.fulfill(ANONYMOUS_ME));
+    };
+    await recoveryVisitorPage();
+    const bodies = [];
+    await page.route('**/api/auth/email/verify', (route) => {
+        bodies.push(route.request().postDataJSON());
+        return route.fulfill({ json: emailVerified('e2e@example.com') });
+    });
+
     await page.goto(`/verify-email?token=${RESET_TOKEN}`);
-    await expect(page).toHaveURL(/\/login\?next=%2Fverify-email%3Ftoken%3D/);
+    await expect.poll(() => bodies).toEqual([{ token: RESET_TOKEN }]);
+    await expect(page.getByText('Email verified: e2e@example.com')).toBeVisible();
+    // Signed out: the card's one button leads to sign-in (FX-31e branch 1).
+    await page.getByRole('button', { name: 'Go to sign-in' }).click();
+    await expect(page).toHaveURL(/\/login$/);
+});
+
+test('verify-email: a dead link opened signed-out gets the same invalid card and the way to sign-in', async ({ page }) => {
+    await useLanguage(page);
+    await mockBaseApi(page);
+    await page.route('**/api/auth/me', (route) => route.fulfill(ANONYMOUS_ME));
+    await page.route('**/api/auth/email/verify', (route) => route.fulfill({
+        status: 400,
+        json: {
+            success: false,
+            code: 'LINK_INVALID',
+            message: 'Verification link is invalid or expired, request a new email from settings',
+        },
+    }));
+
+    await page.goto(`/verify-email?token=${RESET_TOKEN}`);
+    await expect(page.getByText(VERIFY_LINK_INVALID_PHRASE)).toBeVisible();
+    await expect(page.getByText(REGISTER_NOTE_PHRASE)).toBeVisible();
+    await page.getByRole('button', { name: 'Go to sign-in' }).click();
+    await expect(page).toHaveURL(/\/login$/);
+});
+
+test('verify-email: a link whose address was claimed first says the account itself is fine', async ({ page }) => {
+    await settingsVisitor(page);
+    await page.route('**/api/auth/email/verify', (route) => route.fulfill({
+        status: 409,
+        json: { success: false, code: 'EMAIL_TAKEN', message: 'This email is already in use by another account' },
+    }));
+
+    await page.goto(`/verify-email?token=${RESET_TOKEN}`);
+    await expect(page.getByText('This email is already in use by another account.')).toBeVisible();
+    await expect(page.getByText(
+        'The verification didn’t finish. If you just signed up, the account itself is unaffected.',
+    )).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Go to settings' })).toBeVisible();
 });
 
 // ------------------------------------------------------ the admin page (A8)
 
-const BOB = adminUser({ emailMasked: 'b***@example.com' });
+const BOB = adminUser({ emailStatus: 'pending', emailMasked: null, emailPendingMasked: 'b***@example.com' });
 
 async function adminVisitor(page, { mail = false } = {}) {
     await useLanguage(page);
@@ -409,15 +472,18 @@ async function adminVisitor(page, { mail = false } = {}) {
         route.fulfill({ json: { success: true, data: { registrationOpen: false, source: 'env', envDefault: false, updatedAt: null, updatedBy: null } } }));
 }
 
-test('admin: the user table shows the masked email and never a full address', async ({ page }) => {
+test('admin: the user table shows the email state over a masked address, never a full one', async ({ page }) => {
     await adminVisitor(page);
-    await page.goto('/admin');
+    await page.goto('/admin/users');
 
-    await expect(page.getByRole('columnheader', { name: 'Email' })).toBeVisible();
-    // Columns: username, role, status, email … — bob's is masked, the
-    // administrator's own (and any account without one) reads as a dash.
-    await expect(page.getByRole('row', { name: /bob/ }).locator('td').nth(3)).toHaveText('b***@example.com');
-    await expect(page.getByRole('row', { name: /boss/ }).locator('td').nth(3)).toHaveText('—');
+    // The column is the two-line email status (FX-025a): the masked address
+    // (a pending candidate when there is no verified one) over its word.
+    await expect(page.getByRole('columnheader', { name: 'Email status' })).toBeVisible();
+    const bob = page.getByRole('row', { name: /bob/ }).locator('td').nth(3);
+    await expect(bob).toHaveText('b***@example.comPending verification');
+    // The administrator's own row (and any account without one) is unbound:
+    // a dash and the word, nothing else.
+    await expect(page.getByRole('row', { name: /boss/ }).locator('td').nth(3)).toHaveText('—Not set');
 });
 
 test('admin: issuing a reset link confirms, shows the link once, copies it, and refreshes nothing', async ({ page }) => {
@@ -429,7 +495,7 @@ test('admin: issuing a reset link confirms, shows the link once, copies it, and 
     });
     await page.context().grantPermissions(['clipboard-read', 'clipboard-write']);
 
-    await page.goto('/admin');
+    await page.goto('/admin/users');
     const row = page.getByRole('row', { name: /bob/ });
     // The administrator's own row has no such button; bob's has one.
     await expect(page.getByRole('row', { name: /boss/ }).getByRole('button', { name: 'Reset password' })).toHaveCount(0);

@@ -5,7 +5,7 @@
 | 版本 | v1.3 |
 | 日期 | 2026-12-19 |
 | 模块编码 | D-01（基础数据域，无子模块；文件夹 `D-01-admin`） |
-| 状态 | v1.0 为逆向归档（系统已上线，如实反映现有实现）；v1.1【R20】增量已实现、未发布；v1.2【R23】增量待代码阶段实现；v1.3【R24】增量待代码阶段实现 |
+| 状态 | v1.0 为逆向归档（系统已上线，如实反映现有实现）；v1.1【R20】增量已发布（2026-11-24，PR #91）；v1.2【R23】增量已发布（2026-12-19，PR #94；邮件通道待启用）；v1.3【R24】增量已发布（2026-12-20，PR #95） |
 | 输入 | D-01-user-governance PRD v1.3 + AA v1.6 / FL v1.8 + 现有代码 + R20 安全与合规设计说明 + R23 决策 D83~D91（AA v1.4 更新记录）与 D92~D107（S-01 PRD v1.2 / S-01 API v1.2 更新记录）+【R24】R24 决策 D114~D124（AA v1.6 更新记录）与 D148/D149（本文 DA-14/DA-15 为其模块落点） |
 | 功能类型 | 台账（治理台账）+ 主数据治理（承 PRD §7） |
 | 实现索引 | server/routes/admin.js、server/lib/authMiddleware.js、server/lib/authPolicy.js、server/lib/session.js、server/lib/configDocs.js:254-266、server/index.js:119-139、src/services/adminService.js；【R20】规划落点 `server/lib/auditLog.js`（`recordAudit`、`scrubUserAuditLogs`）、`src/components/admin/AuditLogCard.jsx`；【R23】规划落点 `server/routes/admin.js` 扩展（A8 签发、A1 脱敏投影）、`server/scripts/reset-password.js` 与 `scripts/lib/resetPasswordAccount.js`（沿 reset-totp.js 先例） |

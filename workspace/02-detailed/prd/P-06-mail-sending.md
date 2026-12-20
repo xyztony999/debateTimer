@@ -4,9 +4,9 @@
 |------|-----|
 | 模块编码 | P-06（应用域：平台支撑域；子模块 P-06-01 邮件模板管理、P-06-02 模板渲染与投递） |
 | 版本 | v1.1 |
-| 状态 | 前瞻设计（v1.0【R24】待代码阶段实现；v1.1【R24 追加需求 D160~D163】待代码阶段实现） |
+| 状态 | 已发布（v1.0 与 v1.1【R24 追加需求 D160~D163】，2026-12-20，PR #95） |
 | 最后更新 | 2026-12-20 |
-| 文档性质 | 前瞻设计：P-06 此前无 PRD——R23 只实现了投递通道（文案写死在 `server/lib/mailer.js`，规则记于 S-01 PRD §5.10~§5.12），本档为【R24】新增的模板机制成文，属前瞻设计 |
+| 文档性质 | 现网事实：P-06 此前无 PRD——R23 只实现了投递通道（文案写死在 `server/lib/mailer.js`，规则记于 S-01 PRD §5.10~§5.12），本档为【R24】新增的模板机制成文，已随 R24 上线（2026-12-20，PR #95） |
 | 上游依据 | AA v1.6 §2.4.6（P-06-01/P-06-02，决策 D114/D120/D121；【R24 追加】D160 就地修订）；FL v1.8 §2.3.3.3「邮件」菜单；需求澄清摘要与用户裁定 D114（AA v1.6 更新记录）；本轮 D2 决策 D125~D130 与追加 D160~D163（§13；追加需求见 R24-追加-发送测试邮件.md） |
 | 机制依赖 | nodemailer 投递（R23 已实现，`server/lib/mailer.js`）；审计写入器（P-04，`server/lib/auditLog.js`）；app_settings 单文档模式（D-02，`server/scripts/backup.js` 集合名单已含）；`isMailReady` 三键判定（`server/lib/mailer.js:114`）；STATUS `mailReady`（S-01 API v1.2 §4.4） |
 | 规划落点 | `server/lib/mailTemplates.js`（新：读取/保存/恢复/渲染/派生纯文本/缓存）、`server/lib/mailer.js` 扩展（渲染接入投递）、净化依赖 `sanitize-html`（新增后端依赖，公告门槛 0 条，D126）、管理路由扩展（路径由 D3 定）、`src/AdminPage.jsx` 改造为分区后台（D4）、`src/locales/` 三语词条、`server/package.json` 与 `server/bun.lock` |

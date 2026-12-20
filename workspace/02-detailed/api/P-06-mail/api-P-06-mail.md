@@ -5,7 +5,7 @@
 | 版本 | v1.1 |
 | 日期 | 2026-12-20 |
 | 模块编码 | P-06（平台支撑域；P-06-01 邮件模板管理、P-06-02 模板渲染与投递；文件夹 `P-06-mail`） |
-| 状态 | 前瞻设计（v1.0【R24】待代码阶段实现；v1.1【R24 追加需求 D160~D163】待代码阶段实现） |
+| 状态 | 已发布（v1.0 与 v1.1【R24 追加需求 D160~D163】，2026-12-20，PR #95） |
 | 输入 | P-06-mail PRD v1.1（含 D126 净化选型与哨兵往返、D160~D163 追加）+ AA v1.6 §2.4.6 + FL v1.8 §2.3.3.3 + R24 用户裁定 D114 与设计决策 D120/D121/D160~D163（AA v1.6 更新记录）、D125~D133（P-06 PRD §13 与各 PRD 更新记录） |
 | 功能类型 | 主数据类（单实例六键管理 + 纯机制渲染；无审批、无导出、无列表筛选；承 PRD 第三部分完备性检查） |
 | 实现索引（规划落点） | `server/lib/mailTemplates.js`（新：读取/保存/恢复/渲染/派生纯文本/缓存）、`server/lib/mailer.js` 扩展（`sendVerificationMail`/`sendResetMail` 改经渲染取主题与正文；【R24 追加】`sendTestMail(to, lng)` 固定内置三语测试文案）、`server/routes/admin.js` 扩展（四个管理端点，MAIL-TEST 接 mailTest 限流器）、`server/lib/auditLog.js`（白名单扩两事件与四校验器；【追加】+1 事件、+1 失败类）、新增依赖 `sanitize-html`（`server/package.json`/`bun.lock`，公告保持 0 条）、客户端后台「邮件」区域（交互规格 D4 细化） |

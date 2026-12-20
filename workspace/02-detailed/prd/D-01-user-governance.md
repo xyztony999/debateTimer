@@ -5,7 +5,7 @@
 | 版本 | v1.3 |
 | 日期 | 2026-12-19 |
 | 模块编码 | D-01（基础数据域，无子模块） |
-| 状态 | v1.0 为逆向归档（系统已上线，如实反映现有实现）；v1.1【R20】增量已实现、未发布；v1.2【R23】增量待代码阶段实现；v1.3【R24】增量待代码阶段实现 |
+| 状态 | v1.0 为逆向归档（系统已上线，如实反映现有实现）；v1.1【R20】增量已发布（2026-11-24，PR #91）；v1.2【R23】增量已发布（2026-12-19，PR #94；邮件通道待启用）；v1.3【R24】增量已发布（2026-12-20，PR #95） |
 | 关联 | S-01 账号与准入（User 聚合根归属域；两步验证重置与【R23】密码重置链接签发的目标能力，签发写入 S-01 的 `passwordReset` 子文档；【R24】邮箱状态列的数据来源）、S-02 赛制模板管理（配置治理对象）、D-02 系统配置（注册开关存储）、P-01 实时通信通道（治理动作的 SSE 广播）、P-04 审计日志（治理动作的事件接收方；【R24】总览聚合数据源）、P-05 站内公告（【R24】总览聚合数据源）、P-06 邮件发送（【R24】总览聚合数据源；「邮件」区域的模板管理内容规格属 P-06 PRD，本域承载区域呈现） |
 | 实现索引 | server/routes/admin.js、server/lib/authMiddleware.js、server/lib/authPolicy.js、server/lib/session.js、src/AdminPage.jsx、src/components/ProtectedRoute.jsx、src/services/adminService.js；【R23】规划落点：`server/routes/admin.js` 扩展（签发链接、清单邮箱脱敏）、`server/scripts/reset-password.js` 与 `scripts/lib/resetPasswordAccount.js`（沿 reset-totp.js 先例） |
 

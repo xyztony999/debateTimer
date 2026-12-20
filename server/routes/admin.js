@@ -9,8 +9,21 @@ import {
 } from '../lib/password.js';
 import { destroyUserSessions } from '../lib/session.js';
 import { parseAllowRegistration, publicUser, REGISTRATION_SETTING_ID } from '../lib/authPolicy.js';
-import { consentOf, createAuditRecorder, scrubUserAuditLogs } from '../lib/auditLog.js';
+import { consentOf, createAuditRecorder, scrubUserAuditLogs, toAuditItem } from '../lib/auditLog.js';
 import { describeDeliveryError } from '../lib/mailer.js';
+import * as mailerModule from '../lib/mailer.js';
+import { createMailTestRateLimiter } from '../lib/rateLimits.js';
+import {
+    defaultTemplate,
+    getTemplateSet,
+    invalidateTemplateCache,
+    isKnownTemplateKey,
+    MAIL_TEMPLATES_DOC_ID,
+    MAIL_TPL_KEYS,
+    validateTemplateInput,
+} from '../lib/mailTemplates.js';
+import { isActiveNow, userView } from './announcements.js';
+import { isValidAddress, normalizeAddress } from '../lib/resetTokens.js';
 import { removeTotp } from '../lib/totpStore.js';
 import {
     buildLinkBase,
@@ -37,11 +50,18 @@ function toAdminUser(user) {
         createdAt: user.createdAt,
         // Boolean only: nothing else about the second factor leaves the server.
         totpEnabled: Boolean(user.totp?.enabled),
-        // Masked at read time, never stored (R23 DA-12). The verified address
-        // is the only one that exists on the account — a pending candidate is
-        // nobody's data yet and does not show up here. No admin endpoint ever
-        // returns the full address.
+        // Masked at read time, never stored (R23 DA-12, R24 DA-14). The
+        // verified address shows as emailMasked with status "verified"; an
+        // in-flight candidate shows (masked) as "pending"; no address at all
+        // is "unbound". No admin endpoint ever returns the full address or
+        // the token.
         emailMasked: user.email?.address ? maskEmail(user.email.address) : null,
+        emailStatus: user.email?.address
+            ? 'verified'
+            : user.emailPending?.address ? 'pending' : 'unbound',
+        emailPendingMasked: !user.email?.address && user.emailPending?.address
+            ? maskEmail(user.emailPending.address)
+            : null,
     };
 }
 
@@ -50,10 +70,13 @@ export function createAdminRouter({
     sessions,
     configurations,
     appSettings,
+    announcements = null,
     sse,
     requireAuth,
     requireAdmin,
     auditLogs,
+    mailer = mailerModule,
+    mailTestLimiter = createMailTestRateLimiter(),
 }) {
     const router = Router();
     router.use(requireAuth, requireAdmin);
@@ -139,6 +162,59 @@ export function createAdminRouter({
             });
         } catch (error) {
             sendError(res, error, 'PUT /api/admin/settings/registration');
+        }
+    });
+
+    // Background overview for the admin "overview" area (R24 A10, D122/D149):
+    // a read-only single-endpoint aggregation over the domains' existing read
+    // semantics. No snapshot collection, no audit event — any source failing
+    // fails the whole request rather than showing half a picture (DA-15).
+    router.get('/overview/summary', async (req, res) => {
+        try {
+            const weekAgo = Date.now() - 7 * 24 * 60 * 60 * 1000;
+            const [userCount, newUsers7d, setting, announcementDoc, recentDocs, auditTotal] = await Promise.all([
+                users.countDocuments({}),
+                users.countDocuments({ createdAt: { $gte: weekAgo } }),
+                appSettings
+                    ? appSettings.findOne({ _id: REGISTRATION_SETTING_ID })
+                    : Promise.resolve(null),
+                announcements
+                    ? announcements.findOne({})
+                    : Promise.resolve(null),
+                auditLogs
+                    ? auditLogs.find({}, { projection: { expireAt: 0 } }).sort({ at: -1, _id: -1 }).limit(5).toArray()
+                    : Promise.resolve([]),
+                auditLogs
+                    ? auditLogs.countDocuments({})
+                    : Promise.resolve(0),
+            ]);
+            // Actor/subject ids resolve to current usernames at read time; a
+            // deleted account stays null (same projection as the audit list).
+            const ids = recentDocs.flatMap((doc) => [doc.actorUserId, doc.subjectUserId].filter(Boolean));
+            const accountDocs = ids.length
+                ? await users.find({ _id: { $in: ids } }, { projection: { username: 1 } }).toArray()
+                : [];
+            const usernames = Object.fromEntries(accountDocs.map((doc) => [String(doc._id), doc.username]));
+            res.json({
+                success: true,
+                data: {
+                    userCount,
+                    newUsers7d,
+                    registration: toRegistrationPayload(setting),
+                    // Withdrawn or auto-offline notices read as "no
+                    // announcement" (P-05 ANN read semantics).
+                    announcement: isActiveNow(announcementDoc) ? userView(announcementDoc) : null,
+                    mailReady: mailer.isMailReady(),
+                    // The signed-in admin's own two-factor state only.
+                    selfTotp: { enabled: Boolean(req.authUser?.totp?.enabled) },
+                    recentAudit: {
+                        items: recentDocs.map((doc) => toAuditItem(doc, usernames)),
+                        total: auditTotal,
+                    },
+                },
+            });
+        } catch (error) {
+            sendError(res, error, 'GET /api/admin/overview/summary');
         }
     });
 
@@ -495,6 +571,204 @@ export function createAdminRouter({
             // duplicate key value — a full address (the endpoint reads email
             // sub-documents and writes passwordReset in one turn).
             sendError(res, error, 'POST /api/admin/password-reset/issue', { redact: true });
+        }
+    });
+
+    // --- Mail templates & test send (R24, module P-06) ----------------------
+
+    // The stored singleton's `updatedAt` values are epoch-ms numbers (DA-14);
+    // a missing or corrupt value reads as null rather than leaking garbage.
+    function epochMs(value) {
+        return Number.isFinite(value) ? value : null;
+    }
+
+    // The six keys in fixed order (password_reset × zh-Hans/en/fr-CA, then
+    // email_verify), each with its effective content and its built-in default
+    // full text (DA-10) — the editor's backfill and the "restore default"
+    // preview both read from these.
+    router.get('/mail-templates/current', async (_req, res) => {
+        try {
+            const set = await getTemplateSet(appSettings);
+            const stored = set?.templates ?? {};
+            const templates = MAIL_TPL_KEYS.map((key) => {
+                const [type, language] = key.split(':');
+                const record = stored[key];
+                const fallback = defaultTemplate(type, language);
+                return {
+                    type,
+                    language,
+                    edited: Boolean(record),
+                    subject: record?.subject ?? fallback.subject,
+                    html: record?.html ?? fallback.html,
+                    updatedAt: record ? epochMs(record.updatedAt) : null,
+                    updatedBy: record?.updatedBy ?? null,
+                    defaultSubject: fallback.subject,
+                    defaultHtml: fallback.html,
+                };
+            });
+            res.json({ success: true, data: { mailReady: mailer.isMailReady(), templates } });
+        } catch (error) {
+            sendError(res, error, 'GET /api/admin/mail-templates/current');
+        }
+    });
+
+    // Saves ONE template copy. The validator's order is fixed (key set →
+    // subject → body length → {{link}} → sanitisation); any failure answers
+    // 400 and writes neither storage nor an audit event (B2, DA-3). Saving
+    // works while the mail channel is off — edit first, enable later.
+    router.post('/mail-templates/save', async (req, res) => {
+        try {
+            const saved = validateTemplateInput(req.body);
+            const updatedAt = Date.now();
+            const updatedBy = req.user?.username ?? null;
+            await appSettings.updateOne(
+                { _id: MAIL_TEMPLATES_DOC_ID },
+                {
+                    $set: {
+                        [`templates.${saved.key}`]: {
+                            subject: saved.subject,
+                            html: saved.html,
+                            updatedAt,
+                            updatedBy,
+                        },
+                        updatedAt,
+                    },
+                },
+                { upsert: true },
+            );
+            invalidateTemplateCache();
+            await audit.record({
+                type: 'mail_template_updated',
+                result: 'success',
+                ...auditContext(req),
+                subjectUserId: null,
+                detail: {
+                    type: saved.type,
+                    language: saved.language,
+                    subjectLength: saved.subject.length,
+                    bodyLength: saved.html.length,
+                },
+            });
+            res.json({
+                success: true,
+                data: {
+                    type: saved.type,
+                    language: saved.language,
+                    edited: true,
+                    subject: saved.subject,
+                    html: saved.html,
+                    updatedAt,
+                    updatedBy,
+                },
+            });
+        } catch (error) {
+            if (error?.name === 'MailTemplateInputError') {
+                res.status(error.status).json({ success: false, message: error.message });
+                return;
+            }
+            sendError(res, error, 'POST /api/admin/mail-templates/save');
+        }
+    });
+
+    // Restores ONE copy to the built-in default ($unset of the key). Idempotent
+    // (DA-11): restoring an untouched key answers the default text but writes
+    // no audit event — only an actual deletion is a fact worth recording.
+    router.post('/mail-templates/reset', async (req, res) => {
+        try {
+            const type = req.body?.type;
+            const language = req.body?.language;
+            // Same closed key set as SAVE (DA-3): a key outside the set — an
+            // unknown language included — is a 400 that writes neither
+            // storage nor audit. defaultTemplate's en-fallback serves the
+            // mail RENDER path, not the admin key set.
+            if (!isKnownTemplateKey(type, language)) {
+                res.status(400).json({ success: false, message: 'Unknown mail template' });
+                return;
+            }
+            const fallback = defaultTemplate(type, language); // throws for unknown keys
+            const set = await getTemplateSet(appSettings);
+            const existed = Boolean(set?.templates?.[`${type}:${language}`]);
+            await appSettings.updateOne(
+                { _id: MAIL_TEMPLATES_DOC_ID },
+                { $unset: { [`templates.${type}:${language}`]: '' }, $set: { updatedAt: Date.now() } },
+                { upsert: true },
+            );
+            invalidateTemplateCache();
+            if (existed) {
+                await audit.record({
+                    type: 'mail_template_reset',
+                    result: 'success',
+                    ...auditContext(req),
+                    subjectUserId: null,
+                    detail: { type, language },
+                });
+            }
+            res.json({
+                success: true,
+                data: {
+                    type,
+                    language,
+                    edited: false,
+                    subject: fallback.subject,
+                    html: fallback.html,
+                },
+            });
+        } catch (error) {
+            if (error?.name === 'MailTemplateInputError') {
+                res.status(error.status).json({ success: false, message: error.message });
+                return;
+            }
+            sendError(res, error, 'POST /api/admin/mail-templates/reset');
+        }
+    });
+
+    // Sends the fixed test mail and answers with the DELIVERY result (R24
+    // add-on D160~D163). Order is fixed: availability (503) → address (400) →
+    // per-account rate limit (429) → synchronous SMTP call → audit (success or
+    // failure) → response. A failed delivery is an expected outcome of a test,
+    // not an interface error: it answers 200 sent:false with the redacted
+    // describeDeliveryError summary — never the raw error, never a key, a
+    // password, the full address or the body (§1.5 red lines).
+    router.post('/mail/test', async (req, res) => {
+        try {
+            if (!mailer.isMailReady()) {
+                res.status(503).json({ success: false, message: 'Email features are not available on this server' });
+                return;
+            }
+            const address = normalizeAddress(req.body?.address);
+            if (!isValidAddress(address)) {
+                res.status(400).json({ success: false, message: 'Invalid test recipient address' });
+                return;
+            }
+            const limit = mailTestLimiter.hit(String(req.user?.id));
+            if (!limit.allowed) {
+                res.setHeader('Retry-After', String(limit.retryAfterSec));
+                res.status(429).json({ success: false, message: 'Too many requests, please retry later' });
+                return;
+            }
+
+            let sent = true;
+            let reason = null;
+            try {
+                await mailer.sendTestMail(address, req.body?.lng);
+            } catch (deliveryError) {
+                sent = false;
+                reason = describeDeliveryError(deliveryError);
+            }
+            // The event records THAT a test went to (a masked) address and how
+            // it ended; the failure reason lives only in the server log.
+            await audit.record({
+                type: 'mail_test_sent',
+                result: sent ? 'success' : 'failure',
+                ...auditContext(req),
+                subjectUserId: null,
+                detail: { maskedAddress: maskEmail(address) },
+            });
+            res.json({ success: true, data: sent ? { sent: true } : { sent: false, reason } });
+        } catch (error) {
+            // An audit-write failure answers 500 even though the SMTP result is
+            // already known (PA-6) — the admin retries.
+            sendError(res, error, 'POST /api/admin/mail/test', { redact: true });
         }
     });
 

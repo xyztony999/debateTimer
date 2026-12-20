@@ -37,7 +37,7 @@ profiles/debate-timer/  设计档案与知识库（ai-project-engine 工作区�
 - `master` 是主开发分支；`deploy/production` 是发布分支，**推送到它即上线**（见 [RELEASING.md](RELEASING.md)），不要把未验证的提交推过去
 - 功能在 `master` 上开发；合并用 squash / rebase 保持历史清晰；提交信息可用 Conventional Commits 前缀（`feat:` / `fix:` / `docs:`）
 - 只提交自己的改动；不要卷入工作区里其他会话的未提交文件
-- 用户可见变化同步更新 README（功能/用法/部署说明，引擎规则 DR-03）；改了设计/领域建模相关文档后按引擎规则运行 `engine-cli doccenter` 刷新 `doc-center.json`（DR-04）
+- 用户可见变化同步更新 README（功能/用法/部署说明，引擎规则 DR-03）；领域视图 `profiles/debate-timer/doc-center.json` 为**手工维护**（无 `_generated` 标记；`engine-cli doccenter` 只扫 `profiles/debate-timer/` 下的文件，那里是 9–10 月的旧副本，读不到本仓现行的顶层 `workspace/` 设计文档，跑它只会得到旧副本的兜底结果或 WARN 跳过），改了领域划分/领域模型后直接手工同步该文件，不要用 `--force` 覆盖（DR-04）
 
 ## 质量门禁
 

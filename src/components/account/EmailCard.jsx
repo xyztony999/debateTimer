@@ -262,9 +262,22 @@ export function EmailPrompt({ onFocusAddress }) {
     };
 
     return (
-        <Alert
-            severity="info"
-            action={(
+        // 走查 W：窄屏（375）右侧常驻的两个按钮把正文挤成约 10 字宽的窄列——
+        // 按钮组改为窄屏排到文字下方（纵向堆叠），sm 起仍在文字右侧。
+        <Alert severity="info">
+            <Stack
+                direction={{ xs: 'column', sm: 'row' }}
+                spacing={{ xs: 1.5, sm: 2 }}
+                sx={{ alignItems: { sm: 'center' }, justifyContent: { sm: 'space-between' } }}
+            >
+                <Box>
+                    <Typography variant="body2" sx={{ fontWeight: 600 }}>
+                        {t('account.email.promptTitle')}
+                    </Typography>
+                    <Typography variant="body2" sx={{ lineHeight: 1.6 }}>
+                        {t('account.email.promptBody')}
+                    </Typography>
+                </Box>
                 <Stack direction="row" spacing={1} sx={{ alignItems: 'center' }}>
                     <Button color="inherit" size="small" onClick={onFocusAddress}>
                         {t('account.email.bind')}
@@ -273,14 +286,7 @@ export function EmailPrompt({ onFocusAddress }) {
                         {t('account.email.promptDismiss')}
                     </Button>
                 </Stack>
-            )}
-        >
-            <Typography variant="body2" sx={{ fontWeight: 600 }}>
-                {t('account.email.promptTitle')}
-            </Typography>
-            <Typography variant="body2" sx={{ lineHeight: 1.6 }}>
-                {t('account.email.promptBody')}
-            </Typography>
+            </Stack>
         </Alert>
     );
 }

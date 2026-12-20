@@ -20,6 +20,8 @@ import TableHead from '@mui/material/TableHead';
 import TableRow from '@mui/material/TableRow';
 import TextField from '@mui/material/TextField';
 import Typography from '@mui/material/Typography';
+import useMediaQuery from '@mui/material/useMediaQuery';
+import { useTheme } from '@mui/material/styles';
 import CloseIcon from '@mui/icons-material/Close';
 import { useFeedback } from '../../context/FeedbackContext';
 import { accountService } from '../../services/accountService';
@@ -303,6 +305,13 @@ function TotpCard() {
  */
 function MyLoginsCard() {
     const { t, i18n } = useTranslation();
+    const theme = useTheme();
+    // Only the layout for the actual viewport is rendered (MailArea's
+    // isWide pattern) — no hidden duplicate in the DOM for locators to trip
+    // on. Four columns fit the card from 600px (768 measured 688=688);
+    // below that the Source IP column landed outside the card, so the same
+    // entries fold into a stacked list with the column headers as labels.
+    const isWide = useMediaQuery(theme.breakpoints.up('sm'));
     const [page, setPage] = useState(1);
     const [data, setData] = useState(null); // { items, total }
     const [state, setState] = useState('loading'); // loading | ready | error
@@ -336,6 +345,26 @@ function MyLoginsCard() {
     const total = Number.isInteger(data?.total) ? data.total : 0;
     const pages = pageCount(total);
 
+    // One entry's four values, shared by the ledger table (sm+) and the
+    // stacked per-entry list (<600px): one source of truth for the wording.
+    const loginValues = (item) => {
+        const full = formatDateTime(item.at, i18n.language, 'full');
+        const reason = item.result === 'failure' && typeof item.detail?.reason === 'string'
+            ? item.detail.reason
+            : null;
+        return {
+            full,
+            time: formatDateTime(item.at, i18n.language) ?? DASH,
+            event: t(`audit.login.${item.type}`, { defaultValue: String(item.type ?? '') }),
+            reason,
+            reasonText: reason ? t(`audit.loginReason.${reason}`, { defaultValue: reason }) : null,
+            result: t(`audit.result.${item.result}`, { defaultValue: String(item.result ?? '') }),
+            ip: item.ip
+                ? <Box component="span" sx={MONO}>{item.ip}</Box>
+                : t('account.logins.noIp'),
+        };
+    };
+
     const table = state === 'loading'
         ? <LinearProgress aria-label={t('account.logins.cardTitle')} />
         : state === 'error'
@@ -351,58 +380,90 @@ function MyLoginsCard() {
                     </Button>
                 </Stack>
             )
-            : (
+            : items.length === 0 ? (
+                // One sentence for the empty history, said once at every
+                // width — not one copy per layout.
+                <Box sx={{ opacity: busy ? 0.5 : 1 }}>
+                    <Typography variant="body2" color="text.secondary" sx={{ py: 1.5 }}>
+                        {t('account.logins.empty')}
+                    </Typography>
+                </Box>
+            ) : isWide ? (
+            <>
+                {/* Ledger table from sm up: four columns fit the card from
+                    600px (768 measured 688=688); below, a stacked list. */}
                 <Box sx={{ overflowX: 'auto', opacity: busy ? 0.5 : 1 }}>
-                    <Table size="small" sx={{ whiteSpace: 'nowrap' }}>
-                        <TableHead>
-                            <TableRow>
-                                <TableCell>{t('account.logins.time')}</TableCell>
-                                <TableCell>{t('account.logins.event')}</TableCell>
-                                <TableCell>{t('account.logins.result')}</TableCell>
-                                <TableCell>{t('account.logins.ip')}</TableCell>
-                            </TableRow>
-                        </TableHead>
-                        <TableBody>
-                            {items.length === 0
-                                ? (
-                                    <TableRow>
-                                        <TableCell colSpan={4}>{t('account.logins.empty')}</TableCell>
-                                    </TableRow>
-                                )
-                                : items.map((item) => {
-                                    const full = formatDateTime(item.at, i18n.language, 'full');
-                                    const reason = item.result === 'failure' && typeof item.detail?.reason === 'string'
-                                        ? item.detail.reason
-                                        : null;
+                        <Table size="small" sx={{ whiteSpace: 'nowrap' }}>
+                            <TableHead>
+                                <TableRow>
+                                    <TableCell>{t('account.logins.time')}</TableCell>
+                                    <TableCell>{t('account.logins.event')}</TableCell>
+                                    <TableCell>{t('account.logins.result')}</TableCell>
+                                    <TableCell>{t('account.logins.ip')}</TableCell>
+                                </TableRow>
+                            </TableHead>
+                            <TableBody>
+                                {items.map((item) => {
+                                    const v = loginValues(item);
                                     return (
                                         <TableRow key={item.id}>
-                                            <TableCell title={full ?? undefined}>
-                                                {formatDateTime(item.at, i18n.language) ?? DASH}
-                                            </TableCell>
+                                            <TableCell title={v.full ?? undefined}>{v.time}</TableCell>
                                             <TableCell>
-                                                {t(`audit.login.${item.type}`, { defaultValue: String(item.type ?? '') })}
-                                                {reason
+                                                {v.event}
+                                                {v.reason
                                                     ? (
                                                         <Typography variant="caption" color="text.secondary" sx={{ display: 'block' }}>
-                                                            {t(`audit.loginReason.${reason}`, { defaultValue: reason })}
+                                                            {v.reasonText}
                                                         </Typography>
                                                     )
                                                     : null}
                                             </TableCell>
-                                            <TableCell>
-                                                {t(`audit.result.${item.result}`, { defaultValue: String(item.result ?? '') })}
-                                            </TableCell>
-                                            <TableCell>
-                                                {item.ip
-                                                    ? <Box component="span" sx={MONO}>{item.ip}</Box>
-                                                    : t('account.logins.noIp')}
-                                            </TableCell>
+                                            <TableCell>{v.result}</TableCell>
+                                            <TableCell>{v.ip}</TableCell>
                                         </TableRow>
                                     );
                                 })}
-                        </TableBody>
-                    </Table>
+                            </TableBody>
+                        </Table>
                 </Box>
+                </>
+
+                ) : (
+                /* <600px: one labelled block per entry, no inner scroll. */
+                <>
+                <Box sx={{ opacity: busy ? 0.5 : 1 }}>
+                        {items.map((item) => {
+                            const v = loginValues(item);
+                            return (
+                                <Box key={item.id} sx={{ py: 1.5, borderBottom: 1, borderColor: 'divider' }}>
+                                    <Typography variant="body2">
+                                        <Box component="span" sx={{ color: 'text.secondary' }}>{t('account.logins.time')} </Box>
+                                        {v.time}
+                                    </Typography>
+                                    <Typography variant="body2">
+                                        <Box component="span" sx={{ color: 'text.secondary' }}>{t('account.logins.event')} </Box>
+                                        {v.event}
+                                        {v.reason
+                                            ? (
+                                                <Typography variant="caption" color="text.secondary" sx={{ display: 'block' }}>
+                                                    {v.reasonText}
+                                                </Typography>
+                                            )
+                                            : null}
+                                    </Typography>
+                                    <Typography variant="body2">
+                                        <Box component="span" sx={{ color: 'text.secondary' }}>{t('account.logins.result')} </Box>
+                                        {v.result}
+                                    </Typography>
+                                    <Typography variant="body2">
+                                        <Box component="span" sx={{ color: 'text.secondary' }}>{t('account.logins.ip')} </Box>
+                                        {v.ip}
+                                    </Typography>
+                                </Box>
+                            );
+                        })}
+                    </Box>
+                </>
             );
 
     return (

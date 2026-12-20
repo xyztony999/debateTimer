@@ -3,14 +3,14 @@
 | 属性 | 值 |
 |------|-----|
 | 模块编码 | S-02（应用域：支撑业务域） |
-| 文档性质 | 逆向归档：系统已上线，本文档如实反映现有实现（组件/交互/文案均为现网事实，非理想化重设计） |
-| 版本 | v1.2 |
-| 状态 | 稳定（v1.0 现网事实）+ 设计稿（v1.1、v1.2 增量，待代码阶段实现） |
-| 最后更新 | 2026-12-19 |
+| 文档性质 | 逆向归档：系统已上线，本文档如实反映现有实现（组件/交互/文案均为现网事实，非理想化重设计）。v1.3 增量以【R24】标注（设置页分栏，2026-12-20，待代码阶段实现） |
+| 版本 | v1.3 |
+| 状态 | 稳定（v1.0 现网事实）+ 设计稿（v1.1【R20】已随 PR #91 发布；v1.2【R21】已随 PR #93 发布；v1.3【R24】待代码阶段实现） |
+| 最后更新 | 2026-12-20 |
 | 用户类型 | 注册用户（计时操作员/管理员共用本页；管理员代管差异见 §8.4） |
 | 业务类型 | 主数据（master_data：模板属主 CRUD，无审批/状态机） |
 | 页面类型 | config 单页多 Card（含局部 code 交互：阶段排序 HTML5 拖拽 + PID 弹层；无独立列表页/详情页） |
-| 上游依据 | S-02 API 设计 v1.0；S-02 PRD v1.0；FL v1.0 §2.2.1.2（菜单：模板设置 / 队名配置）；【R21】FL v1.3 §2.2.2.2（全站公告横幅 P-05-02）、AA v1.3 §2.4.5、P-05 API v1.0（ANN-CURRENT） |
+| 上游依据 | S-02 API 设计 v1.0；S-02 PRD v1.0；FL v1.0 §2.2.1.2（菜单：模板设置 / 队名配置）；【R21】FL v1.3 §2.2.2.2（全站公告横幅 P-05-02）、AA v1.3 §2.4.5、P-05 API v1.0（ANN-CURRENT）；【R24】FL v1.8 §2.2.1.2、AA v1.6 §2.2.2、S-01 PRD v1.3 §5.14、S-01-account v1.2 §5.0（分栏骨架）、R24-分区与邮件设计说明 §1（D153）、横幅册 v1.1 |
 | 实现锚点 | `src/DebateSetting.jsx`（1377 行，页面唯一实现）、`src/services/ConfigurationService.js`、`src/services/GalleryService.js`（发布侧）、`src/utils/settingsScope.js`、`src/config/configConstants.js`、`src/services/configurationShared.js` |
 | 行为验证 | `bunx playwright test e2e/gallery.e2e.js e2e/records.e2e.js e2e/admin-deeplink.e2e.js` → 7 passed（2026-11-11，本机执行；其中 admin-deeplink 2 例直接回归本页深链行为） |
 
@@ -23,10 +23,10 @@
 | # | 项 | 值 | 锚点/说明 |
 |---|----|----|----------|
 | 1.1 | 模块编码 | S-02 | API 档同编码；交互面与 API 接口对应关系见 §2 |
-| 1.2 | 页面 | 模板设置页 `/settings`（路由名 SettingsPage，实现 `src/DebateSetting.jsx`） | `src/App.jsx:38-45`（ProtectedRoute 包裹，未登录访问被弹回 `/login?next=`） |
+| 1.2 | 页面 | 模板设置页 `/settings`（路由名 SettingsPage，实现 `src/DebateSetting.jsx`）；【R24 v1.3】`/settings` 现为设置页三栏中的「赛制模板」栏（AppBar 下 Tab 骨架见 S-01-account v1.2 §5.0，决策 D153）——本册全部模板 Card 与底部动作区整体落在本栏 | `src/App.jsx:38-45`（ProtectedRoute 包裹，未登录访问被弹回 `/login?next=`） |
 | 1.3 | 用户与入口 | 注册用户登录后经计时台 AppBar「设置」进入；广场复制成功后 `navigate('/settings')` 直达 | `src/GalleryPage.jsx:123`；计时台入口 `src/TimerControlPage.jsx`（另册） |
 | 1.4 | 业务类型 | master_data（保存即生效，无审批流） | S-02 API 档表头「功能类型」 |
-| 1.5 | 页面类型 | config（单页 9 Card 纵向布局 + 底部动作区）；局部 code 交互两处：阶段排序拖拽（§5.9）、PID 弹层（§5.6） | 页面结构总览见 §5.0 |
+| 1.5 | 页面类型 | config（【R24 v1.3】分栏前为「单页 9 Card 纵向布局 + 底部动作区」；分栏后本册承载**「赛制模板」栏**：C1~C6、C8、C9 七张 Card + 底部动作区（§5.10）纵向布局，保存按钮只属本栏——FX-15b）；局部 code 交互两处：阶段排序拖拽（§5.9）、PID 弹层（§5.6） | 页面结构总览见 §5.0；分栏骨架见 S-01-account v1.2 §5.0 |
 
 **页面 Card 总览**（`src/DebateSetting.jsx:741-1370`，自上而下）：
 
@@ -38,11 +38,11 @@
 | C4 | 计时模式 | 计时模式 | S-02（§5.4） |
 | C5 | 队名 | 队名 | S-02（§5.5） |
 | C6 | PID 时间线 | PID 时间线 | S-02 模板级装饰（§5.6） |
-| C7 | 提示音 | 提示音 | C-01-04 告警域（`SoundSettingsPanel`，设备本地偏好，不随模板保存；另册，本文不展开） |
+| C7 | 提示音 | 提示音 | C-01-04 告警域（`SoundSettingsPanel`，设备本地偏好，不随模板保存；另册，本文不展开）。【R24 v1.3】迁至设置页「计时器设置」栏（`/settings/timer`，FX-15a），不再位于本栏 |
 | C8 | 添加计时项目 | 添加计时项目 | S-02（§5.7） |
 | C9 | 调整顺序 | 调整顺序 | S-02（§5.9） |
-| 【R20】C10 | 两步验证 | 两步验证 | S-01-04；不在本篇展开，规格见 S-01-account PageSpec §5.1 |
-| 【R20】C11 | 我的登录记录 | 我的登录记录 | P-04；不在本篇展开，规格见 S-01-account PageSpec §5.3 |
+| 【R20】C10 | 两步验证 | 两步验证 | S-01-04；不在本篇展开，规格见 S-01-account PageSpec §5.1。【R24 v1.3】迁至设置页「账号与安全」栏（`/settings/account`，FX-15a） |
+| 【R20】C11 | 我的登录记录 | 我的登录记录 | P-04；不在本篇展开，规格见 S-01-account PageSpec §5.3。【R24 v1.3】同上迁至「账号与安全」栏 |
 
 ## 2. Action 定义
 
@@ -106,7 +106,7 @@ CFG 播种（initializeDefaultConfigurations：「默认配置」缺失则用内
 
 ## 5. 表单页（字段级规格）
 
-**表单形态**：独立页面（字段数远超 5，Dialog 不适用——符合 d4 §3.2 阈值规则）。**无逐字段即时保存**：全部编辑仅入本地 state，统一由 A04「保存」提交；页面离开无路由守卫，仅「切换模板」动作有 dirty 确认（实现行为如实记录）。
+**表单形态**：独立页面（字段数远超 5，Dialog 不适用——符合 d4 §3.2 阈值规则）。**无逐字段即时保存**：全部编辑仅入本地 state，统一由 A04「保存」提交；【R24 v1.3 修订】分栏前「页面离开无路由守卫，仅『切换模板』动作有 dirty 确认」——分栏后赛制模板栏**有未保存改动时离开设置页有应用内确认**（标题/正文/两按钮三语，沿 S-01-account v1.2 §5.0 FX-15c）+ 浏览器 `beforeunload` 兜底；未保存改动跨栏切换保留在内存（FX-15c）。「切换模板」dirty 确认不变。
 
 **dirty 检测机制**：`savedSnapshotRef` 保存最近一次载入/保存时刻的 9 字段 JSON 快照（debateStages/timerSettings/stageLabels/stageOrder/stageGrace/stageAutoAdvance/teamNames/stagePid/pidOptions），`isDirty()` 逐字节对比（`DebateSetting.jsx:79-151`）。
 
@@ -148,24 +148,24 @@ CFG 播种（initializeDefaultConfigurations：「默认配置」缺失则用内
 
 > **多语言阶段名实现注记**：三语名称输入**仅存在于新建环节时**——页面对**已有阶段无改名/改三语名入口**（`setStageLabels` 全部调用点为新建追加/载入回填/重置，`grep` 核实仅 `DebateSetting.jsx` 三处）；预置阶段名走 i18n `stages.<id>`。需改名只能删除重建该阶段。PRD §2.1.2.1「阶段名支持多语言」的写入口径以本实现为准。
 
-### 5.8 提示音 Card（`:1112-1121`）— `SoundSettingsPanel`（C-01-04 域，设备本地偏好，不随模板保存；本册不展开）。
+### 5.8 提示音 Card（`:1112-1121`）— `SoundSettingsPanel`（C-01-04 域，设备本地偏好，不随模板保存；本册不展开）。【R24 v1.3】迁至设置页「计时器设置」栏（`/settings/timer`，FX-15a）——偏好即改即生效，该栏无保存按钮；不位于「赛制模板」栏，也不受本栏保存与 dirty 快照影响。
 
 ### 5.9 C9 调整顺序（`:1204-1285`）— 全阶段 List：序号 Chip（primary）+ 拖拽把手 + 名称（多语言解析）+ 副文本（m:ss · 模式）；行可拖（HTML5 DnD，拖拽行 `action.selected` 高亮、目标行 `action.hover`）；行内 ↑/↓ 精确移动（首/末禁用）；底部提示条（拖拽快速调序/箭头精确移动）。
 
 ### 5.10 底部动作区（`:1346-1369`）— 「重置为默认」（outlined）+「保存」（contained success，大号），xs 纵排/sm 横排居中。
 
-### 5.12【R20】「账号与安全」区块（页面末尾，v1.1 新增）
+### 5.12【R20】「账号与安全」区块（页面末尾，v1.1 新增；【R24 v1.3】迁至「账号与安全」栏）
 
-- 位置：底部动作区**之后**、页面最末尾，有独立小标题 `account.sectionTitle`。与模板编辑流程无关，因此不插在模板各卡之间。
+- 位置：【R24 v1.3】区块整体迁至设置页「账号与安全」栏（`/settings/account`，FX-15a）——分栏前在底部动作区之后、页面最末尾，有独立小标题 `account.sectionTitle`；与模板编辑流程无关，因此不插在模板各卡之间（分栏后与模板编辑分属两栏，隔离更直接）。
 - 组成：两张卡——C10「两步验证」、C11「我的登录记录」。整块以 `React.lazy` 引入，不进入设置页主代码块；二维码库只在绑定弹窗里加载。
 - 与模板编辑的隔离：区块内的操作不触碰模板状态，不触发 `isDirty()`，不受「切换模板」确认的影响。
 - 字段、状态矩阵与词条不在本篇重复，见 S-01-account PageSpec §5。
 
-### 5.13【R21】全站公告横幅（页面顶部，v1.2 新增）
+### 5.13【R21】全站公告横幅（页面顶部，v1.2 新增；【R24 v1.3】三栏都显示）
 
-- 位置：AppBar 之上（App 根单实例挂载，Gate 1 W-1 统一——AppBar 在页面组件内部渲染，App 根横幅必在其上），模板编辑区相应下移；普通文档流（不悬浮）。
-- 组件为 **App 级单实例**（`AnnouncementBanner`，非本页实现），显示判定、关闭行为（关闭只记本机 localStorage，不触碰模板状态与 dirty 快照）、级别配色、三语词条均在 announcement-banner PageSpec（global/announcement-banner v1.0），本篇只登记位置。
-- 无公告、已关闭或请求失败时横幅不渲染，页面 9 Card 布局与本册全部交互零变化。
+- 位置：AppBar 之上（App 根单实例挂载，Gate 1 W-1 统一——AppBar 在页面组件内部渲染，App 根横幅必在其上），模板编辑区相应下移；普通文档流（不悬浮）。【R24 v1.3】设置页分三栏后横幅**三栏都显示**（`/settings`、`/settings/timer`、`/settings/account` 都在横幅白名单内——横幅册 v1.1 §1.2 四条正则；分区分栏不改变显示面，沿 R21 D66 裁定）。
+- 组件为 **App 级单实例**（`AnnouncementBanner`，非本页实现），显示判定、关闭行为（关闭只记本机 localStorage，不触碰模板状态与 dirty 快照）、级别配色、三语词条均在 announcement-banner PageSpec（global/announcement-banner **v1.1**），本篇只登记位置。
+- 无公告、已关闭或请求失败时横幅不渲染，「赛制模板」栏 7 Card 布局（分栏后 C1~C6、C8、C9）与本册全部交互零变化。
 
 ### 5.11 保存载荷（A04 实发内容）
 
@@ -177,9 +177,13 @@ CFG 播种（initializeDefaultConfigurations：「默认配置」缺失则用内
 
 ## 7. 路由定义
 
+【R24 v1.3】设置页路由扩为三条（D153，骨架见 S-01-account v1.2 §5.0）；本册承载的「赛制模板」栏即 `/settings` 本身（默认栏）：
+
 | 路由 | 页面 | 守卫 | 查询参数 | 锚点 |
 |------|------|------|---------|------|
-| `/settings` | DebateSetting | ProtectedRoute（未登录 → `/login?next=/settings`） | `?name=`（深链预选模板，优先级高于本地记忆）；`?ownerId=`（admin 代管深链，见 §8.4） | `src/App.jsx:38-45`；优先级 `src/utils/settingsScope.js:26-37` |
+| `/settings`（赛制模板栏，默认） | DebateSetting | ProtectedRoute（未登录 → `/login?next=/settings`） | `?name=`（深链预选模板，优先级高于本地记忆）；`?ownerId=`（admin 代管深链，见 §8.4）——两参数照旧有效、落在本栏 | `src/App.jsx:38-45`；优先级 `src/utils/settingsScope.js:26-37` |
+| `/settings/timer`（计时器设置栏，【R24】） | DebateSetting（C7 提示音卡迁入） | 同上 | 无 | 规划：src/App.jsx |
+| `/settings/account`（账号与安全栏，【R24】） | DebateSetting（C10/C11 与邮箱卡所在区块迁入） | 同上 | 无 | 规划：src/App.jsx |
 | 页内跳转 | 返回计时台 `/`（AppBar 返回钮）；广场 `/gallery`；登录 `/login`（退出后）；管理台 `/admin`（仅 admin） | — | — | `DebateSetting.jsx:672,723,893,693` |
 
 路由表集中声明于 `src/App.jsx`，页面经 `React.lazy` 懒加载（`App.jsx:9`）。
@@ -227,6 +231,7 @@ CFG 播种（initializeDefaultConfigurations：「默认配置」缺失则用内
 
 | 版本 | 日期 | 变更类型 | 变更说明 | 目标节 |
 |------|------|---------|---------|--------|
+| v1.3 | 2026-12-20 | structural / route_changed / copy_changed | 【R24】设置页分栏登记（主会话补查 B——分栏骨架与账号与安全栏的规格册 S-01-account v1.2 §5.0 已出、本册按宿主页册先例只登记位置与约束）：C1~C6、C8、C9 与 §5.10 底部动作区（重置为默认、保存）整体落在「赛制模板」栏（`/settings`，AppBar 下 Tab，保存按钮只属本栏——FX-15b）；C7 提示音卡（SoundSettingsPanel）迁至「计时器设置」栏（`/settings/timer`）；§5.12「账号与安全」区块（C10/C11 与邮箱卡）迁至「账号与安全」栏（`/settings/account`）；§5（表单形态）「页面离开无路由守卫」修订为——赛制模板栏有未保存改动时离开设置页有应用内确认与 beforeunload 兜底（S-01-account FX-15c），「切换模板」dirty 确认不变；§7 路由表扩为三条；§5.13 横幅注记改为三栏都显示（指向横幅册 v1.1 四条正则）。16 个 Action、保存载荷、dirty 快照机制零变更；区域划分与网址沿 D151/D153 不变 | §1.2/§1.5/Card 总览/§5 表单形态/§5.8/§5.12/§5.13/§7 |
 | v1.2 | 2026-12-19 | copy_changed | Gate 1 用户确认修订（W-1，2026-12-19 裁定）：§5.13 位置句由「AppBar 之下」改为「AppBar 之上」（App 根单实例挂载，AppBar 在页面组件内部渲染）。其余零变更 | §5.13 |
 | v1.2 | 2026-12-19 | structural | R21 增量设计（站内公告轮）：新增 §5.13 登记 App 级全局公告横幅的页面顶部挂载位（组件规格在 announcement-banner PageSpec v1.0，FL v1.3 §2.2.2.2 / P-05-02）。模板各卡、16 个 Action、保存载荷零变更 | §5.13 |
 | v1.1 | 2026-11-24 | structural | R20 增量设计：页面末尾新增「账号与安全」区块（C10 两步验证、C11 我的登录记录，按需加载）。模板各卡、16 个 Action、保存载荷零变更；两张新卡的规格在 S-01-account PageSpec，本篇只登记位置与隔离约束 | §1 Card 总览、§5.12 |

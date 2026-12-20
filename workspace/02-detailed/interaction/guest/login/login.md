@@ -2,15 +2,15 @@
 
 | 属性 | 值 |
 |------|-----|
-| 文档性质 | v1.0 部分为逆向归档：如实反映现有实现。v1.1 增量以【R20】标注、v1.2 增量以【R23】标注，均属前瞻设计，待代码阶段实现 |
-| 版本 | v1.2 |
-| 状态 | 稳定（v1.0）+ 设计稿（v1.1【R20】已实现未发布；v1.2【R23】待代码阶段实现） |
+| 文档性质 | v1.0 部分为逆向归档：如实反映现有实现。v1.1 增量以【R20】标注、v1.2 增量以【R23】标注、v1.3 增量以【R24】标注，均属前瞻设计，待代码阶段实现 |
+| 版本 | v1.3 |
+| 状态 | 稳定（v1.0）+ 设计稿（v1.1【R20】已实现未发布；v1.2【R23】待代码阶段实现；v1.3【R24】待代码阶段实现） |
 | 最后更新 | 2026-12-19 |
-| 用户类型 | 访客（主角色，FL §2.4.1.1「账号注册」+ 登录入口；【R23】FL v1.4 §2.4.1.1「密码找回」入口）；注册用户/管理员为次角色（同一页面登录，FL §2.2.1.1） |
-| 覆盖页面 | `/login` 登录页（src/LoginPage.jsx，登录/注册双模式单表单）+ AuthShell 氛围壳（src/components/AuthShell.jsx）；【R20】页面内的隐私说明弹窗与二次验证步骤；【R23】页面内新增「忘记密码？」链接（指向 `/forgot-password`）——忘记密码页与重置完成页是两个独立路由，规格在新建的 password-recovery PageSpec（判定理由见其 §1.2），本册只登记入口与跳转 |
-| 上游依据 | FL v1.4 §2.4.1.1 / §2.2.1.1；AA v1.4 §2.2.1.1~§2.2.1.5 / §2.2.1.7；API 文档 api-S-01-auth.md v1.2（STATUS/REGISTER/LOGIN/LOGOUT/ME/TOTP-VERIFY/TOTP-RECOVER/PRIVACY-NOTICE）；【R23】S-01 PRD v1.2 §5.11/§5.12；隐私说明正文草稿见 R20 §7 |
+| 用户类型 | 访客（主角色，FL §2.4.1.1「账号注册」+ 登录入口；【R23】FL v1.4 §2.4.1.1「密码找回」入口；【R24】注册可选邮箱）；注册用户/管理员为次角色（同一页面登录，FL §2.2.1.1） |
+| 覆盖页面 | `/login` 登录页（src/LoginPage.jsx，登录/注册双模式单表单）+ AuthShell 氛围壳（src/components/AuthShell.jsx）；【R20】页面内的隐私说明弹窗与二次验证步骤；【R23】页面内新增「忘记密码？」链接（指向 `/forgot-password`）——忘记密码页与重置完成页是两个独立路由，规格在新建的 password-recovery PageSpec（判定理由见其 §1.2），本册只登记入口与跳转；【R24】注册模式增可选邮箱字段（§5.8） |
+| 上游依据 | FL v1.8 §2.4.1.1 / §2.2.1.1；AA v1.6 §2.2.1.1~§2.2.1.5 / §2.2.1.7；API 文档 api-S-01-auth.md v1.3（STATUS/REGISTER 可选 email/LOGIN/LOGOUT/ME/TOTP-VERIFY/TOTP-RECOVER/PRIVACY-NOTICE/EMAIL-VERIFY 单因子）；【R23】S-01 PRD v1.2 §5.11/§5.12；【R24】S-01 PRD v1.3 §5.14（注册可选邮箱规则）、§5.12（邮件未启用时注册页不变）；隐私说明正文草稿见 R20 §7（R24 §7 增补注册收集场景） |
 | 实现锚点 | src/LoginPage.jsx、src/components/AuthShell.jsx、src/context/AuthContext.jsx、src/services/authService.js、src/utils/authCopy.js、src/App.jsx |
-| 交互确认方式 | d4 分册 Step 4 七项确认在本流水线运行中无交互用户，v1.0 以「逐项对代码核对」替代；v1.1 的【R20】增量依据用户已裁定的决策（R20 D44、D46、D50）与 S-01 PRD v1.1 §5.5、§5.6；v1.2 的【R23】增量依据用户裁定 D83 与决策 D94/D108（密码恢复独立成册），确认记录见 §8.0 |
+| 交互确认方式 | d4 分册 Step 4 七项确认在本流水线运行中无交互用户，v1.0 以「逐项对代码核对」替代；v1.1 的【R20】增量依据用户已裁定的决策（R20 D44、D46、D50）与 S-01 PRD v1.1 §5.5、§5.6；v1.2 的【R23】增量依据用户裁定 D83 与决策 D94/D108（密码恢复独立成册）；v1.3 的【R24】增量依据用户裁定 D118（注册邮箱选填——修订 R23 D86「注册页不动」）与设计决策 D129/D142/D143（S-01 API v1.3 REGISTER 增量），确认记录见 §8.0 |
 
 > 组件命名说明：本栈（react-vite-web）无 Scm* 组件映射（📎 vue3-engine 参考实现）；页面为 MUI 函数组件 + hooks（profiles/react-vite-web/skills/frontend-specs/SKILL.md）。
 >
@@ -72,7 +72,7 @@
 | # | 项 | 值 |
 |---|----|---|
 | FX-052 | 表单类型 | 单页表单（Stack component="form"）；登录与注册**共用同一组字段**，以本地 state `mode`（'login'\|'register'，默认 'login'）切换标题/按钮文案与 autoComplete——**非两个路由、非 Dialog** |
-| FX-053 | 字段清单 | ① username：TextField required，autoComplete="username"，helperText=`auth.usernameHint` ② password：TextField required type="password"，autoComplete 按 mode 切换 `new-password`/`current-password`，helperText=`auth.passwordHint` ③ 主按钮：Button variant="contained" size="large"，文案 `auth.register`（注册模式）/`auth.login`（登录模式） ④ 【R20】注册模式追加：同意勾选框（FormControlLabel + Checkbox，§5.5） |
+| FX-053 | 字段清单 | ① username：TextField required，autoComplete="username"，helperText=`auth.usernameHint` ② password：TextField required type="password"，autoComplete 按 mode 切换 `new-password`/`current-password`，helperText=`auth.passwordHint` ③ 主按钮：Button variant="contained" size="large"，文案 `auth.register`（注册模式）/`auth.login`（登录模式） ④ 【R20】注册模式追加：同意勾选框（FormControlLabel + Checkbox，§5.5） ⑤ 【R24】注册模式追加：可选邮箱字段（§5.8——`mailReady` 驱动显隐，位于口令框与同意勾选框之间） |
 | FX-054 | 客户端校验 | 仅 required；提交时 username trim。格式规则（用户名 `^[a-z0-9_]{3,32}$`、密码 8–200）**依赖服务端**（api-S-01-auth.md §3.4 错误码表 400 行），helperText 仅作提示不作校验。服务端错误消息为英文机器串直显（现状） |
 | FX-055 | 提交行为 | submit：清错误 → submitting=true → 按 mode 调 login 或 register → submitting=false；失败 `setError(result.message || t('auth.failed'))`；成功由 §2 后置行为接管跳转 |
 | FX-056 | 错误展示 | 表单顶部 `Alert severity="error"`；无 message 时回落 `auth.failed`。【R20】二次验证步骤的错误在步骤内部展示（§5.6） |
@@ -172,7 +172,29 @@ status 的 Context 缺省值为 `{hasUsers:true, registrationOpen:false}`，`/ap
 
 文案遵循 frontend-rules R6：直白说清结果与下一步，不用感叹号，不堆砌 emoji，不直出系统术语。
 
-### 5.8 【R23】「忘记密码？」入口
+### 5.8 【R24】注册模式的可选邮箱字段（用户裁定 D118——修订 R23 D86「注册页不动」；S-01 API v1.3 REGISTER）
+
+| # | 项 | 值 |
+|---|----|----|
+| FX-52a | 显隐 | **仅注册模式**且 `status.mailReady === true` 时渲染（STATUS 响应字段，AuthContext 已拉取；`mailReady` 缺失或为 false 时字段不渲染——邮件未启用时注册页与现在完全一样，D118）；登录模式不渲染。位置：口令框之后、同意勾选框之前 |
+| FX-52b | 字段本身 | TextField：label `auth.emailOptional`（「邮箱（可选）」）；`type="email"`、`autocomplete="email"`；留空即不填——不填也能注册（请求体不带 `email`，请求与响应和 v1.2 逐字节一致）；helperText `auth.emailHint`（「填写后会收到一封验证邮件，验证之前账号照常使用。」——把后果说在前头） |
+| FX-52c | 客户端校验 | 留空跳过；非空时仅做「含 @」最小预检（与既有字段同口径——格式细则依赖服务端 `EMAIL_FORMAT`）；提交时 trim |
+| FX-52d | 提交携带 | 注册请求体增 `email`（仅当非空）；REGISTER 处理次序与响应结构不变（S-01 API v1.3 §4.4 REGISTER——响应不因邮箱而变化） |
+| FX-52e | 失败提示 | 400 `EMAIL_FORMAT` → 表单内 Alert `auth.emailFormatError`（「邮箱格式看起来不对，请检查后重试。」）；409 `EMAIL_TAKEN` → 表单内 Alert `auth.emailTakenError`（「这个邮箱已被使用。换一个邮箱，或留空继续注册。」——**说清结果与两条出路**，泄露面为服务端既定取舍，S-01 PRD v1.3 §13 G-6）；其余错误沿 FX-056 页面级口径 |
+| FX-52f | 提交后提示 | 注册成功：沿既有成功后置行为（自动登录跳转）；**带邮箱时**另发 notify `auth.emailSentHint`（「验证邮件已发送到 {{email}}。验证之前账号照常使用，验证后可用邮箱找回密码。」）——在跳转后的目标页显示（FeedbackContext 全局 notify，跨路由存活）；不带邮箱时无此提示（请求与响应和现在完全一致） |
+| FX-52g | 限流提示 | 429（per-IP 或 per-邮箱键命中）→ 沿限流器 JSON body 直显 + `Retry-After` 语义不变（表单顶部 Alert） |
+
+**新增词条**（`auth.email*` 追加 **5 键**，三语——emailOptional/emailHint/emailFormatError/emailTakenError/emailSentHint）：
+
+| 键 | zh-Hans | en | fr-CA |
+|----|---------|----|-------|
+| `auth.emailOptional` | 邮箱（可选） | Email (optional) | Courriel (facultatif) |
+| `auth.emailHint` | 填写后会收到一封验证邮件，验证之前账号照常使用。 | If you add one, we’ll send a verification email; your account works as usual until it’s verified. | Si vous en ajoutez un, un courriel de vérification sera envoyé ; votre compte fonctionne normalement avant la vérification. |
+| `auth.emailFormatError` | 邮箱格式看起来不对，请检查后重试。 | That email address doesn’t look right — check it and try again. | L’adresse courriel semble incorrecte — vérifiez-la et réessayez. |
+| `auth.emailTakenError` | 这个邮箱已被使用。换一个邮箱，或留空继续注册。 | This email is already in use. Use a different one, or leave it empty to continue. | Ce courriel est déjà utilisé. Choisissez-en un autre, ou laissez le champ vide pour continuer. |
+| `auth.emailSentHint` | 验证邮件已发送到 {{email}}。验证之前账号照常使用，验证后可用邮箱找回密码。 | A verification email was sent to {{email}}. Your account works as usual before verifying; after that you can recover your password by email. | Un courriel de vérification a été envoyé à {{email}}. Votre compte fonctionne normalement avant la vérification ; ensuite, vous pourrez récupérer votre mot de passe par courriel. |
+
+### 5.9 【R23】「忘记密码？」入口（【R24 v1.3】节号由 5.8 顺延——新增 5.8 可选邮箱字段节，见其更新记录）
 
 | # | 项 | 值 |
 |---|----|----|
@@ -238,6 +260,7 @@ status 的 Context 缺省值为 `{hasUsers:true, registrationOpen:false}`，`/ap
 
 | 版本 | 日期 | 变更类型 | 变更说明 |
 |------|------|---------|---------|
+| v1.3 | 2026-12-19 | field_added / copy_changed | 【R24】注册模式增可选邮箱字段（§5.8 新节；用户裁定 D118 修订 R23 D86「注册页不动」）：`mailReady === true` 时在口令框与同意框之间渲染「邮箱（可选）」——留空请求与响应和 v1.2 逐字节一致（FX-52b/52d）；提交带 `email` 走 REGISTER 占用预检（409 `EMAIL_TAKEN` 提示「换一个邮箱，或留空继续注册」——两条出路，泄露面 S-01 PRD v1.3 §13 G-6）与 `EMAIL_FORMAT` 表单内提示（FX-52e）；成功且带邮箱时 notify `auth.emailSentHint`（验证邮件已发到 {{email}}、验证前账号照常使用，FX-52f）；新增三语词条 `auth.emailOptional`/`emailHint`/`emailFormatError`/`emailTakenError`/`emailSentHint` 5 键；§5.8/§5.9 节号顺延（忘记密码入口节由 5.8 改 5.9，password-recovery.md FX-124 引用同步） |
 | v1.2 | 2026-12-19 | action_added / copy_changed / route_changed | 【R23】增量设计：登录模式密码框下新增「忘记密码？」文字链接（恒显，不随 `mailReady` 隐藏——SMTP 未配置时找回页仍走管理员通道）；新增 1 条三语词条 `auth.forgotPassword`；跳转目标 `/forgot-password`（忘记密码页与重置完成页判定为**新建 PageSpec** `guest/password-recovery`，决策 D108——两个新公开路由而非登录页分区，本册只登记入口与出口）。登录页自身表单与流程零变更 |
 | v1.1 | 2026-11-24 | field_added / action_added / copy_changed / route_changed | R20 增量设计：表单之前新增隐私提示行与隐私说明入口（弹窗，纯文本渲染）；注册模式新增必须勾选的同意项并在说明加载成功前禁用；新增二次验证步骤（动态口令与恢复码两个分支，按需加载）；登录成功且有待办步骤时跳转引导页；新增 20 条三语词条；登记注册页文案热修复后的基线 |
 | v1.0 | 2026-11-11 | initial | 逆向归档首次生成：登录页双模式单表单（login/register 共字段）、页面形态机三分支（注册开放可切换/关闭提示/空库自动入注册）、next 深链白名单回跳、首绘瞬时态注记，依现有实现成文 |
@@ -250,5 +273,5 @@ status 的 Context 缺省值为 `{hasUsers:true, registrationOpen:false}`，`/ap
 | M2 | 每个 Action 有接口编码对应且 API 编码在对应 API 文档中存在 | ✅ §2 对照表逐条对读（STATUS/LOGIN/REGISTER/LOGOUT/TOTP-VERIFY/TOTP-RECOVER/PRIVACY-NOTICE 均见 api-S-01-auth.md v1.2 §4.4）；【R23】`gotoForgotPassword` 标注「无接口——路由跳转」 |
 | M3 | 字典 Key 均在 enum-pool.md 有定义 | ✅ EP-IDENT-02、EP-IDENT-01、EP-I18N-01、EP-IDENT-07、EP-IDENT-08（enum-pool.md）；【R23】STATUS 的 `mailReady` 为响应字段非枚举（api-S-01-auth.md v1.2 §4.4 就地修订） |
 | M4 | 占位符残留 | ✅ 无（`{{count}}` 等是 i18n 插值占位，属词条语法，不是待填内容） |
-| M5 | 变更记录含本次更新行 | ✅ §9 v1.2 行 |
+| M5 | 变更记录含本次更新行 | ✅ §9 v1.3 行（【Gate 1 第 2 轮 I-5】指针由 v1.2 更正；v1.3 行 :263 在案） |
 | FX 核查 | FX-059a、FX-065~FX-083 逐条对照 S-01 PRD v1.1 §5.5、§5.6 与 api-S-01-auth.md §4.4；【R23】FX-084~FX-087 逐条对照 S-01 PRD v1.2 §5.11/§5.12 与 password-recovery PageSpec | ✅ 剩余次数、429、凭据失效、503 的分支与接口错误码表一致；入口恒显与找回页降级规则一致 |

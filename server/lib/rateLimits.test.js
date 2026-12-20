@@ -2,6 +2,8 @@ import {
     createDisplayRateLimiter,
     createGalleryRateLimiter,
     createLoginRateLimiter,
+    createMailTestRateLimiter,
+    createRegisterEmailRateLimiter,
     createRegisterRateLimiter,
 } from './rateLimits.js';
 
@@ -87,4 +89,32 @@ test('each factory call returns an independent limiter', () => {
     a(first.req, first.res, () => {});
     expect(first.replies[0]).toBe(429);
     expect(second.replies).toHaveLength(0);
+});
+
+test('registerEmail limiter counts per normalized address, five per hour (R24 D28)', () => {
+    const limiter = createRegisterEmailRateLimiter({});
+    for (let index = 0; index < 5; index += 1) {
+        expect(limiter.hit('same@example.com').allowed).toBe(true);
+    }
+    const blocked = limiter.hit('same@example.com');
+    expect(blocked.allowed).toBe(false);
+    expect(blocked.retryAfterSec).toBeGreaterThanOrEqual(1);
+    // A different address keeps its own bucket.
+    expect(limiter.hit('other@example.com').allowed).toBe(true);
+    // Env override changes the threshold.
+    const tight = createRegisterEmailRateLimiter({ AUTH_REGISTER_EMAIL_RATE_MAX: '1' });
+    expect(tight.hit('x@example.com').allowed).toBe(true);
+    expect(tight.hit('x@example.com').allowed).toBe(false);
+});
+
+test('mailTest limiter counts per admin account, five per hour (R24 add-on D161)', () => {
+    const limiter = createMailTestRateLimiter({});
+    for (let index = 0; index < 5; index += 1) {
+        expect(limiter.hit('admin-1').allowed).toBe(true);
+    }
+    expect(limiter.hit('admin-1').allowed).toBe(false);
+    // Another administrator is untouched.
+    expect(limiter.hit('admin-2').allowed).toBe(true);
+    const tight = createMailTestRateLimiter({ MAIL_TEST_RATE_MAX: '0x' }); // invalid → default
+    expect(tight.hit('a').allowed).toBe(true);
 });

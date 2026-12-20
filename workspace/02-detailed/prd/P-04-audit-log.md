@@ -3,12 +3,12 @@
 | 属性 | 值 |
 |------|-----|
 | 模块编码 | P-04（应用域：平台支撑域，无子模块） |
-| 版本 | v1.1 |
-| 状态 | 已实现、未发布（R20）；v1.1【R23】事件目录扩 5 值（待代码阶段实现） |
-| 最后更新 | 2026-12-19 |
-| 文档性质 | 前瞻设计：本模块为 R20 新增能力，已随 R20 实现、未发布；v1.1 增量部分以【R23】标注，属前瞻设计 |
-| 上游依据 | AA v1.2 §2.4.4；FL v1.2 §2.2.2.1 / §2.3.3.1；R20 安全与合规设计说明（决策 D45、D48、D49、D58、D59、D60、D64）；【R23】R23 决策 D83~D91（AA v1.4 更新记录）与 D92~D102（S-01 PRD v1.2 更新记录） |
-| 事件来源 | S-01（注册、登录、两步验证、隐私同意；【R23】找回口令两通道、邮箱绑定）、D-01（账号治理、模板强制删除、两步验证重置；【R23】密码重置链接签发、服务器脚本重置口令）、D-02（注册开关）、S-03（模板发布、下架） |
+| 版本 | v1.3 |
+| 状态 | 已实现、未发布（R20）；v1.1【R23】与 v1.2【R24】事件目录扩值（待代码阶段实现）；v1.3【R24 追加】测试发送事件扩值（待代码阶段实现） |
+| 最后更新 | 2026-12-20 |
+| 文档性质 | 前瞻设计：本模块为 R20 新增能力，已随 R20 实现、未发布；v1.1 增量部分以【R23】标注、v1.2 增量部分以【R24】标注，属前瞻设计 |
+| 上游依据 | AA v1.2 §2.4.4；FL v1.2 §2.2.2.1 / §2.3.3.1；R20 安全与合规设计说明（决策 D45、D48、D49、D58、D59、D60、D64）；【R23】R23 决策 D83~D91（AA v1.4 更新记录）与 D92~D102（S-01 PRD v1.2 更新记录）；【R24】R24 决策 D114~D124（AA v1.6 更新记录）与本轮 D131/D132（S-01 PRD v1.3、P-06 PRD v1.0 §13） |
+| 事件来源 | S-01（注册、登录、两步验证、隐私同意；【R23】找回口令两通道、邮箱绑定；【R24】注册邮箱验证——沿用既有事件并扩来源标注）、D-01（账号治理、模板强制删除、两步验证重置；【R23】密码重置链接签发、服务器脚本重置口令）、D-02（注册开关）、S-03（模板发布、下架）、【R24】P-06（邮件模板保存与恢复默认；【R24 追加】发送测试邮件——MAIL-TEST，result 可为 failure） |
 | 规划落点 | `server/lib/auditLog.js`（写入器、策略、清洗）、`server/routes/audit.js`（查询接口）、MongoDB 集合 `audit_logs` |
 
 ## 第一部分：PRD 正文
@@ -87,10 +87,13 @@
 | 21 | `password_reset_issued`【R23】 | 密码重置链接签发 | success | 管理员 → 目标账号 | `channel`（恒 `admin`） | 增补：签发意味着一条能改口令的凭据已离开系统（由管理员转交），是口令可能易主的先行信号；本人也能在「我的登录记录」看到有人为自己签发过链接 | 增补 |
 | 22 | `password_reset_email_requested`【R23】 | 邮件自助重置请求（命中账号） | success | 匿名请求方 → 所涉账号 | `maskedAddress` | 增补：有人知道该账号的已验证邮箱并请求重置——口令失守后的第一信号；未命中任何账号的请求不产生事件（没有可挂靠的账号，决策 D98） | 增补 |
 | 23 | `password_reset_completed`【R23】 | 口令重置完成 | success | 匿名持链接者或管理员或脚本 → 目标账号 | `channel`（`admin` \| `email` \| `script`） | 增补：凭据被更换的时刻，本人必须能看到（「我的登录记录」）；不记任何口令值与令牌 | 增补 |
-| 24 | `email_bind_requested`【R23】 | 发起邮箱绑定或换绑 | success | 操作者 → 自己 | `action`（`bind` \| `change`）、`maskedAddress` | 增补：账号即将新增/更换联络邮箱的起点；非本人发起意味着会话或口令失守 | 增补 |
-| 25 | `email_bind_completed`【R23】 | 邮箱验证完成（绑定或换绑生效） | success | 操作者 → 自己 | `action`（`bind` \| `change`）、`maskedAddress` | 增补：联络邮箱实际变更的时刻，直接改变后续找回通道；本人能看到 | 增补 |
+| 24 | `email_bind_requested`【R23】 | 发起邮箱绑定或换绑 | success | 操作者 → 自己 | `action`（`bind` \| `change`；【R24】扩 `register`——注册时填写邮箱并发验证邮件，来源注明，操作者=新账号自己）、`maskedAddress` | 增补：账号即将新增/更换联络邮箱的起点；非本人发起意味着会话或口令失守 | 增补 |
+| 25 | `email_bind_completed`【R23】 | 邮箱验证完成（绑定或换绑生效） | success | 操作者 → 自己 | `action`（`bind` \| `change`；【R24】同扩 `register`）、`maskedAddress` | 增补：联络邮箱实际变更的时刻，直接改变后续找回通道；本人能看到 | 增补 |
+| 26 | `mail_template_updated`【R24】 | 修改邮件模板 | success | 管理员 → 无 | `type`（`password_reset` \| `email_verify`）、`language`（`zh-Hans` \| `en` \| `fr-CA`）、`subjectLength`、`bodyLength` | 增补：邮件文案是发往用户邮箱内容的来源，被篡改意味着以系统名义发信——保存即留痕（谁在何时改了哪份、改后多大）；不记主题与 HTML 正文全文（负面清单「用户内容」） | 增补 |
+| 27 | `mail_template_reset`【R24】 | 恢复邮件模板默认 | success | 管理员 → 无 | `type`、`language` | 增补：自定义内容被放弃回到默认，与修改同级的模板状态变更；恢复为幂等动作，无记录时恢复成功但不重复写事件（P-06 §5.5） | 增补 |
+| 28 | `mail_test_sent`【R24 追加】 | 发送测试邮件 | success / **failure** | 管理员 → 无 | `maskedAddress` | 增补：管理员主动触发的真实 SMTP 外发动作，成败都是「通道配置是否正确」的排查事实（首个可 failure 的治理触发事件——投递失败是测试的预期输出而非接口异常）；不记 reason 与邮件正文（失败摘要在服务端日志，脱敏口径 `describeDeliveryError`）；收件地址只记脱敏形式 | 增补 |
 
-R20 目录共 20 种事件类型，对应 wire 枚举 EP-AUDIT-01（enum-pool.md §3.7）。【R21】P-05 站内公告扩入 `announce_published`、`announce_updated`、`announce_withdrawn` 三值（detail 白名单见 P-05 PRD §5.6），EP-AUDIT-01 现为 23 值；本档 §3.3 目录保持 R20 范围不变。【R23】忘记密码轮扩入 `password_reset_issued`、`password_reset_email_requested`、`password_reset_completed`、`email_bind_requested`、`email_bind_completed` 五值（上表 #21~#25，detail 白名单见各行），EP-AUDIT-01 现为 28 值（枚举池登记由 D3 落池）。【R23】五类事件的失败侧不设事件：重置/验证令牌为高熵随机值、无暴力破解面，命中不了账号则事件无从挂靠；统一提示已防泄露（决策 D98）。
+R20 目录共 20 种事件类型，对应 wire 枚举 EP-AUDIT-01（enum-pool.md §3.7）。【R21】P-05 站内公告扩入 `announce_published`、`announce_updated`、`announce_withdrawn` 三值（detail 白名单见 P-05 PRD §5.6），EP-AUDIT-01 现为 23 值；本档 §3.3 目录保持 R20 范围不变。【R23】忘记密码轮扩入 `password_reset_issued`、`password_reset_email_requested`、`password_reset_completed`、`email_bind_requested`、`email_bind_completed` 五值（上表 #21~#25，detail 白名单见各行），EP-AUDIT-01 现为 28 值（枚举池登记由 D3 落池）。【R23】五类事件的失败侧不设事件：重置/验证令牌为高熵随机值、无暴力破解面，命中不了账号则事件无从挂靠；统一提示已防泄露（决策 D98）。【R24】扩入 `mail_template_updated`、`mail_template_reset` 两值（上表 #26/#27，detail 白名单见各行，detail 校验器随 `FIELD_VALIDATORS` 模式扩展：`type` 二值、`language` 三值、两个 Length 非负整数），EP-AUDIT-01 现为 30 值（枚举池登记由 D3 落池）；#24/#25 的 `action` 取值域扩 `register`（EP-IDENT-11 同步扩值，来源注明为注册——沿用既有事件、不新增类型，S-01 PRD v1.3 §5.14 决策 D131）；模板两事件的失败侧不设事件（保存失败不落库、恢复默认幂等，没有「成功之外的独立事实」，P-06 PRD §9）。【R24 追加 D162】扩入 `mail_test_sent` 一值（上表 #28，EP-AUDIT-01 现为 **31** 值；result 可为 success/failure——首个可 failure 的治理触发事件，`AUDIT_FAILURE_TYPES` 同步扩入）。
 
 补充说明：
 
@@ -103,7 +106,7 @@ R20 目录共 20 种事件类型，对应 wire 枚举 EP-AUDIT-01（enum-pool.md
 | 类别 | 具体 |
 |------|------|
 | 口令与秘密 | 口令明文、口令散列、动态口令、恢复码（明文或哈希）、TOTP 密钥（明文或密文）、预登录凭据、会话令牌、Cookie；【R23】密码重置令牌与邮箱验证令牌（明文或哈希） |
-| 用户内容 | 模板名称与内容、阶段配置、队名、署名、比赛记录、广场搜索词 |
+| 用户内容 | 模板名称与内容、阶段配置、队名、署名、比赛记录、广场搜索词；【R24】邮件模板的主题与 HTML 正文全文（只允许概要形式出现在 #26/#27 的 `subjectLength`/`bodyLength`，沿 P-05 D76「概要不抄全文」先例） |
 | 本轮不采集的数据 | 【R23 修订】邮箱全文（只允许脱敏形式 `a***@example.com` 出现在 §3.3 #21~#25 的 detail，见决策 D98）、手机号、真实姓名、User-Agent、Referer、请求体原文、请求头、地理位置 |
 | 请求细节 | 完整请求体或查询串的转储、堆栈信息 |
 
@@ -317,6 +320,8 @@ R20 目录共 20 种事件类型，对应 wire 枚举 EP-AUDIT-01（enum-pool.md
 
 | 版本 | 日期 | 更新说明 |
 |------|------|---------|
+| v1.3 | 2026-12-20 | 【R24 追加需求 D162】事件目录扩 1 值（#28 `mail_test_sent`——管理员在后台「邮件」区域触发的真实 SMTP 测试外发，**result 可为 success/failure**：投递失败是测试的预期输出而非接口异常，成败都是「通道配置是否正确」的排查事实；EP-AUDIT-01 30→**31**，枚举池登记由 D3 落池）；`detail` 只允许 `maskedAddress`（收件地址按既有脱敏口径；不记 reason 与邮件正文——失败摘要在服务端日志）；`AUDIT_FAILURE_TYPES` 扩入本事件（P-04 API v1.4 同步）。事件来源补 P-06 MAIL-TEST 写入点。本轮决策 D160~D163；决策编号接续自 D159 |
+| v1.2 | 2026-12-19 | 【R24】事件目录扩 2 值（#26 `mail_template_updated`、#27 `mail_template_reset`——邮件模板保存与恢复默认，逐条必要性与 detail 白名单见 §3.3；模板事件由 P-06 写入点触发，来源清单补 P-06），EP-AUDIT-01 28→30（枚举池登记由 D3 落池）；#24/#25 的 `action` 取值域扩 `register`（注册邮箱验证沿用既有事件并注明来源，EP-IDENT-11 同步扩值——不新增事件类型，S-01 PRD v1.3 §5.14 决策 D131）；负面清单「用户内容」补邮件模板主题与正文全文（只允许概要长度字段，沿 P-05 D76 先例）；本人视图八类不变（模板事件不属于账号安全事件，仅管理员面可见）。本轮决策 D131/D132；决策编号接续自 D124 |
 | v1.1 | 2026-12-19 | 【R23 复查修订（W-4，就地，版本号不变）】§5.1【R23】行的行标签由「邮箱验证完成经邮件链接」更正为「经邮件链接完成重置」——该行讲的是 `password_reset_completed` channel=email，不是邮箱验证 |
 | v1.1 | 2026-12-19 | 【R23】事件目录扩 5 值（#21~#25：`password_reset_issued`、`password_reset_email_requested`、`password_reset_completed`、`email_bind_requested`、`email_bind_completed`，逐条必要性与 detail 白名单见 §3.3），EP-AUDIT-01 23→28（枚举池登记由 D3 落池）；负面清单修订：令牌（重置/验证，明文或哈希）入禁止清单，「邮箱全文」改为只允许脱敏形式（决策 D98）；§5.1 增两行（忘记密码页匿名请求记 IP 沿事前告知先例、邮件链接持有人不记操作者 IP）；§5.5 本人视图五类扩八类（+签发/完成/换绑完成）并增「操作者非本人的成功事件 IP 脱敏」规则；失败侧不设事件（高熵令牌无暴力面）。事件来源与上游依据补 S-01/D-01【R23】增量；状态行更正为「已实现、未发布（R20）」。本轮决策 D92~D102 见 S-01 PRD v1.2 更新记录 |
 | v1.0 | 2026-12-19 | 【R21】事实同步（就地修订）：§3.3 目录注记 EP-AUDIT-01 由 P-05 扩至 23 值（本档目录保持 R20 范围）；接口契约不变，见 P-04 API v1.1 与其 changelog |

@@ -3,9 +3,9 @@ import { AUTH_ME, mockBaseApi } from './mocks';
 
 /**
  * Admin-side registration toggle (管理侧注册开关):
- * 1) AdminPage shows the toggle card sourced from
- *    GET /api/admin/settings/registration; flipping the switch PUTs the new
- *    boolean and the label flips with the mocked response;
+ * 1) the site-settings area (/admin/settings, R24) shows the toggle sourced
+ *    from GET /api/admin/settings/registration; flipping the switch PUTs the
+ *    new boolean and the label flips with the mocked response;
  * 2) a closed registration (status.registrationOpen=false with users) shows
  *    the visitor-side "registration closed" hint and no register toggle.
  */
@@ -29,10 +29,6 @@ test('admin flips the registration switch and the PUT carries the new value', as
     await mockBaseApi(page);
     await page.route('**/api/auth/me', (route) =>
         route.fulfill({ json: { success: true, data: { ...AUTH_ME.data, role: 'admin' } } }));
-    await page.route('**/api/admin/users', (route) =>
-        route.fulfill({ json: { success: true, data: [] } }));
-    await page.route('**/api/admin/configurations', (route) =>
-        route.fulfill({ json: { success: true, data: [] } }));
     await page.route('**/api/admin/settings/registration', (route) => {
         if (route.request().method() === 'PUT') {
             const body = route.request().postDataJSON();
@@ -53,7 +49,10 @@ test('admin flips the registration switch and the PUT carries the new value', as
         return route.fulfill({ json: settingsPayload() });
     });
 
-    await page.goto('/admin');
+    // The switch lives in its own area since R24 (D151) — and it is the only
+    // switch on that page.
+    await page.goto('/admin/settings');
+    await expect(page.getByRole('heading', { level: 1, name: 'Site settings' })).toBeVisible();
 
     // Env-sourced closed state: switch off, switch enabled.
     // MUI Switch renders role="switch", not checkbox.

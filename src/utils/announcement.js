@@ -10,15 +10,16 @@ export const ANNOUNCE_DISMISSED_KEY = 'announce.dismissedRevision';
 
 export const ANNOUNCE_TEXT_MAX_LENGTH = 500;
 
-// Where the banner may appear (P-05 PRD §5.4, D66): the timer console, the
-// settings page, the records with their detail, and the admin page. Login,
-// the gate, the display screen, the gallery and 404 are excluded by simply
-// not matching.
+// Where the banner may appear (P-05 PRD §5.4, D66; R24 banner册 v1.1 §1.2):
+// the timer console, the settings page with its two extra tabs, the records
+// with their detail, and the admin console with its seven areas. One regex
+// per page family covers the whole family. Login, the gate, the display
+// screen, the gallery and 404 are excluded by simply not matching.
 const BANNER_PATHS = Object.freeze([
     /^\/$/,
-    /^\/settings$/,
+    /^\/settings(\/timer|\/account)?$/,
     /^\/records(\/[^/]+)?$/,
-    /^\/admin$/,
+    /^\/admin(\/(users|templates|announcements|mail|audit|settings))?$/,
 ]);
 
 export function isBannerPath(pathname) {

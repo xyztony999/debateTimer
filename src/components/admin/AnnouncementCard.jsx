@@ -374,6 +374,8 @@ export default function AnnouncementCard() {
 
     return (
         <Card>
+            {/* The header repeats the nav item's word, not a second name
+                (D117 同一东西同名): zh was 公告管理 here against nav 公告. */}
             <CardHeader title={t('admin.announceTitle')} subheader={t('admin.announceDesc')} />
             <CardContent>{listing}</CardContent>
         </Card>

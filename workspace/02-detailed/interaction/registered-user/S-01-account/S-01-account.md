@@ -2,15 +2,15 @@
 
 | 属性 | 值 |
 |------|-----|
-| 文档性质 | 前瞻设计【R20】：本篇 v1.0 全部为待代码阶段实现的交互规格，不是现网实现。v1.1 增量以【R23】标注 |
-| 版本 | v1.1 |
-| 状态 | 设计稿（v1.0 已实现、未发布；v1.1 待代码阶段实现） |
+| 文档性质 | 前瞻设计【R20】：本篇 v1.0 全部为待代码阶段实现的交互规格，不是现网实现。v1.1 增量以【R23】标注；v1.2 增量以【R24】标注（设置页分栏重构，待代码阶段实现） |
+| 版本 | v1.2 |
+| 状态 | 设计稿（v1.0 已实现、未发布；v1.1【R23】待代码阶段实现；v1.2【R24】待代码阶段实现） |
 | 最后更新 | 2026-12-19 |
 | 用户类型 | 注册用户（自愿两步验证、本人登录记录、隐私说明确认；【R23】绑定并验证邮箱）；管理员（强制绑定两步验证、隐私说明确认；【R23】同样经本区块绑定自己的邮箱） |
-| 覆盖页面 | ① `/gate` 登录后引导页（新页面）② `/settings` 设置页底部新增的「账号与安全」区块（【R20】两张卡：两步验证、我的登录记录；【R23】增第三张卡：邮箱，并含新用户绑定引导卡）③ 【R23】`/verify-email` 邮箱验证落地页（新页面） |
-| 上游依据 | FL v1.4 §2.2.1.1 / §2.2.2.1 / §2.3.1.1；AA v1.4 §2.2.1.4~§2.2.1.7 / §2.4.4；S-01 PRD v1.2 §5.5~§5.7、§5.10、§5.12；API 文档 api-S-01-auth.md v1.2（ME/TOTP-*/PRIVACY-*/STATUS 的 `mailReady` 就地修订/EMAIL-REQUEST-VERIFICATION/EMAIL-VERIFY）、api-P-04-audit.md v1.2（AUDIT-LOGINS，自见类型 5→8）；R23 决策 D86、D97、D109、D110、D111 |
-| 规划落点 | `src/GatePage.jsx`；`src/components/account/`（`TotpEnrollPanel`、`TotpCard`、`MyLoginsCard`、`PrivacyNoticeBody`；【R23】`EmailCard`、`EmailVerifyPage`）；`src/services/accountService.js`；`src/App.jsx`（路由）；`src/DebateSetting.jsx`（区块挂载） |
-| 交互确认方式 | d4 分册 Step 4 的七项确认以「用户裁定 + 设计默认取舍」替代：v1.0 依据用户裁定 D44、D46、D50 与 R20 §11.1 的 Q1、Q8；v1.1 的【R23】增量依据用户裁定 D86（设置页绑定并验证、新用户一次引导）与决策 D97（提示关闭只记本机）、D109（验证落地页并入本册）、D110（`mailReady` 探测）、D111（密码证明按 code 展开）。确认记录见 §8.0 |
+| 覆盖页面 | ① `/gate` 登录后引导页（新页面）② 【R24 v1.2】`/settings` 设置页「账号与安全」栏（分栏后的第三栏，网址 `/settings/account`——分栏骨架见 §5.0；本区块两张卡【R20】两步验证、我的登录记录 +【R23】邮箱卡与引导卡原样挂载于该栏）③ 【R23】`/verify-email` 邮箱验证落地页（新页面；【R24】单因子化后规格移至 password-recovery PageSpec §5.4——D152，本册 §5.5 保留历史与指路） |
+| 上游依据 | FL v1.8 §2.2.1.1 / §2.2.2.1 / §2.3.1.1；AA v1.6 §2.2.1.4~§2.2.1.7 / §2.4.4；S-01 PRD v1.3 §5.5~§5.7、§5.10、§5.12、§5.14；API 文档 api-S-01-auth.md v1.3（ME/TOTP-*/PRIVACY-*/STATUS 的 `mailReady`/EMAIL-REQUEST-VERIFICATION/EMAIL-VERIFY 单因子修订）、api-P-04-audit.md v1.3（AUDIT-LOGINS，自见 8 类）；【R24】设计方案 R24-分区与邮件设计说明.md §1（D153 分栏模型）、用户裁定 D115（三栏与保存归属）、D117；R23 决策 D86、D97、D109、D110、D111；【R24】D152/D153 |
+| 规划落点 | `src/GatePage.jsx`；`src/components/account/`（`TotpEnrollPanel`、`TotpCard`、`MyLoginsCard`、`PrivacyNoticeBody`；【R23】`EmailCard`、`EmailVerifyPage`）；`src/services/accountService.js`；`src/App.jsx`（路由）；`src/DebateSetting.jsx`（【R24】改造为三栏骨架：AppBar 下 Tab + 栏路由） |
+| 交互确认方式 | d4 分册 Step 4 的七项确认以「用户裁定 + 设计默认取舍」替代：v1.0 依据用户裁定 D44、D46、D50 与 R20 §11.1 的 Q1、Q8；v1.1 的【R23】增量依据用户裁定 D86（设置页绑定并验证、新用户一次引导）与决策 D97（提示关闭只记本机）、D109（验证落地页并入本册）、D110（`mailReady` 探测）、D111（密码证明按 code 展开）；v1.2 的【R24】增量依据用户裁定 D115（设置页三栏、保存按钮只属赛制模板栏）与决策 D152（验证规格移册）、D153（分栏路由与守卫）、设计方案 §1.6 自查。确认记录见 §8.0 |
 
 > 组件命名说明：本栈为 MUI 函数组件 + hooks（profiles/react-vite-web/skills/frontend-specs/SKILL.md）。引导页与登录页共用 AuthShell 氛围壳与隐私说明正文组件。
 
@@ -145,6 +145,34 @@ Action 后置统一行为：两步验证状态在每次绑定或关闭成功后�
 
 ## 5. 设置页「账号与安全」区块
 
+### 5.0【R24 v1.2】设置页三栏骨架（设计方案 §1.4 ⑦；用户裁定 D115、决策 D153）
+
+设置页由单条长页改为三栏（AppBar 下 Tab 行），**每栏一个网址**；本区块（账号与安全）整体成为第三栏，卡片规格（§5.1~§5.4）不变。
+
+| # | 项 | 值 |
+|---|----|----|
+| FX-15a | 三栏与网址 | 「赛制模板」`/settings`（默认栏——直达 `/settings` 即本栏，Tab 首位即本栏）、「计时器设置」`/settings/timer`（提示音与语音播报，原 SoundSettingsPanel）、「账号与安全」`/settings/account`（本区块三卡）。Tab 文案三语：`settings.tabTemplates` 赛制模板 / `settings.tabTimer` 计时器设置 / `settings.tabAccount` 账号与安全；当前栏 Tab 指示条（AppBar 主色下划线，MUI Tabs 既有样式） |
+| FX-15b | 保存按钮归属 | **「保存」按钮只属于「赛制模板」栏**（原页尾「重置为默认」「保存」两键随模板内容迁入该栏，保存一次写完模板相关全部内容——行为不变）；「计时器设置」与「账号与安全」两栏**没有保存按钮**：提示音/语音播报是本机偏好即时生效，账号与安全的动作各自带即时按钮（绑定/重发等）——按钮的缺席即说明（D115 裁定原文「保存按钮只属于这一栏」） |
+| FX-15c | 未保存改动跨栏保留 | 赛制模板栏的未保存改动在**切换到另两栏时保留在内存**（不落盘、不弹窗、回来还在）；离开设置页（去计时台/后台/退出）且该栏有未保存改动时，弹出应用内确认框——标题 `settings.unsavedTitle`（「有未保存的改动」）、正文 `settings.unsavedBody`（「赛制模板栏有未保存的改动，离开将丢失这些改动。」）、按钮「离开并丢弃」（destructive 色）/「留在本页」；刷新/关闭标签页由浏览器原生拦截兜底（`beforeunload`，三语不可控，已由应用内拦截前置）。判定=既有脏状态快照对比（v1.x 同口径，改为跨栏存活） |
+| FX-15d | 深链参数 | `?ownerId=`（管理员代管）与 `?name=`（深链预选）**照旧有效**：携带任一参数进入 `/settings`（或 `/settings/timer`、`/settings/account`）时，若当前不在赛制模板栏则切到该栏并承载参数（后台模板台账的「编辑」深链落在赛制模板栏，D153）；参数语义与 v1.x 一致（本人模板无归属警告） |
+| FX-15e | 键盘与焦点 | Tab 行为标准 MUI Tabs（左右箭头在 Tab 间移动、Enter/空格选择、选中即切换网址）；切栏后焦点移到该栏标题；未保存确认框为模态（焦点圈定，沿全局 confirm 模式） |
+| FX-15f | 公告横幅 | 全局公告横幅照常显示于 AppBar 之上（`/settings` 与两个子路径都在横幅白名单内——announcement-banner 册同步，本册只登记依赖） |
+| FX-15g | 窄屏顶栏形态（【2026-12-20 W-6 负责人裁定】保留现状不改代码） | 375 等窄屏下设置页 AppBar **折成两行**（语言选择器掉到第二行）；与后台顶栏（admin-page §4.0 FX-18f：窄屏保持单行）形态不同系有意保留——设置页 AppBar 左端返回箭头 + 标题 + 右侧语言/帮助/退出，窄屏一行放不下即自然换行，不为其压缩控件 |
+
+**新增词条**（`settings.tab.*` 与 `settings.unsaved*`，三语）：
+
+| 键 | zh-Hans | en | fr-CA |
+|----|---------|----|-------|
+| `settings.tabTemplates` | 赛制模板 | Debate templates | Modèles de débat |
+| `settings.tabTimer` | 计时器设置 | Timer settings | Réglages du chronomètre |
+| `settings.tabAccount` | 账号与安全 | Account & security | Compte et sécurité |
+| `settings.unsavedTitle` | 有未保存的改动 | Unsaved changes | Modifications non enregistrées |
+| `settings.unsavedBody` | 赛制模板栏有未保存的改动，离开将丢失这些改动。 | The Debate templates tab has unsaved changes; leaving will discard them. | L’onglet Modèles de débat comporte des modifications non enregistrées ; quitter les perdra. |
+| `settings.unsavedLeave` | 离开并丢弃 | Leave and discard | Quitter et abandonner |
+| `settings.unsavedStay` | 留在本页 | Stay on this page | Rester sur la page |
+
+### 5.1 「两步验证」卡
+
 ### 5.1 「两步验证」卡
 
 区块以 `React.lazy` 引入，挂在 `DebateSetting` 页面末尾（底部动作区之后）。挂载时执行 B01。
@@ -214,18 +242,11 @@ Action 后置统一行为：两步验证状态在每次绑定或关闭成功后�
 | 成功 | C02 成功 → 卡切到「验证中」态 + notify `account.email.requested`（「验证邮件已发送，请到邮箱查收并点击链接完成验证。」）；C04 成功（落地页完成后回到设置页或刷新 `/me`）→ 已验证态 + notify `account.email.bindDone`（「邮箱已验证」） |
 | 503 兜底 | 正常流卡不渲染；防御：直显服务端消息 + 建议刷新页面 |
 
-### 5.5 【R23】邮箱验证落地页 `/verify-email`
+### 5.5 【R23】邮箱验证落地页 `/verify-email`（【R24 v1.2】规格移册——D152）
 
-邮件里的验证链接指向 `/verify-email?token=<64-hex>`（深链沿根路径 404 跳转机制，`?token=` 保真度实现前实测——与 password-recovery PageSpec §5.2 同一注记；**实测已于 2026-12-19 通过：token 经 404 中转逐字节一致，替代形态不必启用，结论同 password-recovery §5.2**）。页面归本册（决策 D109：会话面账号流程，沿本册承载 `/gate` 的先例）。
+邮件里的验证链接指向 `/verify-email?token=<64-hex>`（深链沿根路径 404 跳转机制，保真度实测已于 2026-12-19 通过：token 经 404 中转逐字节一致，结论同 password-recovery §5.2）。R23 时页面归本册（D109：当时为「会话+令牌双因子」的会话面流程）。
 
-| # | 项 | 值 |
-|---|----|----|
-| FX-20a | 进入判定 | AuthShell 卡。未登录 → 渲染提示 `account.email.verify.loginFirst`（「请先登录，登录后会自动继续验证。」）并 `<Navigate to="/login?next=/verify-email?token=…">`——登录成功后按 `next` 回到本页自动继续（login PageSpec FX-123 的白名单已允许 `/verify-email` 这类单段路径） |
-| FX-20b | 自动执行 | 已登录且 `token` 为 64 位 hex：挂载即自动执行一次 C04（不需要用户再点按钮）；`token` 缺失或格式不符 → 直接渲染失效态（FX-20d） |
-| FX-20c | 进行中 | 卡内线性进度；不重复触发（StrictMode 双挂载防抖：以 ref 标记已执行） |
-| FX-20d | 失效态（400 `LINK_INVALID`） | 图标 + `account.email.verify.invalid`（「链接无效或已过期，请在设置页重新发送验证邮件。」）+ 主按钮「去设置页」（C05）。不区分无效/过期/已用 |
-| FX-20e | 成功态 | `account.email.verify.done`（`{{address}}` 取响应 `email`，完整地址显示给本人）+ 调用 `refresh()` 重拉 `/me` + 主按钮「去设置页」（C05）。成功后 URL 中的 `token` 已作废，不做主动清除 |
-| FX-20f | 409 `EMAIL_TAKEN`（并发冲突） | Alert `account.email.taken` + 「去设置页」——设置页里候选仍在，可换地址重发 |
+**【R24 v1.2 修订】**：验证完成改为**令牌单因子**（S-01 API v1.3 EMAIL-VERIFY 匿名持令牌，D29/D145——不再要求会话，未登录在任意浏览器点开即可完成），该页随之成为**无登录态访客流程**；按 R23 D108 的同一判定（无登录态流程归 guest 分册、到达路径多元），本页交互规格**移至 password-recovery PageSpec §5.4**（含注册来源验证、异地点开、无登录态的全部状态与词条）——本册 §5.5 保留路由事实（FX-186a/186b：路由与 401 公共路径清单不变）与指路；R23 的 FX-20a「未登录先登录再继续」流程随会话因子废止（词条 `account.email.verify.loginFirst` 停用）。已登录用户从设置页「验证中」态点链接回来的成功反馈（`account.email.bindDone`）由设置页自行处理，不受移册影响。
 
 ### 5.6 新增界面词条（三语）
 
@@ -366,8 +387,8 @@ Action 后置统一行为：两步验证状态在每次绑定或关闭成功后�
 | FX-182 | 路由位置 | 与 `/login` 一样视为公开路由：`apiClient` 的 401 拦截器对 `/gate` 不跳转。会话失效时由 FX-122 导向登录页 |
 | FX-183 | 入口 | ① 登录、注册、二次验证成功且 `pending` 非空（login PageSpec v1.1 FX-125）② `ProtectedRoute` 对任何受保护路由的重定向（FX-126），携带 `next` 为原路径与查询 |
 | FX-184 | 出口 | `pending` 清空后跳 `safeNextPath(next)`；`next` 缺省或为 `/gate` 自身时跳 `/`（FX-123）；退出登录跳 `/login` |
-| FX-185 | `/settings` | 路由不变（既有 ProtectedRoute）。本篇只在该页末尾新增区块 |
-| 【R23】FX-186a | `/verify-email` 路由声明 | 新增公开可直达路由（带 `?token=`）：`React.lazy(() => import('./EmailVerifyPage'))`。守卫语义特殊——未登录不跳登录墙外，而是页内提示并带 `next` 进入登录页（FX-20a）；因此**不包 ProtectedRoute**，登录态判定在组件内（与 `/gate` 同模式）。axios 401 拦截器对 `/verify-email` 同样不自动跳转（加入公共路径清单，apiClient.js）——页内自己处理 |
+| FX-185 | `/settings` | 【R24 v1.2】路由扩为三条：`/settings`（默认=赛制模板栏）、`/settings/timer`、`/settings/account`（本区块所在栏）——均既有 ProtectedRoute；分栏骨架见 §5.0（D153）。v1.x 的「页末区块」形态由栏承载 |
+| 【R23】FX-186a | `/verify-email` 路由声明 | 新增公开可直达路由（带 `?token=`）：`React.lazy(() => import('./EmailVerifyPage'))`。守卫语义特殊——【R23 原文】未登录不跳登录墙外，而是页内提示并带 `next` 进入登录页；【R24 v1.2 修订】改令牌单因子后未登录**不再导向登录**（D29/D145/D152），交互规格移至 password-recovery PageSpec §5.4；仍**不包 ProtectedRoute**，axios 401 拦截器对 `/verify-email` 不自动跳转（公共路径清单不变） |
 | 【R23】FX-186b | 入口与出口 | 入口：① 验证邮件里的链接（唯一正规入口）② 设置页「验证中」态说明旁的提示（重发而非直达）。出口：`/settings`（C05）；未登录分支出 `/login?next=` |
 
 ## 8. 全局一致性
@@ -409,14 +430,16 @@ Action 后置统一行为：两步验证状态在每次绑定或关闭成功后�
 
 | 版本 | 日期 | 变更类型 | 变更说明 |
 |------|------|---------|---------|
-| v1.1 | 2026-12-19 | structural / action_added / field_added / copy_changed / route_changed | 【R23】增量设计：设置页「账号与安全」增第三张卡「邮箱」（S-01-06：未绑定/验证中/已验证三态；绑定与更换共用一表单；首投不带口令、收到 `PASSWORD_REQUIRED` 再展开口令框——D111；409 冲突保留输入；per-账号限流提示）；新用户绑定引导卡（未绑定且本机未关闭时显示，关闭写 localStorage `email.promptDismissed`——D97）；新增 `/verify-email` 邮箱验证落地页（会话+令牌双因子自动执行；未登录带 `next` 去登录后自动继续——D109 并入本册）；「我的登录记录」事件列扩为八类（3 条新词条）；「邮箱」卡显隐由 STATUS 就地修订的 `mailReady` 驱动（D110——未配置 SMTP 整卡不渲染，沿 S-01 PRD §5.12）；新增 24 条三语词条 + 3 条登录记录新事件词条 |
+| v1.2 | 2026-12-20 | copy_changed | 【Gate2 走查 W-6 回写，负责人裁定，就地修订】§5.0 新增 FX-15g 窄屏顶栏形态：375 等窄屏下设置页 AppBar 折成两行（语言选择器掉到第二行），与后台顶栏的单行（admin-page §4.0 FX-18f）形态不同系有意保留——设置页 AppBar 左端返回箭头 + 标题 + 右侧语言/帮助/退出，窄屏一行放不下即自然换行，不为其压缩控件。接口契约与步骤集合零变更 |
+| v1.2 | 2026-12-19 | structural / route_changed / copy_changed | 【R24】设置页分栏重构（待代码阶段实现；设计方案 R24-分区与邮件设计说明.md §1，决策 D152/D153/D155）：新增 §5.0 三栏骨架——三网址（`/settings` 默认赛制模板栏、`/settings/timer` 计时器设置、`/settings/account` 账号与安全=本区块）、AppBar 下 Tab（`settings.tab.*` 三语）、**保存按钮只属赛制模板栏**（本区块两即时卡与邮箱卡动作各自即时，无保存按钮——FX-15b）、未保存改动跨栏保留内存 + 离开设置页应用内确认 + beforeunload 兜底（FX-15c）、`?ownerId=`/`?name=` 深链落在赛制模板栏（FX-15d）、键盘与焦点（FX-15e）；`/verify-email` 单因子化后规格移册至 password-recovery PageSpec §5.4（D152——无登录态访客流程归 guest 分册，判定理由与 R23 D108 同型），本册 §5.5 保留路由事实与指路、FX-20a 登录优先流程废止（词条 `account.email.verify.loginFirst` 停用）；设置页路由 FX-185 扩为三条。新增三语词条 `settings.tab.*` 3 键 + `settings.unsaved*` **4 键**（unsavedTitle/unsavedBody/unsavedLeave/unsavedStay——Gate 1 W-2 按实测更正，原记 3 键；命名空间沿设置页既有 `settings.*` 组） |
+| v1.1 | 2026-12-19 | structural / action_added / field_added / copy_changed / route_changed | 【R23】增量设计：设置页「账号与安全」增第三张卡「邮箱」（S-01-06：未绑定/验证中/已验证三态；绑定与更换共用一表单；首投不带口令、收到 `PASSWORD_REQUIRED` 再展开口令框——D111；409 冲突保留输入；per-账号限流提示）；新用户绑定引导卡（未绑定且本机未关闭时显示，关闭写 localStorage `email.promptDismissed`——D97）；新增 `/verify-email` 邮箱验证落地页（会话+令牌双因子自动执行；未登录带 `next` 去登录后自动继续——D109 并入本册；【R24 v1.2 已移册，见 §5.5】）；「我的登录记录」事件列扩为八类（3 条新词条）；「邮箱」卡显隐由 STATUS 就地修订的 `mailReady` 驱动（D110——未配置 SMTP 整卡不渲染，沿 S-01 PRD §5.12）；新增 24 条三语词条 + 3 条登录记录新事件词条 |
 | v1.0 | 2026-11-24 | initial | R20 新增：登录后引导页 `/gate`（隐私说明确认、管理员强制绑定）与设置页「账号与安全」区块（两步验证卡、我的登录记录卡）；共用的绑定面板；三语词条 |
 
 ### 输出自检记录（d4 输出校验：机械自检表 + FX 逐条核查）
 
 | # | 项 | 结果 |
 |---|----|------|
-| M1 | 九章节结构完整（🔒 1/2/3/7/8/9 章全存在；4、5 章实设；6 章裁剪标注） | ✅ v1.1 在第 5 章内新增 5.4、5.5 两节，原词条节改编号 5.6（§3 引用同步） |
+| M1 | 九章节结构完整（🔒 1/2/3/7/8/9 章全存在；4、5 章实设；6 章裁剪标注） | ✅ v1.1 在第 5 章内新增 5.4、5.5 两节，原词条节改编号 5.6（§3 引用同步）；v1.2 新增 5.0 节（编号沿用既有顺序，位于 5.1 之前） |
 | M2 | 每个 Action 有接口编码对应且 API 编码在对应 API 文档中存在 | ✅ §2 逐条对读 api-S-01-auth.md v1.2 §4.4（【R23】C02 对 EMAIL-REQUEST-VERIFICATION、C04 对 EMAIL-VERIFY、C01 对 STATUS 的 `mailReady` 就地修订）与 api-P-04-audit.md §4.4；A01、B07、C03、C05 明确标注「无接口」 |
 | M3 | 字典 Key 均在 enum-pool.md 有定义 | ✅ EP-IDENT-06/07、EP-AUDIT-01/02/03、EP-I18N-01；【R23】EP-IDENT-11 与 `email.promptDismissed`（enum-pool.md v1.4）；`mailReady` 为响应字段非枚举 |
 | M4 | 占位符残留 | ✅ 无（`{{count}}`、`{{address}}`、`{{time}}` 等是 i18n 插值占位） |

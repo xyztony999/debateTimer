@@ -6,7 +6,9 @@ import {
     resetMailMessage,
     resolveMailLang,
     sendResetMail,
+    sendTestMail,
     sendVerificationMail,
+    testMailMessage,
     verificationMailMessage,
 } from './mailer.js';
 
@@ -151,7 +153,7 @@ describe('sending — the envelope only; bodies and links never logged', () => {
         process.env.SMTP_FROM = 'Debate Match Timer <noreply@debatetimer.tonyxyz.com>';
     });
 
-    test('sendResetMail hands the transport the full plain-text envelope', async () => {
+    test('sendResetMail hands the transport the HTML-plus-text envelope of the default template', async () => {
         const transport = capturingTransport();
         await sendResetMail(
             { to: 'alice@example.com', lng: 'zh-Hans', token: 'a'.repeat(64), origin: 'https://debatetimer.tonyxyz.com' },
@@ -162,7 +164,16 @@ describe('sending — the envelope only; bodies and links never logged', () => {
         expect(message.from).toBe('Debate Match Timer <noreply@debatetimer.tonyxyz.com>');
         expect(message.to).toBe('alice@example.com');
         expect(message.subject).toBe('重置你的 Debate Match Timer 密码');
-        expect(message.text).toContain(`https://debatetimer.tonyxyz.com/reset-password?token=${'a'.repeat(64)}`);
+        const link = `https://debatetimer.tonyxyz.com/reset-password?token=${'a'.repeat(64)}`;
+        // R24: the plain-text alternative is derived from the sanitised HTML
+        // and equals the registered R23 wording word for word.
+        expect(message.text).toContain(link);
+        expect(message.text).toBe(resetMailMessage('zh-Hans', link).text);
+        // The HTML part carries the real link inside the sanitised template.
+        expect(typeof message.html).toBe('string');
+        expect(message.html).toContain(`href="${link}"`);
+        expect(message.html).not.toContain('{{link}}');
+        expect(message.html).not.toContain('<script');
     });
 
     test('sendVerificationMail points at /verify-email and honours the language fallback', async () => {
@@ -173,7 +184,9 @@ describe('sending — the envelope only; bodies and links never logged', () => {
         );
         const message = transport.sent[0];
         expect(message.subject).toBe('Confirm your Debate Match Timer email');
-        expect(message.text).toContain(`http://192.168.1.10:3001/verify-email?token=${'b'.repeat(64)}`);
+        const link = `http://192.168.1.10:3001/verify-email?token=${'b'.repeat(64)}`;
+        expect(message.text).toBe(verificationMailMessage('en', link).text);
+        expect(message.html).toContain(`href="${link}"`);
     });
 
     test('a failing transport propagates — the caller decides what the response says', async () => {
@@ -186,6 +199,60 @@ describe('sending — the envelope only; bodies and links never logged', () => {
 
     test('buildMailLink strips a trailing slash from the origin', () => {
         expect(buildMailLink('https://x.example///', '/reset-password', 't')).toBe('https://x.example/reset-password?token=t');
+    });
+});
+
+describe('testMailMessage / sendTestMail — the fixed admin test send (R24 D160)', () => {
+    function capturingTransport() {
+        const sent = [];
+        return { sent, async sendMail(message) { sent.push(message); } };
+    }
+
+    test('the three languages carry their fixed subjects and bodies with the send time', () => {
+        const zh = testMailMessage('zh-Hans');
+        expect(zh.subject).toBe('Debate Match Timer 测试邮件');
+        expect(zh.text).toContain('这是一封测试邮件，由管理员在后台「邮件」区域发出。');
+        expect(zh.text).toContain('发信时间：');
+
+        const en = testMailMessage('en');
+        expect(en.subject).toBe('Debate Match Timer test email');
+        expect(en.text).toContain('This is a test email sent by an administrator from the admin area.');
+        expect(en.text).toContain('Sent at: ');
+
+        const fr = testMailMessage('fr-CA');
+        expect(fr.subject).toBe('Courriel de test Debate Match Timer');
+        expect(fr.text).toContain('Ceci est un courriel de test envoyé par un administrateur depuis la zone d’administration.');
+        expect(fr.text).toContain('Envoyé le : ');
+
+        // Language fallback like every mail path (EP-I18N-01 → en).
+        expect(testMailMessage('de').subject).toBe(en.subject);
+    });
+
+    test('the copy holds no keys, no configuration values, no tokens — ever', () => {
+        for (const lng of ['zh-Hans', 'en', 'fr-CA', 'de']) {
+            const { subject, text } = testMailMessage(lng);
+            const whole = `${subject}\n${text}`;
+            expect(whole).not.toMatch(/[0-9a-f]{64}/); // no token-shaped value
+            expect(whole.toLowerCase()).not.toContain('smtp');
+            expect(whole.toLowerCase()).not.toContain('password');
+            expect(whole.toLowerCase()).not.toContain('secret');
+            expect(whole.toLowerCase()).not.toContain('{{'); // no placeholder escapes
+        }
+    });
+
+    test('the envelope is plain text only and waits for the transport result', async () => {
+        const transport = capturingTransport();
+        const at = new Date('2026-12-20T06:02:00Z');
+        await sendTestMail('chief@example.com', 'en', { transport, now: at });
+        const message = transport.sent[0];
+        expect(message.to).toBe('chief@example.com');
+        expect(message.subject).toBe('Debate Match Timer test email');
+        expect(message.text).toContain('Sent at: ');
+        expect(message.html).toBeUndefined(); // no HTML version — layout is the preview's job
+        // A failing transport propagates: the route turns it into sent:false.
+        const failing = { async sendMail() { throw new Error('connect ECONNREFUSED'); } };
+        await expect(sendTestMail('chief@example.com', 'en', { transport: failing }))
+            .rejects.toThrow('connect ECONNREFUSED');
     });
 });
 

@@ -112,7 +112,6 @@
         "confirmTitle": "Please confirm",
         "toolbar": "Settings bar",
         "pageTitle": "Debate timer settings",
-        "pageSubtitle": "Customize debate stages, durations, and timer modes",
         "templateTitle": "Templates",
         "templateDesc": "Create, switch, or delete debate flow templates",
         "templateCurrent": "Current template",
@@ -215,7 +214,14 @@
         "pidStation_interchange": "Interchange",
         "pidStation_normal": "Regular",
         "pidMarker": "Current-station marker (first is the default train)",
-        "pidLineColor": "Route color (first is the default navy)"
+        "pidLineColor": "Route color (first is the default navy)",
+        "tabTemplates": "Debate templates",
+        "tabTimer": "Timer settings",
+        "tabAccount": "Account & security",
+        "unsavedTitle": "Unsaved changes",
+        "unsavedBody": "The Debate templates tab has unsaved changes; leaving will discard them.",
+        "unsavedLeave": "Leave and discard",
+        "unsavedStay": "Stay on this page"
     },
     "auth": {
         "loginTitle": "Sign in",
@@ -235,6 +241,7 @@
         "haveAccount": "Already have an account? Sign in",
         "needAccount": "Need an account? Register",
         "registrationClosed": "Public registration is currently closed. Please ask an administrator to create an account for you.",
+        "emailFormatError": "That email address doesn’t look right — check it and try again.",
         "privacyNoticeLine": "To protect accounts, we record the time and source IP of every sign-in attempt.",
         "privacyNoticeLink": "Privacy notice",
         "privacyConsent": "I have read and agree to the Privacy Notice",
@@ -262,7 +269,11 @@
             "tooMany_one": "Too many attempts. Sign in again in 1 minute.",
             "expired": "Verification timed out. Sign in again."
         },
-        "forgotPassword": "Forgot password?"
+        "forgotPassword": "Forgot password?",
+        "emailOptional": "Email (optional)",
+        "emailHint": "If you add one, we’ll send a verification email; your account works as usual until it’s verified.",
+        "emailTakenError": "This email is already in use. Use a different one, or leave it empty to continue.",
+        "emailSentHint": "A verification email was sent to {{email}}. Your account works as usual before verifying; after that you can recover your password by email."
     },
     "admin": {
         "title": "Administration",
@@ -270,8 +281,10 @@
         "subtitle": "Manage users and every template.",
         "usersTitle": "Users",
         "usersDesc": "Create accounts, disable them, or change roles",
+        "usersEmpty": "No accounts yet.",
         "templatesTitle": "All templates",
         "templatesDesc": "View, edit, or delete templates from every account",
+        "templatesEmpty": "No debate templates yet.",
         "role": "Role",
         "roleUser": "User",
         "roleAdmin": "Admin",
@@ -355,7 +368,7 @@
         "announceTimePublished": "Published {{time}}",
         "announceTimeUpdated": "edited {{time}}",
         "announceTimeOffline": "auto-offline {{time}}",
-        "email": "Email",
+        "email": "Email status",
         "resetPassword": "Reset password",
         "confirmResetPassword": "This creates a one-time reset link for {{name}}, valid for 24 hours. Any earlier link stops working. Issue it?",
         "resetLinkTitle": "Reset link created",
@@ -363,7 +376,74 @@
         "resetLinkCopy": "Copy link",
         "resetLinkCopied": "Copied",
         "resetLinkDone": "Done",
-        "resetPasswordDone": "Reset link issued for {{name}}"
+        "resetPasswordDone": "Reset link issued for {{name}}",
+        "nav": {
+            "overview": "Overview",
+            "users": "Users",
+            "templates": "Templates",
+            "announcements": "Announcements",
+            "mail": "Email",
+            "audit": "Audit log",
+            "settings": "Site settings",
+            "openMenu": "Open navigation menu"
+        },
+        "overview": {
+            "userCount": "{{count}} in total",
+            "registration": "Registration setting",
+            "currentAnnouncement": "Current announcement",
+            "newUsers7d": "{{count}} new in the last 7 days",
+            "regChangedBy": "Set by {{name}} at {{time}}",
+            "noAnnouncement": "No announcement at the moment",
+            "selfNote": "Current account",
+            "recentAudit": "Recent activity",
+            "viewAllAudit": "View all",
+            "quickLinks": "Quick links"
+        },
+        "mail": {
+            "channel": "Email channel",
+            "channelOn": "Enabled",
+            "channelOff": "Not enabled",
+            "channelOffBanner": "Email is not enabled yet: once the mail service is configured on the server, templates edited here take effect automatically.",
+            "channelOffHint": "To enable it, follow the deployment guide to set up the mail service.",
+            "recoveryTitle": "About password recovery",
+            "recoveryBody": "Password recovery has two paths: an administrator can issue a one-time reset link from the Users page, available anytime; once an account has a verified email, it can also self-request a reset email from the sign-in page — that path needs email enabled.",
+            "test": {
+                "addressLabel": "Recipient address",
+                "send": "Send test email",
+                "sending": "Sending…",
+                "success": "Test email sent to {{address}} — check the inbox.",
+                "failed": "Test email failed: {{reason}}",
+                "tooMany": "Too many attempts — try again in {{minutes}} minutes.",
+                "hint": "Sends a real test email to this address using the current mail configuration."
+            },
+            "typeReset": "Password reset email",
+            "typeVerify": "Email verification message",
+            "unchanged": "Unmodified",
+            "edited": "Modified",
+            "editedBy": "Modified by {{name}} at {{time}}",
+            "editTitle": "Edit {{type}} · {{language}}",
+            "backToList": "Back to list",
+            "subjectLabel": "Subject",
+            "htmlLabel": "HTML body",
+            "placeholderHint": "Available placeholder: {{link}} — where the email link goes, at least once.",
+            "placeholderPreview": "{{link}} — the email link appears here",
+            "missingLink": "The body has no {{link}} placeholder — a sent email would have nowhere to put its one-time link. Write {{link}} in the body at least once.",
+            "sanitized": "Some unsafe content was removed (e.g. script tags). The preview and saved result are the final email.",
+            "saved": "Saved. Applies to the next email sent.",
+            "reset": "Restore default",
+            "resetConfirm": "This discards the custom content for this template and restores the default copy. Continue?",
+            "resetDone": "Restored to default.",
+            "save": "Save",
+            "previewTab": "Preview",
+            "sourceTab": "Source",
+            "unsavedTitle": "Unsaved changes",
+            "unsavedBody": "This template has unsaved changes; leaving will discard them.",
+            "unsavedLeave": "Leave and discard",
+            "unsavedStay": "Stay on this page"
+        },
+        "emailStatusUnbound": "Not set",
+        "emailStatusPending": "Pending verification",
+        "emailStatusVerified": "Verified"
     },
     "privacy": {
         "gate": {
@@ -433,7 +513,7 @@
         },
         "email": {
             "cardTitle": "Email",
-            "cardDesc": "A verified email lets you reset a forgotten password yourself. It’s used only for account recovery.",
+            "cardDesc": "A verified email lets you reset a forgotten password yourself. It’s used only for account recovery. You can also add one when signing up (optional); the account works as usual until it’s verified.",
             "none": "Not set",
             "addressLabel": "Email address",
             "bind": "Add email",
@@ -455,8 +535,11 @@
                 "title": "Verify email",
                 "done": "Email verified: {{address}}",
                 "invalid": "This link is invalid or expired. Request a new verification email from settings.",
-                "loginFirst": "Sign in first; the verification continues automatically after.",
-                "goSettings": "Go to settings"
+                "goSettings": "Go to settings",
+                "doneNote": "You can now recover your password with this email.",
+                "invalidRegisterNote": "Signing up itself already succeeded and the account works as usual; to recover by email later, sign in and request a new verification email from Settings.",
+                "goLogin": "Go to sign-in",
+                "takenNote": "The verification didn’t finish. If you just signed up, the account itself is unaffected."
             },
             "invalid": "Please enter a valid email address."
         }
@@ -508,7 +591,10 @@
             "password_reset_email_requested": "Reset email requested",
             "password_reset_completed": "Password reset completed",
             "email_bind_requested": "Email verification started",
-            "email_bind_completed": "Email verified"
+            "email_bind_completed": "Email verified",
+            "mail_template_updated": "Mail template updated",
+            "mail_template_reset": "Mail template restored to default",
+            "mail_test_sent": "Test email sent"
         },
         "eventGroup": {
             "auth": "Sign-in and two-step",
@@ -517,7 +603,8 @@
             "content": "Settings and content",
             "announce": "Announcements",
             "audit": "Audit",
-            "recovery": "Recovery and email"
+            "recovery": "Recovery and email",
+            "mail": "Email"
         },
         "detail": {
             "role": "Role",

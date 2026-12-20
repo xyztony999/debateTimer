@@ -127,6 +127,9 @@ describe('enforceGates', () => {
             // R23: the two password-recovery endpoints join this group.
             ['POST', '/auth/password/request-reset'],
             ['POST', '/auth/password/reset'],
+            // R24 D29: EMAIL-VERIFY is single-factor — it acts on the account
+            // the token belongs to, never on the caller's session.
+            ['POST', '/auth/email/verify'],
         ];
         for (const [method, path] of preLogin) {
             // With a gated session in the same browser…
@@ -134,13 +137,10 @@ describe('enforceGates', () => {
             // …and without any session.
             expect(run(enforceGates, { method, path, authUser: null }).nextCalled).toBe(true);
         }
-        // R23: the two email-binding endpoints are signed-in features and stay
-        // gated — no exemption at all (D103).
-        const emailBinding = [
-            ['POST', '/auth/email/request-verification'],
-            ['POST', '/auth/email/verify'],
-        ];
-        for (const [method, path] of emailBinding) {
+        // The email-binding REQUEST endpoint is a signed-in feature and stays
+        // gated — no exemption at all (R23 D103), password proof included.
+        const gatedBinding = [['POST', '/auth/email/request-verification']];
+        for (const [method, path] of gatedBinding) {
             expect(run(enforceGates, { method, path, authUser: gatedUser }).nextCalled).toBe(false);
         }
     });

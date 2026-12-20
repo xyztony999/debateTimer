@@ -107,8 +107,8 @@ export function AuthProvider({ children }) {
         return result;
     }, [adoptSession]);
 
-    const register = useCallback(async (username, password, consent) => {
-        const result = await authService.register(username, password, consent);
+    const register = useCallback(async (username, password, consent, options) => {
+        const result = await authService.register(username, password, consent, options);
         if (!mountedRef.current) {
             return result;
         }

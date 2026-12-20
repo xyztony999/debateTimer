@@ -2,9 +2,9 @@
 
 | 属性 | 值 |
 |------|-----|
-| 版本 | v1.4 |
+| 版本 | v1.6 |
 | 状态 | 稳定 |
-| 最后更新 | 2026-12-19 |
+| 最后更新 | 2026-12-20 |
 | 生成方式 | v1.0 为逆向归档：以现有代码常量为准逐一核对（系统已上线）。v1.2 起新增前瞻设计的枚举，以【R20】标注；v1.3 起以【R21】标注；v1.4 起以【R23】标注，来源为设计文档与规划落点，代码阶段实现后回填代码行号 |
 
 ## 1. 文档定位
@@ -124,14 +124,25 @@
 - 消费：`users.passwordReset.channel` 子文档**只取 `admin`/`email`**（签发通道，`script` 不经链接）；审计事件 `password_reset_completed.detail.channel` 三值都可能（完成时的实际途径）；`password_reset_issued.detail.channel` 恒为 `admin`。
 - 与 EP-IDENT-06（两步验证渠道）是两套语义，不复用编号（common-enums §2 规则 3）。
 
-#### EP-IDENT-11 邮箱绑定动作 `emailBindAction`【R23】
+#### EP-IDENT-11 邮箱绑定动作 `emailBindAction`【R23】【R24 扩值】
 
 | 取值 | 含义 | 来源 |
 |------|------|------|
 | `bind` | 首次绑定（账号此前无已验证邮箱） | S-01 API v1.2 EMAIL-REQUEST-VERIFICATION |
 | `change` | 更换（账号已有已验证邮箱，旧地址在验证完成前持续有效） | 同上 |
+| `register`【R24】 | 注册时填写邮箱并发验证邮件（来源注明是注册；沿用既有两事件、不新增类型） | S-01 API v1.3 REGISTER（后台投递任务）/EMAIL-VERIFY（R24 D131/D147） |
 
-- 消费：审计事件 `email_bind_requested`、`email_bind_completed` 的 `detail.action`；EMAIL-REQUEST-VERIFICATION 的响应 `data.action`。
+- 消费：审计事件 `email_bind_requested`、`email_bind_completed` 的 `detail.action`；EMAIL-REQUEST-VERIFICATION 的响应 `data.action`（只取 `bind`/`change`——该接口没有注册来源）；EMAIL-VERIFY 的响应 `data.action` 三值都可能。
+
+#### EP-IDENT-12 邮箱状态 `emailStatus`【R24】
+
+| 取值 | 含义 | 来源 |
+|------|------|------|
+| `unbound` | 未绑定（email 与 emailPending 子文档均不存在） | D-01 API v1.3 A1 投影 |
+| `pending` | 待验证（email 不存在且 emailPending 存在——候选地址未确认，不参与唯一性） | 同上 |
+| `verified` | 已验证（email 子文档存在，存在即已验证） | 同上 |
+
+- 消费：D-01 A1 的 `emailStatus` 字段（读出时由 S-01 的 `email`/`emailPending` 子文档派生，不落库）；管理页「邮箱状态」列（未绑定/待验证/已验证）。语义归属 S-01（子文档语义见 S-01 API v1.3 §4.1），投影消费方 D-01（DA-14，修订 R23 D99——候选地址以脱敏形式 `emailPendingMasked` 同行出现）。
 
 ### 3.2 计时引擎（EP-TIMER）
 
@@ -464,9 +475,11 @@
 |--------|-------------|-------------|-------------|-----|--------|------|
 | passwordResetEmail | 3 600 000 ms（1 小时） | 5 次 | `AUTH_PASSWORD_RESET_EMAIL_RATE_WINDOW_MS` / `AUTH_PASSWORD_RESET_EMAIL_RATE_MAX` | 归一化邮箱地址 | `POST /api/auth/password/request-reset`——无论地址是否命中账号都计数，避免通过计数差异探测存在性 | S-01 API v1.2 §4.4 |
 | emailBind | 3 600 000 ms（1 小时） | 5 次 | `EMAIL_BIND_RATE_WINDOW_MS` / `EMAIL_BIND_RATE_MAX` | 账号 id | `POST /api/auth/email/request-verification`（发送验证邮件） | 同上 |
+| registerEmail【R24】 | 3 600 000 ms（1 小时） | 5 次 | `AUTH_REGISTER_EMAIL_RATE_WINDOW_MS` / `AUTH_REGISTER_EMAIL_RATE_MAX` | 归一化邮箱地址 | `POST /api/auth/register` 带 `email` 时另计（与既有 per-IP register 键叠加，任一命中即 429）——无论地址是否被占用都计数，防止同一地址被反复发信 | S-01 API v1.3 REGISTER（R24 D144） |
+| mailTest【R24 追加】 | 3 600 000 ms（1 小时） | 5 次 | `MAIL_TEST_RATE_WINDOW_MS` / `MAIL_TEST_RATE_MAX` | 账号 id | `POST /api/admin/mail/test`（发送测试邮件）——每次调用都是一次真实 SMTP 外发，账号键防误触连发与滥用；管理面单管理员常态下账号键比 IP 键稳定 | P-06 API v1.1 §4.4.6（R24 追加 D161） |
 
-- 与 EP-PROTECT-01（per-IP）、EP-PROTECT-03（per-账号、只计失败）的区别：passwordResetEmail 按**邮箱地址**计请求（防单一地址被邮件轰炸）、emailBind 按账号计请求（发送类，防验证邮件被滥用为骚扰）。
-- PASSWORD-RESET-COMPLETE、EMAIL-VERIFY、D-01 A8 不限流：令牌高熵单次无暴力面；A8 为管理员治理面（S-01 API §4.4 D24）。
+- 与 EP-PROTECT-01（per-IP）、EP-PROTECT-03（per-账号、只计失败）的区别：passwordResetEmail 按**邮箱地址**计请求（防单一地址被邮件轰炸）、emailBind 按账号计请求（发送类，防验证邮件被滥用为骚扰）、registerEmail 按邮箱地址计注册请求（注册路径的发信面）。
+- PASSWORD-RESET-COMPLETE、EMAIL-VERIFY（【R24】改单因子后仍不限流——令牌高熵单次）、D-01 A8、A10 与 P-06 三端点（CURRENT/SAVE/RESET）不限流：令牌高熵单次无暴力面；A8/A10/P-06 为管理员治理面（S-01 API §4.4 D24、P-06 API §4.4.1）。【R24 追加】P-06 现为四端点，其中仅 MAIL-TEST 限流（上行 mailTest——每次调用是一次真实 SMTP 外发，D161）。
 - 内存态，进程重启清零（与既有限流一致）。
 
 ### 3.6 多语言（EP-I18N）
@@ -521,20 +534,25 @@
 | `password_reset_issued`【R23】 | 密码重置链接签发（D-01 A8） | success |
 | `password_reset_email_requested`【R23】 | 邮件自助重置请求命中账号（未命中不写） | success |
 | `password_reset_completed`【R23】 | 口令重置完成（S-01 完成接口 / 服务器脚本） | success |
-| `email_bind_requested`【R23】 | 发起邮箱绑定或换绑（验证邮件发出） | success |
-| `email_bind_completed`【R23】 | 邮箱验证完成（绑定或换绑生效） | success |
+| `email_bind_requested`【R23】 | 发起邮箱绑定或换绑（验证邮件发出）；【R24】注册时填写邮箱（来源 `action:'register'`） | success |
+| `email_bind_completed`【R23】 | 邮箱验证完成（绑定或换绑生效）；【R24】注册来源同上 | success |
+| `mail_template_updated`【R24】 | 修改邮件模板（P-06 MAIL-TPL-SAVE） | success |
+| `mail_template_reset`【R24】 | 恢复邮件模板默认（P-06 MAIL-TPL-RESET，幂等重放不写） | success |
+| `mail_test_sent`【R24 追加】 | 发送测试邮件（P-06 MAIL-TEST；投递失败是测试的预期输出，result 可为 failure） | success / failure |
 
 - 值全小写、下划线分隔，与既有的 `session_taken`、`heartbeat_timeout` 等取值同一风格。
 - 「本人登录记录」返回其中八类（【R23】由五类扩为八类）：`login_succeeded`、`login_failed`、`totp_succeeded`、`totp_failed`、`recovery_code_used`、`password_reset_issued`、`password_reset_completed`、`email_bind_completed`（P-04 PRD §5.5【R23】；`password_reset_email_requested` 与 `email_bind_requested` 为请求类噪声，不进本人视图）。
 - 【R21】公告三事件的 `detail` 白名单为 `level`、`hasLink`、`textLength`、`hasOfflineAt`（`announce_withdrawn` 无专属字段），定义见 P-05 API §4.4.8；不记正文与链接值（P-04 PRD §3.2 负面清单原则）。
 - 【R23】找回与邮箱五事件的 `detail` 白名单：`password_reset_issued` → `channel`（EP-IDENT-10，恒 `admin`）；`password_reset_email_requested` → `maskedAddress`；`password_reset_completed` → `channel`（EP-IDENT-10）；`email_bind_requested`/`email_bind_completed` → `action`（EP-IDENT-11）+ `maskedAddress`。只记脱敏地址不记邮箱全文、不记令牌（明文或哈希）——P-04 PRD §3.2/§3.4 负面清单；失败侧不设事件（R23 D98）。
+- 【R24】邮件模板两事件的 `detail` 白名单：`mail_template_updated` → `type`（EP-MAIL-01）+ `language`（EP-I18N-01）+ `subjectLength` + `bodyLength`；`mail_template_reset` → `type` + `language`。不记主题与 HTML 正文全文（负面清单「用户内容」，沿 P-05 D76 概要先例）——P-06 API §4.4.7；`email_bind_*` 的 `action` 扩第三值 `register`（EP-IDENT-11）。
+- 【R24 追加】`mail_test_sent` 的 `detail` 白名单：`maskedAddress`（复用 R23 既有脱敏格式校验器）；不记 reason（投递失败摘要属接口响应与服务端日志，审计只回答「谁在何时向哪个地址测过、成没成」）、不记邮件正文——P-06 API v1.1 §4.4.7。
 
 #### EP-AUDIT-02 审计结果 `auditResult`
 
 | 取值 | 含义 | 来源 |
 |------|------|------|
 | `success` | 动作成功 | P-04 PRD §7 |
-| `failure` | 尝试失败（只有 `login_failed` 与 `totp_failed` 会取此值） | 同上 |
+| `failure` | 尝试失败（`login_failed` 与 `totp_failed` 会取此值；【R24 追加】`mail_test_sent` 亦可取 failure——投递失败是测试的预期输出，`AUDIT_FAILURE_TYPES` 已扩入） | 同上 |
 
 #### EP-AUDIT-03 登录失败原因 `loginFailureReason`
 
@@ -564,6 +582,18 @@
 - 消费：`announcements.status` 字段与管理端视图；用户端不感知 status（不可见公告一律等价于无公告）。
 - 「已自动下线」是读取时派生提示，不是本枚举的取值（P-05 PRD §5.2）。
 
+### 3.9 邮件（EP-MAIL）【R24】
+
+#### EP-MAIL-01 邮件模板类型 `mailTemplateType`
+
+| 取值 | 含义 | 来源 |
+|------|------|------|
+| `password_reset` | 重置密码邮件 | P-06 API v1.0 §4.4（SAVE/RESET 键校验、审计 `mail_template_*` 的 `detail.type`） |
+| `email_verify` | 验证邮箱邮件（设置页绑定与注册时填写共用） | 同上 |
+
+- 消费：P-06 三个管理端点的键校验（封闭集合，未知键 400 `Unknown mail template`）、审计 `mail_template_updated`/`mail_template_reset` 的 `detail.type`、`renderMailMessage(type, language, link)` 的类型参数。
+- 模板的**语言维度不设新枚举**：复用 EP-I18N-01（界面语言三值，同语义——common-enums §2 规则 2 复用优先）；六份固定标识 = 本枚举二值 × EP-I18N-01 三值，封闭集合，不接受新增键（加邮件类型属范围变更回 D1）。
+
 ## 4. 附：客户端本地存储键（常量池）
 
 | 键 | 含义 | 来源 |
@@ -582,22 +612,25 @@
 |--------|---------|
 | C-01 比赛计时 | EP-TIMER-01~07 |
 | C-02 大屏同步与远程控制 | EP-SESSION-01~11 |
-| S-01 账号与准入 | EP-IDENT-01~03；【R20】EP-IDENT-05~09、EP-PROTECT-03/04；【R23】EP-IDENT-10/11、EP-AUDIT-01（找回与邮箱事件）、EP-PROTECT-01/05（passwordResetRequest、emailBind）、EP-I18N-01（邮件语言） |
+| S-01 账号与准入 | EP-IDENT-01~03；【R20】EP-IDENT-05~09、EP-PROTECT-03/04；【R23】EP-IDENT-10/11、EP-AUDIT-01（找回与邮箱事件）、EP-PROTECT-01/05（passwordResetRequest、emailBind）、EP-I18N-01（邮件语言）；【R24】EP-IDENT-11 扩值（register）、EP-PROTECT-05（registerEmail）、EP-MAIL-01（渲染类型参数）、EP-I18N-01（模板语言） |
 | S-02 赛制模板管理 | EP-CONFIG-01~05 |
 | S-03 模板广场 | EP-CONFIG-06~07、EP-IDENT-01（下架鉴权）；【R20】EP-AUDIT-01（发布与下架事件） |
 | S-04 比赛记录与复盘 | EP-TIMER-01/04/06（记录字段复用）、EP-PROTECT-02（载荷配额） |
-| D-01 权限与用户治理 | EP-IDENT-01/03；【R20】EP-AUDIT-01（治理事件）、EP-IDENT-06（两步验证重置渠道）；【R23】EP-IDENT-10（A8 签发渠道、脚本通道）、EP-AUDIT-01（password_reset_issued） |
+| D-01 权限与用户治理 | EP-IDENT-01/03；【R20】EP-AUDIT-01（治理事件）、EP-IDENT-06（两步验证重置渠道）；【R23】EP-IDENT-10（A8 签发渠道、脚本通道）、EP-AUDIT-01（password_reset_issued）；【R24】EP-IDENT-12（A1 邮箱状态投影）、EP-AUDIT-01（邮件模板事件经 A10 只读展示） |
 | D-02 系统配置 | EP-IDENT-02（app_settings）、EP-CONFIG-05；【R20】EP-AUDIT-01（开关变更事件） |
 | P-01 实时通道 | EP-SESSION-02（SSE 帧）、EP-PROTECT-01（display 窗口） |
 | P-02 接口防护 | EP-PROTECT-01/02；【R20】EP-PROTECT-03；【R23】EP-PROTECT-05（限流器登记） |
 | P-03 离线壳 | 无业务枚举（纯技术，不入池） |
-| P-04 审计日志【R20】 | EP-AUDIT-01~03、EP-PROTECT-04（留存天数与分页上限）；【R23】EP-IDENT-10/11（detail 校验） |
+| P-04 审计日志【R20】 | EP-AUDIT-01~03、EP-PROTECT-04（留存天数与分页上限）；【R23】EP-IDENT-10/11（detail 校验）；【R24】EP-MAIL-01/EP-I18N-01（邮件模板事件 detail 校验）、EP-IDENT-11（扩 register） |
 | P-05 站内公告【R21】 | EP-ANN-01/02、EP-AUDIT-01（公告发布/修改/撤下三事件） |
+| P-06 邮件发送【R24】 | EP-MAIL-01（模板类型）、EP-I18N-01（模板语言）、EP-AUDIT-01（模板保存与恢复默认两事件；【R24 追加】测试发送事件 `mail_test_sent`，result 可为 failure）、EP-PROTECT-05（【追加】mailTest 限流器） |
 
 ## 更新记录
 
 | 版本 | 日期 | 更新说明 |
 |------|------|---------|
+| v1.6 | 2026-12-20 | R24 追加需求（D160~D163）枚举入池：EP-AUDIT-01 由 30 值扩至 **31** 值（P-06 MAIL-TEST 增 `mail_test_sent`——result 可为 success/failure，首个可 failure 的治理触发事件；detail 白名单 `maskedAddress` 复用既有校验器）；EP-PROTECT-05 增 mailTest 限流器一行（POST /api/admin/mail/test 按账号 5/h——真实 SMTP 外发防误触连发）；§5 覆盖对照 P-06 行随 EP-AUDIT-01 更新 |
+| v1.5 | 2026-12-19 | R24 前瞻设计枚举入池（均标注【R24】）：EP-IDENT-11（邮箱绑定动作）扩第三值 `register`——注册时填写邮箱沿用 `email_bind_requested/completed` 两事件注明来源（S-01 API v1.3，不新增事件类型）；新增 EP-IDENT-12（邮箱状态 unbound/pending/verified——D-01 A1 读出时派生的投影，语义归属 S-01）；EP-AUDIT-01 由 28 值扩至 30 值（P-06 邮件模板管理增 mail_template_updated、mail_template_reset，detail 白名单 `type`/`language`/`subjectLength`/`bodyLength` 与概要不抄正文注记随行）；EP-PROTECT-05 增 registerEmail 限流器一行（REGISTER 带 email 按归一化地址 5/h，无论占用与否都计数）；新增 §3.9 邮件（EP-MAIL）组与 EP-MAIL-01（邮件模板类型 password_reset/email_verify——模板语言复用 EP-I18N-01 不另设枚举）；§5 覆盖对照更新 S-01/D-01/P-04 三行并新增 P-06 一行；§4 本地存储键零变化（模板编辑在服务端，无新客户端键） |
 | v1.4 | 2026-12-19 | R23 前瞻设计枚举入池（均标注【R23】）：新增 EP-IDENT-10（密码重置通道 admin/email/script——`passwordReset.channel` 子文档只取 admin/email）、EP-IDENT-11（邮箱绑定动作 bind/change）；EP-AUDIT-01 由 23 值扩至 28 值（password_reset_issued、password_reset_email_requested、password_reset_completed、email_bind_requested、email_bind_completed，detail 白名单与负面清单注记随行——只记脱敏地址不记令牌与邮箱全文）；EP-PROTECT-01 增 passwordResetRequest 限流器一行、新增 EP-PROTECT-05（找回与邮箱按键限流：per-邮箱 5/h、per-账号 5/h）；§4 本地存储键增 `email.promptDismissed`（绑定引导提示关闭只记本机）；§5 覆盖对照更新 S-01/D-01/P-02/P-04 四行 |
 | v1.3 | 2026-12-19 | R21 前瞻设计枚举入池（均标注【R21】）：新增 §3.8 站内公告域 EP-ANN-01（公告级别 normal/important，仅影响配色）、EP-ANN-02（公告状态 active/withdrawn）；EP-AUDIT-01 由 20 值扩至 23 值（announce_published/updated/withdrawn，detail 白名单见 P-05 API §4.4.8）；§4 本地存储键增 `announce.dismissedRevision`（横幅关闭只记本机）；§5 覆盖对照增 P-05 一行 |
 | v1.2 | 2026-11-24 | R20 前瞻设计枚举入池（均标注【R20】）：新增 EP-IDENT-05~09（二次验证方式、两步验证渠道、登录后待办步骤、登录结果状态、同意渠道）、EP-AUDIT-01~03（审计事件类型 20 个取值、审计结果、登录失败原因）并新增 AUDIT 域、EP-PROTECT-03（两步验证按账号尝试限流）、EP-PROTECT-04（两步验证、隐私说明与审计留存参数）；EP-PROTECT-01 增 privacy 限流器一行；§5 覆盖对照同步 |

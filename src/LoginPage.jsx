@@ -12,8 +12,9 @@ import TextField from '@mui/material/TextField';
 import Typography from '@mui/material/Typography';
 import AuthShell from './components/AuthShell';
 import { useAuth } from './context/AuthContext';
+import { useFeedback } from './context/FeedbackContext';
 import { registerCopyKeys } from './utils/authCopy';
-import { hasPendingGates, isTotpRequired, splitConsentLabel } from './utils/authFlow';
+import { hasPendingGates, isTotpRequired, noticeLanguage, splitConsentLabel } from './utils/authFlow';
 import { safeNextPath } from './utils/safeNextPath';
 import { NOTICE_STATUS, usePrivacyNotice } from './components/account/usePrivacyNotice';
 
@@ -26,13 +27,18 @@ const STEP = Object.freeze({ CREDENTIALS: 'credentials', TOTP: 'totp' });
 const BASE = import.meta.env.BASE_URL || '/';
 
 export default function LoginPage() {
-    const { t } = useTranslation();
+    const { t, i18n } = useTranslation();
     const navigate = useNavigate();
     const { user, loading, status, login, register } = useAuth();
+    const { notify } = useFeedback();
     const [searchParams] = useSearchParams();
     const nextParam = searchParams.get('next');
     const [username, setUsername] = useState('');
     const [password, setPassword] = useState('');
+    // The optional sign-up email (R24 FX-52a): only on the register form and
+    // only while the server can deliver mail; leaving it out keeps the
+    // request exactly as it has always been.
+    const [email, setEmail] = useState('');
     const [error, setError] = useState('');
     const [submitting, setSubmitting] = useState(false);
     const [mode, setMode] = useState('login');
@@ -70,8 +76,10 @@ export default function LoginPage() {
 
     // Consent is given to one wording on one form: leaving register mode, or
     // moving between the first-admin and the public sign-up wording, clears it.
+    // The optional email belongs to the register form alone, so it leaves too.
     useEffect(() => {
         setAgreed(false);
+        setEmail('');
         if (mode !== 'register') {
             setNoticeOpen(false);
         }
@@ -105,11 +113,33 @@ export default function LoginPage() {
         setSubmitting(true);
         try {
             if (mode === 'register') {
+                const trimmedEmail = email.trim();
+                // The smallest shape check; the format rules are the server's
+                // and its 400 EMAIL_FORMAT answer has its own wording (FX-52c).
+                if (trimmedEmail && !trimmedEmail.includes('@')) {
+                    setError(t('auth.emailFormatError'));
+                    return;
+                }
                 const result = await register(username.trim(), password, {
                     agree: true,
                     privacyVersion: notice?.version ?? '',
-                });
+                }, { email: trimmedEmail, ...(trimmedEmail ? { lng: noticeLanguage(i18n.language) } : {}) });
                 if (result.success) {
+                    if (trimmedEmail) {
+                        // The mail goes out after the response; the sentence
+                        // rides the toast to wherever the sign-up lands (FX-52f).
+                        notify(t('auth.emailSentHint', { email: trimmedEmail }), { severity: 'success' });
+                    }
+                    return;
+                }
+                if (result.status === 400 && result.code === 'EMAIL_FORMAT') {
+                    setError(t('auth.emailFormatError'));
+                    return;
+                }
+                if (result.status === 409 && result.code === 'EMAIL_TAKEN') {
+                    // Both ways out are in the sentence: another address, or
+                    // leave the field empty and sign up without one (FX-52e).
+                    setError(t('auth.emailTakenError'));
                     return;
                 }
                 if (result.status === 409 && result.code === 'PRIVACY_NOTICE_UPDATED') {
@@ -210,6 +240,25 @@ export default function LoginPage() {
                         onChange={(e) => setPassword(e.target.value)}
                         helperText={t('auth.passwordHint')}
                     />
+                    {/* The optional sign-up email (R24 FX-52a~52b): register mode
+                        only, and only while the server delivers mail — without
+                        SMTP the form is exactly what it has always been (D118).
+                        Between the password and the consent checkbox, as sited.
+                        inputMode rather than type="email": the shared form keeps
+                        its native required checks, and the format rules are the
+                        server's (the @ pre-check and the inline EMAIL_FORMAT
+                        wording have to see the submit — the email card made the
+                        same call with noValidate, which this form cannot). */}
+                    {mode === 'register' && status.mailReady === true ? (
+                        <TextField
+                            inputMode="email"
+                            autoComplete="email"
+                            label={t('auth.emailOptional')}
+                            value={email}
+                            onChange={(e) => setEmail(e.target.value)}
+                            helperText={t('auth.emailHint')}
+                        />
+                    ) : null}
                     {/* Forgot-password entry (R23 FX-084): sign-in mode only —
                         an account being created cannot be recovered yet. It
                         stays visible without regard to mailReady: a link from
@@ -239,10 +288,13 @@ export default function LoginPage() {
                                 label={(
                                     <Typography variant="body2" component="span">
                                         {consent.before}
+                                        {/* 常显下划线 + 主题色（W-7 负责人裁定）：链接在
+                                            正文同色的勾选行里要一眼看出可点。 */}
                                         <Link
                                             component="button"
                                             type="button"
-                                            underline="hover"
+                                            underline="always"
+                                            color="primary"
                                             onClick={(e) => {
                                                 // Inside a <label>: stop the click from also
                                                 // toggling the checkbox it labels.

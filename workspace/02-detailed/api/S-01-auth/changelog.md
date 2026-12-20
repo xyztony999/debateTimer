@@ -2,15 +2,21 @@
 
 | 属性 | 值 |
 |------|-----|
-| 文档 | [api-S-01-auth.md](api-S-01-auth.md) v1.2 |
-| 对比基线 | v1.1（2026-11-24，R20） |
-| 生成日期 | 2026-12-19（v1.2 行）；2026-11-24（v1.1 行） |
-| 变更主题 | v1.2【R23】：忘记密码两接口与邮箱绑定两接口（新增 4 接口）、ME 自见字段、令牌/邮箱子文档、门控放行 +2、限流三组；v1.1【R20】：两步验证（TOTP）、隐私告知与同意、登录后门控、登录类审计事件 |
+| 文档 | [api-S-01-auth.md](api-S-01-auth.md) v1.3 |
+| 对比基线 | v1.2（2026-12-19，R23） |
+| 生成日期 | 2026-12-19（v1.3 行）；2026-12-19（v1.2 行）；2026-11-24（v1.1 行） |
+| 变更主题 | v1.3【R24】：REGISTER 可选邮箱（占用预检 + 按邮箱限流 + 后台投递）、EMAIL-VERIFY 改令牌单因子（修订 R23 会话因子）、审计 action 扩 register、渲染接入 P-06；v1.2【R23】：忘记密码两接口与邮箱绑定两接口（新增 4 接口）、ME 自见字段、令牌/邮箱子文档、门控放行 +2、限流三组；v1.1【R20】：两步验证（TOTP）、隐私告知与同意、登录后门控、登录类审计事件 |
 
 ## 变更记录（结构化）
 
 | 版本 | 日期 | 变更类型 | 目标节号 | 摘要 |
 |------|------|---------|---------|------|
+| v1.3 | 2026-12-19 | interface_changed | §4.4「REGISTER」 | 【R24】请求体增可选 `email`（邮件功能启用后接受）：带邮箱时地址校验（`EMAIL_FORMAT`）→ 占用预检仅查已验证地址（409 `EMAIL_TAKEN`，message `This email is already in use`；泄露面登记 S-01 PRD v1.3 §13 G-6）→ 建号随写 `emailPending`（来源 register）→ 响应后后台投递验证邮件（不回滚注册）；**不填邮箱时请求与响应和 v1.2 逐字节一致**；限流加 per-邮箱键 `registerEmail`（EP-PROTECT-05 扩行，无论占用与否都计数） |
+| v1.3 | 2026-12-19 | interface_changed | §4.4「EMAIL-VERIFY」 | 【R24】改**令牌单因子**（D29/全局 D145——修订 R23 的「会话+令牌双因子」D109）：匿名持有效令牌、入 GATE_EXEMPT (b) 组（与 PASSWORD-RESET-COMPLETE 同型）；按 `emailPending.tokenHash` 定位账号（新增部分索引 D146，镜像 M-6 先例）；响应结构与错误码不变、401/403 GATE_REQUIRED 不再出现；`action` 扩 `register` |
+| v1.3 | 2026-12-19 | rule_added | §1.3、§3.3、§3.5、§4.2、§4.3 | 【R24】设计决策 D26~D32（全局 D142~D147 落点）；§3.3 权限矩阵 EMAIL-VERIFY 列改匿名持令牌、REGISTER 列加按邮箱限流注；§3.5 放行清单 +1（EMAIL-VERIFY 入 (b) 组）；状态图加注册入口边、完成边改单因子；子流程触发条件扩注册 |
+| v1.3 | 2026-12-19 | field_added | §5.3 | users 新增部分索引 `{ 'emailPending.tokenHash': 1 }`（partialFilterExpression 字段存在——EMAIL-VERIFY 改单因子后按令牌无 `_id` 前置查号，镜像 R23 M-6 先例） |
+| v1.3 | 2026-12-19 | enum_value_added | §3.4、§4.5 | EP-IDENT-11（emailBindAction）扩第三值 `register`（enum-pool.md v1.5）；注册路径审计沿用 `email_bind_requested`/`email_bind_completed` 两事件（`action:'register'` 注明来源，consent `consented`），不新增事件类型 |
+| v1.3 | 2026-12-19 | rule_changed | §1.5、§3.2、§4.4 | 两处投递调用点改经 `mailTemplates.renderMailMessage` 取主题与正文（P-06 API v1.0 §4.1.4，全局 D140；模板机制属 P-06、发送时机仍属本模块——D120 边界修订）；请求/响应契约与错误码零变更 |
 | v1.2 | 2026-12-19 | interface_changed | §4.4「STATUS」 | 【R23 D4 就地修订（D110，v1.2 尚未实现）】响应新增 `mailReady`（boolean）：服务器是否已配置 SMTP（`SMTP_HOST` + `SMTP_FROM` 齐备）。消费方为忘记密码页（password-recovery PageSpec §5.1——据此收起邮件表单，只留管理员通道说明）与设置页「邮箱」卡（S-01-account PageSpec §5.4——据此整体显隐）。选 STATUS 而非 /me：忘记密码页是匿名页，AuthContext 启动拉取 /status 即得，一个字段服务两面。v1.2 其余行（接口、字段、规则）不变 |
 | v1.2 | 2026-12-19 | interface_added | §4.4「PASSWORD-RESET-REQUEST」 | 新增邮件自助重置请求（三段式 `/api/auth/password/request-reset`，匿名、门控放行）：无论账号是否存在、投递成败一律统一成功响应（不泄露存在性）；per-IP 10 次/小时 + per-邮箱 5 次/小时双键限流；命中账号时写 `passwordReset` 子文档并经 P-06 投递重置邮件、审计 `password_reset_email_requested`（只记脱敏地址）；未配置 SMTP 时 503 `EMAIL_UNAVAILABLE` |
 | v1.2 | 2026-12-19 | interface_added | §4.4「PASSWORD-RESET-COMPLETE」 | 新增完成重置（三段式 `/api/auth/password/reset`，匿名持令牌、门控放行、不限流）：条件更新一次完成口令更新 + 清除 `passwordReset` + 清除 `emailPending`（组合防护 I17），销毁该账号全部会话；失败统一 400 `LINK_INVALID`（D106 就地修订：两通道提示合一）；审计 `password_reset_completed`（consent 按所涉账号同意状态） |
@@ -40,6 +46,28 @@
 | v1.0 | 2026-11-11 | initial | §4.4 | 接口清单初始登记：7 个接口（STATUS、REGISTER、LOGIN、LOGOUT、ME、REG-GET、REG-PUT） |
 | v1.0 | 2026-11-11 | initial | §4.1 | 账号、会话、注册开关的领域模型与不变量 I1–I6 |
 | v1.0 | 2026-11-11 | initial | §3.4 | 公共规范：3 组枚举、错误码语义表 |
+
+## 逐章对比说明（相对 v1.2）
+
+| 章节 | v1.2 | v1.3 | 变化性质 |
+|------|------|------|---------|
+| §1.1 | 忘记密码两通道与邮箱绑定 | 追加【R24】注册可选邮箱与验证（修订 R23 D86） | 补充 |
+| §1.2 | R23 边界 | 做什么追加 REGISTER 可选 email 与 EMAIL-VERIFY 单因子 | 补充 |
+| §1.3 | D17–D25 | 追加 D26–D32（全局 D142~D147 落点） | 新增 |
+| §1.4 | email/emailPending/passwordReset 三值对象 | emailPending 行加来源三处注 | 补充 |
+| §1.5 | P-06 邮件发送行 | 该行追加渲染接入（D140） | 补充 |
+| §3.2 | nodemailer/mailer、SMTP 与限流 env | 追加 registerEmail env 与 renderMailMessage 组件两行 | 新增 |
+| §3.3 | 权限矩阵 16 列 | EMAIL-VERIFY 列改「匿名持有效令牌」、REGISTER 列加按邮箱限流注；门控注修订（邮箱发起接口仍受门控、verify 移入 (b) 组） | 修订 |
+| §3.4 | 错误码【R23】10 行 | 增加【R24】3 行（EMAIL_FORMAT/EMAIL_TAKEN/429 registerEmail）；emailBindAction 枚举行扩 `register`；配置项表增 1 行 | 扩展 |
+| §3.5 | 放行清单 9+2 条 | +1（EMAIL-VERIFY 入 (b) 组）；邮箱发起接口仍受门控 | 修订 |
+| §4.1 | 三个子文档表、I14–I19 | 不变（emailPending 来源注在 §1.4/§7 PRD 侧） | 无 |
+| §4.2 | 重置令牌与邮箱绑定两组状态 | 邮箱绑定状态图 +1 注册入口边、完成边改单因子 | 修订 |
+| §4.3 | 找回与绑定两个子流程 | 邮箱绑定子流程触发条件扩注册 | 修订 |
+| §4.4 | 19 个接口 | 仍 19 个（零新增路径）；REGISTER 与 EMAIL-VERIFY 详情修订；EMAIL-REQUEST-VERIFICATION 第 7 步渲染注 | 修订 |
+| §4.5 | 【R23】写入点 | 追加【R24】注册写入点与 action 扩值注 | 补充 |
+| §5.2 | users 7 行 | +2（REGISTER 占用预检、EMAIL-VERIFY 令牌定位） | 扩展 |
+| §5.3 | +2 索引 | +1（emailPending.tokenHash 部分索引） | 扩展 |
+| §6 | v1.2 十五行 | v1.3 六行 + M 自检更新 | 扩展 |
 
 ## 逐章对比说明（相对 v1.1）
 
@@ -89,10 +117,10 @@
 
 | 对方模块 | 衔接内容 | 对方文档 |
 |---------|---------|---------|
-| D-01 权限与用户治理 | 管理员重置他人两步验证（A7），复用本模块导出的 `removeTotp`；【R23】A8 写入本模块的 `passwordReset` 子文档、A9 脚本复用令牌工具与 `destroyUserSessions` | D-01 API v1.2 §4.4.2 A8/A9 |
-| P-04 审计日志 | 本模块各写入点调用 `recordAudit`；向其提供 `PRIVACY_NOTICE_VERSION` 供 `consentOf` 使用；【R23】找回与邮箱四写入点，`maskedAddress` 由本模块 `maskEmail` 生成 | P-04 API v1.2 §4.4.5 |
-| P-02 接口防护 | 隐私说明接口的按 IP 限流；二次验证的按账号尝试限流；【R23】passwordResetRequest（per-IP）、passwordResetEmail（per-邮箱）、emailBind（per-账号）三组限流器 | P-02 API（限流登记见 enum-pool v1.4 EP-PROTECT-01/05） |
-| P-06 邮件发送 | 【R23】PASSWORD-RESET-REQUEST 与 EMAIL-REQUEST-VERIFICATION 调用投递；SMTP 探测驱动邮件面整体收起 | S-01 API v1.2 §1.5、AA v1.4 §2.4.6 |
+| D-01 权限与用户治理 | 管理员重置他人两步验证（A7），复用本模块导出的 `removeTotp`；【R23】A8 写入本模块的 `passwordReset` 子文档、A9 脚本复用令牌工具与 `destroyUserSessions`；【R24】A1 的 emailStatus/emailPendingMasked 投影读取本模块的 `email`/`emailPending` 子文档（脱敏候选地址进管理面，修订 R23 D99） | D-01 API v1.3 §4.4.2 A1/A10 |
+| P-04 审计日志 | 本模块各写入点调用 `recordAudit`；向其提供 `PRIVACY_NOTICE_VERSION` 供 `consentOf` 使用；【R23】找回与邮箱四写入点，`maskedAddress` 由本模块 `maskEmail` 生成；【R24】`email_bind_*` 两事件 `action` 扩 `register`（EP-IDENT-11 v1.5） | P-04 API v1.3 §4.4.5 |
+| P-02 接口防护 | 隐私说明接口的按 IP 限流；二次验证的按账号尝试限流；【R23】passwordResetRequest（per-IP）、passwordResetEmail（per-邮箱）、emailBind（per-账号）三组限流器；【R24】registerEmail（per-邮箱，挂 REGISTER） | P-02 API（限流登记见 enum-pool v1.5 EP-PROTECT-01/05） |
+| P-06 邮件发送 | 【R23】PASSWORD-RESET-REQUEST 与 EMAIL-REQUEST-VERIFICATION 调用投递；SMTP 探测驱动邮件面整体收起；【R24】两处投递的主题与正文改经 `renderMailMessage` 取值（模板机制属 P-06），注册验证邮件共用同一渲染路径 | P-06 API v1.0 §4.1.4、S-01 API v1.3 §1.5、AA v1.6 §2.4.6 |
 | P-03 离线应用壳 | 登录页是 Lighthouse 预算的实际占用页面，二次验证步骤与隐私说明弹窗须按需加载 | R20 §9.6 |
 
 ## 变更类型词汇表

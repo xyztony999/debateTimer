@@ -16,6 +16,7 @@
     "dotenv": "^16.4.7",
     "express": "^4.21.2",
     "mongodb": "^7.9.0",
-    "nodemailer": "^10.6.8"
+    "nodemailer": "^10.6.8",
+    "sanitize-html": "^2.19.0"
   }
 }

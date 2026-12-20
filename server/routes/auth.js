@@ -18,6 +18,7 @@ import {
     createLoginRateLimiter,
     createPasswordResetEmailRateLimiter,
     createPasswordResetRequestRateLimiter,
+    createRegisterEmailRateLimiter,
     createRegisterRateLimiter,
     createTotpAttemptLimiter,
 } from '../lib/rateLimits.js';
@@ -118,6 +119,7 @@ export function createAuthRouter({
     passwordResetIpLimit = createPasswordResetRequestRateLimiter(),
     passwordResetEmailLimiter = createPasswordResetEmailRateLimiter(),
     emailBindLimiter = createEmailBindRateLimiter(),
+    registerEmailLimiter = createRegisterEmailRateLimiter(),
 }) {
     const router = Router();
     const audit = createAuditRecorder(auditLogs);
@@ -221,6 +223,26 @@ export function createAuthRouter({
 
     router.post('/register', registerLimit, async (req, res) => {
         try {
+            // Optional email (R24 D118): when the mail surface is configured,
+            // a sign-up may carry an address — it becomes a verification
+            // candidate and a verification mail goes out AFTER the response.
+            // Without SMTP the field is ignored entirely, so the request and
+            // the response stay byte-identical to the pre-R24 form (the page
+            // does not show the field either). The per-address brake counts
+            // BEFORE the toggle and the format check (R24 §9.1): whichever
+            // way the request ends, one address cannot be mailed repeatedly.
+            let candidate = null;
+            const mailReady = mailer.isMailReady();
+            const requestedEmail = typeof req.body?.email === 'string' ? req.body.email : '';
+            if (mailReady && requestedEmail.trim() !== '') {
+                candidate = normalizeAddress(requestedEmail);
+                const emailLimit = registerEmailLimiter.hit(candidate);
+                if (!emailLimit.allowed) {
+                    tooManyRequests(res, emailLimit.retryAfterSec);
+                    return;
+                }
+            }
+
             const state = await registrationState();
             if (!state.registrationOpen) {
                 res.status(403).json({ success: false, message: 'Registration is closed' });
@@ -248,13 +270,26 @@ export function createAuthRouter({
                 res.status(400).json({ success: false, message: usernameError || passwordError });
                 return;
             }
+            if (candidate !== null && !isValidAddress(candidate)) {
+                fail(res, 400, 'Please enter a valid email address', { code: 'EMAIL_FORMAT' });
+                return;
+            }
 
             const existing = await users.findOne({ username });
             if (existing) {
                 res.status(409).json({ success: false, message: 'Username already taken' });
                 return;
             }
+            // Occupancy pre-check against VERIFIED addresses only (R24
+            // D142): another account's pending candidate blocks nobody —
+            // whoever completes verification first owns the address, and the
+            // partial unique index answers the loser (I14).
+            if (candidate !== null && await users.findOne({ 'email.address': candidate })) {
+                fail(res, 409, 'This email is already in use', { code: 'EMAIL_TAKEN' });
+                return;
+            }
 
+            const verifyToken = candidate !== null ? issueToken() : null;
             const isFirstUser = !state.hasUsers;
             const now = Date.now();
             const result = await users.insertOne({
@@ -264,6 +299,16 @@ export function createAuthRouter({
                 disabled: false,
                 createdAt: now,
                 privacy: { version: PRIVACY_NOTICE_VERSION, consentedAt: new Date() },
+                ...(candidate !== null
+                    ? {
+                        emailPending: {
+                            address: candidate,
+                            tokenHash: hashToken(verifyToken),
+                            expiresAt: new Date(Date.now() + EMAIL_VERIFY_TTL_MS),
+                            requestedAt: new Date(),
+                        },
+                    }
+                    : {}),
             });
 
             if (isFirstUser && configurations) {
@@ -295,7 +340,42 @@ export function createAuthRouter({
 
             const token = await createSession(sessions, user._id);
             res.cookie(SESSION_COOKIE_NAME, token, getCookieOptions());
+            // The response shape does not change when an email rode along.
             res.status(201).json({ success: true, data: sessionUser(user) });
+
+            // After the response: deliver the verification mail (M-2
+            // precedent). A failed delivery is logged redacted, drops the
+            // audit event and does NOT roll the account back — the holder can
+            // re-request from settings (R24 §9.5: the event only records a
+            // mail that actually went out).
+            if (candidate !== null) {
+                const lng = mailer.resolveMailLang(req.body?.lng);
+                deliverInBackground(async () => {
+                    try {
+                        await mailer.sendVerificationMail(
+                            { to: candidate, lng, token: verifyToken, origin: publicLinkBase() },
+                            { templates: appSettings ?? null },
+                        );
+                    } catch (deliveryError) {
+                        console.error('POST /api/auth/register: delivery failed',
+                            describeDeliveryError(deliveryError));
+                        return;
+                    }
+                    await audit.record({
+                        type: 'email_bind_requested',
+                        result: 'success',
+                        consent: CONSENT.CONSENTED,
+                        req,
+                        actorUserId: user._id,
+                        subjectUserId: user._id,
+                        detail: { action: 'register', maskedAddress: maskEmail(candidate) },
+                    });
+                }, (error) => {
+                    // The response is already out — log-only, redacted (DB
+                    // error texts can echo the full address).
+                    console.error('POST /api/auth/register', describeDeliveryError(error));
+                });
+            }
         } catch (error) {
             console.error('POST /api/auth/register', error);
             res.status(500).json({ success: false, message: error.message });
@@ -827,7 +907,13 @@ export function createAuthRouter({
                     },
                 });
                 try {
-                    await mailer.sendResetMail({ to: address, lng: mailer.resolveMailLang(req.body?.lng), token, origin: publicLinkBase() });
+                    // R24 D140: subject and body come from the editable
+                    // template store (defaults when untouched, fallback on
+                    // render failure — P-06 B1).
+                    await mailer.sendResetMail(
+                        { to: address, lng: mailer.resolveMailLang(req.body?.lng), token, origin: publicLinkBase() },
+                        { templates: appSettings ?? null },
+                    );
                 } catch (deliveryError) {
                     // The unified success was already sent (D19). The failure
                     // is logged as the event name plus describeDeliveryError:
@@ -996,7 +1082,11 @@ export function createAuthRouter({
 
             const action = user.email ? 'change' : 'bind';
             try {
-                await mailer.sendVerificationMail({ to: address, lng, token, origin: publicLinkBase() });
+                // R24 D140: rendered through the editable template store.
+                await mailer.sendVerificationMail(
+                    { to: address, lng, token, origin: publicLinkBase() },
+                    { templates: appSettings ?? null },
+                );
             } catch (deliveryError) {
                 // This one reports honestly: the caller is signed in, so there
                 // is no existence to leak. The candidate is already stored —
@@ -1026,23 +1116,59 @@ export function createAuthRouter({
         }
     });
 
-    router.post('/email/verify', authenticated, async (req, res) => {
+    // The completion's `action` names where the candidate came from
+    // (EP-IDENT-11): `change` when the account already had a verified
+    // address, otherwise the source recorded when the candidate was created —
+    // the sign-up path writes `email_bind_requested` with action `register`
+    // right after its background delivery (R24 §9.5). The candidate
+    // sub-document deliberately carries no source field (S-01 §1.4), so the
+    // audit trail is the record of origin; when there is none (audit
+    // disabled, or a request whose delivery never went out) the settings-page
+    // default `bind` stands.
+    async function resolveCompletedAction(holder) {
+        if (holder.email) {
+            return 'change';
+        }
+        if (!audit.enabled) {
+            return 'bind';
+        }
+        const [last] = await auditLogs
+            .find({ type: 'email_bind_requested', subjectUserId: holder._id })
+            .sort({ at: -1, _id: -1 })
+            .limit(1)
+            .toArray();
+        return last?.detail?.action === 'register' ? 'register' : 'bind';
+    }
+
+    // Single-factor since R24 (D29): the endpoint acts on the account the
+    // TOKEN belongs to — any browser, with or without a session (the route is
+    // in the gate-exempt (b) group). The 24 h single-use high-entropy token
+    // is the whole proof of control over the candidate address.
+    router.post('/email/verify', async (req, res) => {
         try {
-            const user = req.authUser;
-            if (!user) {
-                fail(res, 401, 'Authentication required');
-                return;
-            }
             const token = req.body?.token;
             if (!isTokenShape(token)) {
                 fail(res, 400, VERIFY_LINK_INVALID, { code: 'LINK_INVALID' });
                 return;
             }
 
-            const pending = user.emailPending;
-            const action = user.email ? 'change' : 'bind';
             const tokenHash = hashToken(token);
             const now = new Date();
+            const holder = await users.findOne(
+                { 'emailPending.tokenHash': tokenHash, 'emailPending.expiresAt': { $gt: now } },
+                { projection: { _id: 1, email: 1, emailPending: 1 } },
+            );
+            if (!holder) {
+                // Lazy sweep of an expired candidate matching this token.
+                await users.updateOne(
+                    { 'emailPending.tokenHash': tokenHash, 'emailPending.expiresAt': { $lte: now } },
+                    { $unset: { emailPending: '' } },
+                );
+                fail(res, 400, VERIFY_LINK_INVALID, { code: 'LINK_INVALID' });
+                return;
+            }
+            const pending = holder.emailPending;
+
             let promoted = false;
             try {
                 // Conditional promotion (I15): the candidate becomes the
@@ -1051,7 +1177,7 @@ export function createAuthRouter({
                 // document itself, so a concurrent re-request cannot promote
                 // a stale candidate.
                 const result = await users.updateOne(
-                    { _id: user._id, 'emailPending.tokenHash': tokenHash, 'emailPending.expiresAt': { $gt: now } },
+                    { _id: holder._id, 'emailPending.tokenHash': tokenHash, 'emailPending.expiresAt': { $gt: now } },
                     [
                         { $set: { email: { address: '$emailPending.address', verifiedAt: '$$NOW' } } },
                         { $unset: ['emailPending'] },
@@ -1069,22 +1195,24 @@ export function createAuthRouter({
                 throw error;
             }
             if (!promoted) {
-                // Lazy sweep of an expired candidate; nothing else matches.
+                // Lost a race or the candidate expired between the lookup and
+                // the update — the same one-line invalid answer.
                 await users.updateOne(
-                    { _id: user._id, 'emailPending.expiresAt': { $lte: now } },
+                    { _id: holder._id, 'emailPending.expiresAt': { $lte: now } },
                     { $unset: { emailPending: '' } },
                 );
                 fail(res, 400, VERIFY_LINK_INVALID, { code: 'LINK_INVALID' });
                 return;
             }
 
+            const action = await resolveCompletedAction(holder);
             await audit.record({
                 type: 'email_bind_completed',
                 result: 'success',
-                consent: consentOf(user),
+                consent: consentOf(holder),
                 req,
-                actorUserId: user._id,
-                subjectUserId: user._id,
+                actorUserId: holder._id,
+                subjectUserId: holder._id,
                 detail: { action, maskedAddress: maskEmail(pending?.address ?? '') },
             });
             res.json({ success: true, data: { email: pending?.address ?? null, action } });

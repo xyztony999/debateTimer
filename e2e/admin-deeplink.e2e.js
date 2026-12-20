@@ -69,14 +69,33 @@ async function selectedTemplate(page) {
     return box.textContent();
 }
 
+// R24 (FX-15d): the deep link belongs to the "Debate templates" tab — the
+// first tab is the selected one wherever the link came in.
+async function templatesTabSelected(page) {
+    const tab = page.getByRole('tab', { name: /赛制模板|Debate templates|Modèles de débat/ });
+    await expect(tab).toHaveAttribute('aria-selected', 'true');
+}
+
 test('admin editing own template: no banner, deep-linked template preselected', async ({ page }) => {
     await page.goto('/settings?ownerId=e2eadmin&name=' + encodeURIComponent('校内赛'));
+    await templatesTabSelected(page);
     await expect(page.getByRole('alert')).toHaveCount(0);
     await expect.poll(() => selectedTemplate(page)).toContain('校内赛');
 });
 
 test('admin editing another owner keeps the acting-on-behalf banner', async ({ page }) => {
     await page.goto('/settings?ownerId=otherowner&name=' + encodeURIComponent('校内赛'));
+    await templatesTabSelected(page);
+    await expect(page.getByText(/你正在编辑其他用户的模板|editing another user/i)).toBeVisible();
+    await expect.poll(() => selectedTemplate(page)).toContain('校内赛');
+});
+
+// The parameters carry the visitor to the templates tab even when the link
+// lands on one of the other two tabs (FX-15d).
+test('a deep link arriving on another tab switches to the templates tab with its banner', async ({ page }) => {
+    await page.goto('/settings/account?ownerId=otherowner&name=' + encodeURIComponent('校内赛'));
+    await expect(page).toHaveURL(/\/settings\?ownerId=otherowner&name=/);
+    await templatesTabSelected(page);
     await expect(page.getByText(/你正在编辑其他用户的模板|editing another user/i)).toBeVisible();
     await expect.poll(() => selectedTemplate(page)).toContain('校内赛');
 });

@@ -133,7 +133,7 @@ test('user list reports two-factor status as a boolean and nothing more', async 
         expect(byId[String(plain)]).toEqual({
             id: String(plain), username: 'plain', role: 'user', disabled: false,
             createdAt: expect.any(Number), totpEnabled: false,
-            emailMasked: null,
+            emailMasked: null, emailStatus: 'unbound', emailPendingMasked: null,
         });
         expect(byId[String(enrolled)].totpEnabled).toBe(true);
         // The secret envelope, recovery hashes and consent record never leave.

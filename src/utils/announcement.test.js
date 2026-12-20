@@ -56,9 +56,23 @@ function fakeStorage({ refuseWrites = false } = {}) {
     };
 }
 
-describe('isBannerPath (P-05 PRD §5.4, D66)', () => {
+describe('isBannerPath (P-05 PRD §5.4, D66; R24 banner册 v1.1 §1.2)', () => {
     it('admits the four whitelisted page families', () => {
         for (const path of ['/', '/settings', '/records', '/records/r1', '/admin']) {
+            expect(`${path} -> ${isBannerPath(path)}`).toBe(`${path} -> true`);
+        }
+    });
+
+    // R24 partitioning (D151/D153): the settings tabs and the seven admin
+    // areas are sub-URLs of the same page families — the display surface
+    // neither grows nor shrinks, so each family regex covers all of them.
+    // (The banner matches location.pathname, so queries never reach here.)
+    it('admits the three settings tabs and the seven admin areas', () => {
+        for (const path of [
+            '/settings/timer', '/settings/account',
+            '/admin', '/admin/users', '/admin/templates', '/admin/announcements',
+            '/admin/mail', '/admin/audit', '/admin/settings',
+        ]) {
             expect(`${path} -> ${isBannerPath(path)}`).toBe(`${path} -> true`);
         }
     });
@@ -66,7 +80,8 @@ describe('isBannerPath (P-05 PRD §5.4, D66)', () => {
     it('excludes login, gate, display, gallery and everything else', () => {
         for (const path of [
             '/login', '/gate', '/display/e2etoken', '/gallery', '/gallery/g1',
-            '/records/r1/sub', '/settingsX', '/admin/sub', '/not-found', '', null,
+            '/records/r1/sub', '/settingsX', '/admin/sub', '/settings/other',
+            '/admin/users/extra', '/not-found', '', null,
         ]) {
             expect(`${path} -> ${isBannerPath(path)}`).toBe(`${path} -> false`);
         }
@@ -348,7 +363,8 @@ describe('announcement wording exists in all three languages', () => {
         await i18n.changeLanguage('zh-Hans');
         expect(i18n.t('announce.label')).toBe('公告');
         expect(i18n.t('announce.importantTag')).toBe('重要');
-        expect(i18n.t('admin.announceTitle')).toBe('公告管理');
+        // 与导航项同名（D117 同一东西同名）：区域页头、AppBar、加载指示都用「公告」。
+        expect(i18n.t('admin.announceTitle')).toBe('公告');
         expect(i18n.t('admin.announceWithdrawConfirm')).toBe('撤下后用户将不再看到这条公告。确定撤下吗？');
         expect(i18n.t('admin.announceErrorNone')).toBe('当前没有公告，请刷新页面后重试。');
         expect(i18n.t('admin.announceErrorWithdrawn')).toBe('这条公告已经被撤下，请刷新页面后重新发布。');

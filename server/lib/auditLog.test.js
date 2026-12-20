@@ -29,11 +29,12 @@ const admin = new ObjectId();
 const request = (ip) => ({ ip });
 const consentedDoc = { privacy: { version: PRIVACY_NOTICE_VERSION } };
 
-test('the whitelist covers the 28 agreed event types, each mapped to its allowed detail keys', () => {
+test('the whitelist covers the 31 agreed event types, each mapped to its allowed detail keys', () => {
     expect([...AUDIT_EVENT_TYPES].sort()).toEqual([...AUDIT_SELF_TYPES, ...[
         'announce_published', 'announce_updated', 'announce_withdrawn',
         'audit_scrubbed', 'email_bind_requested',
-        'gallery_published', 'gallery_unpublished', 'password_reset',
+        'gallery_published', 'gallery_unpublished', 'mail_template_reset',
+        'mail_template_updated', 'mail_test_sent', 'password_reset',
         'password_reset_email_requested', 'privacy_consented', 'registered',
         'role_changed', 'status_changed', 'template_deleted_by_admin',
         'totp_bound', 'totp_reset', 'totp_unbound', 'user_created',
@@ -45,6 +46,62 @@ test('the whitelist covers the 28 agreed event types, each mapped to its allowed
     // "Before / after" values exist for exactly three event types.
     const withFromTo = AUDIT_EVENT_TYPES.filter((type) => AUDIT_DETAIL_KEYS[type].includes('from'));
     expect(withFromTo.sort()).toEqual(['registration_setting_changed', 'role_changed', 'status_changed']);
+});
+
+test('the mail template events (R24) record the key and lengths only, and the test send may fail', () => {
+    expect(AUDIT_DETAIL_KEYS.mail_template_updated).toEqual(['type', 'language', 'subjectLength', 'bodyLength']);
+    expect(AUDIT_DETAIL_KEYS.mail_template_reset).toEqual(['type', 'language']);
+    expect(AUDIT_DETAIL_KEYS.mail_test_sent).toEqual(['maskedAddress']);
+    const updated = buildAuditEvent({
+        type: 'mail_template_updated',
+        result: 'success',
+        consent: CONSENT.CONSENTED,
+        actorUserId: admin,
+        detail: { type: 'password_reset', language: 'zh-Hans', subjectLength: 21, bodyLength: 2456 },
+    });
+    expect(updated.detail).toEqual({ type: 'password_reset', language: 'zh-Hans', subjectLength: 21, bodyLength: 2456 });
+    // The content itself is un-storable: unknown keys are refused outright.
+    for (const bad of [
+        { type: 'newsletter' },
+        { language: 'de' },
+        { subjectLength: -1 },
+        { bodyLength: 2.5 },
+        { subject: 'the actual subject line' },
+        { html: '<p>the actual body</p>' },
+    ]) {
+        expect(() => buildAuditEvent({
+            type: 'mail_template_updated',
+            result: 'success',
+            consent: CONSENT.CONSENTED,
+            actorUserId: admin,
+            detail: { type: 'email_verify', language: 'en', subjectLength: 1, bodyLength: 1, ...bad },
+        })).toThrow(AuditShapeError);
+    }
+    const reset = buildAuditEvent({
+        type: 'mail_template_reset',
+        result: 'success',
+        consent: CONSENT.CONSENTED,
+        actorUserId: admin,
+        detail: { type: 'email_verify', language: 'fr-CA' },
+    });
+    expect(reset.detail).toEqual({ type: 'email_verify', language: 'fr-CA' });
+    // The test send is the first admin-triggered event that may carry a
+    // failure (D162) — and its detail holds only the masked address.
+    const failedTest = buildAuditEvent({
+        type: 'mail_test_sent',
+        result: 'failure',
+        consent: CONSENT.CONSENTED,
+        actorUserId: admin,
+        detail: { maskedAddress: 'a***@example.com' },
+    });
+    expect(failedTest.result).toBe('failure');
+    expect(() => buildAuditEvent({
+        type: 'mail_test_sent',
+        result: 'failure',
+        consent: CONSENT.CONSENTED,
+        actorUserId: admin,
+        detail: { maskedAddress: 'admin@example.com' },
+    })).toThrow(AuditShapeError); // a full address never enters the log
 });
 
 test('the announcement events (R21) keep a summary only — never the text or the link', () => {

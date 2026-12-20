@@ -40,7 +40,8 @@ async function openSettings(page, { role = 'user', before } = {}) {
     if (before) {
         await before();
     }
-    await page.goto('/settings?ownerId=e2euser');
+    // The account section is its own tab since R24 (FX-15a) — go straight to it.
+    await page.goto('/settings/account');
     await expect(page.getByRole('heading', { level: 2, name: 'Account and security' })).toBeVisible();
 }
 
@@ -48,20 +49,33 @@ function registrationSetting(overrides = {}) {
     return { registrationOpen: false, source: 'env', envDefault: false, updatedAt: null, updatedBy: null, ...overrides };
 }
 
-async function openAdmin(page, { users = [], registration = registrationSetting(), before } = {}) {
+// R24: each area is its own page and pulls only its own data (D151), so a
+// spec opens the area it tests; the AppBar title names that area. `mockBaseApi`
+// already carries default answers for every admin endpoint — a spec overrides
+// only the one its assertions need.
+const AREA_TITLES = {
+    users: 'Users',
+    settings: 'Site settings',
+    audit: 'Audit log',
+};
+
+async function openAdmin(page, { area = 'users', users, registration, before } = {}) {
     await useLanguage(page);
     await mockBaseApi(page);
     await page.route('**/api/auth/me', (route) => route.fulfill({
         json: meResponse({ id: ADMIN_SELF.id, username: ADMIN_SELF.username, role: 'admin' }),
     }));
-    await page.route('**/api/admin/users', (route) => route.fulfill({ json: { success: true, data: users } }));
-    await page.route('**/api/admin/configurations', (route) => route.fulfill({ json: { success: true, data: [] } }));
-    await page.route('**/api/admin/settings/registration', (route) => route.fulfill({ json: { success: true, data: registration } }));
+    if (users) {
+        await page.route('**/api/admin/users', (route) => route.fulfill({ json: { success: true, data: users } }));
+    }
+    if (registration) {
+        await page.route('**/api/admin/settings/registration', (route) => route.fulfill({ json: { success: true, data: registration } }));
+    }
     if (before) {
         await before();
     }
-    await page.goto('/admin');
-    await expect(page.getByText('Administration', { exact: true })).toBeVisible();
+    await page.goto(area === 'overview' ? '/admin' : `/admin/${area}`);
+    await expect(page.getByRole('heading', { level: 1, name: AREA_TITLES[area] ?? area })).toBeVisible();
 }
 
 // -------------------------------------------------- settings: two-step card
@@ -398,6 +412,7 @@ test('settings: a sign-in history that fails to load offers a retry for the page
 
 test('admin: the users table shows each account’s two-step state and when it registered', async ({ page }) => {
     await openAdmin(page, {
+        area: 'users',
         users: [
             ADMIN_SELF,
             adminUser({ totpEnabled: true }),
@@ -410,8 +425,10 @@ test('admin: the users table shows each account’s two-step state and when it r
 
     const bob = page.getByRole('row', { name: /bob/ });
     await expect(bob.getByText('On', { exact: true })).toBeVisible();
-    // The masked email column (R23) sits after "status": registered is td 5.
-    await expect(bob.locator('td').nth(3)).toHaveText('—');
+    // The email status column (R24) sits after "status": neither account has
+    // an address, so the cell is the dash over the unbound word. Registered
+    // stays td 5.
+    await expect(bob.locator('td').nth(3)).toHaveText('—Not set');
     const registered = bob.locator('td').nth(5);
     await expect(registered).toHaveText(/\S/);
     await expect(registered).toHaveAttribute('title', /2026/);
@@ -432,6 +449,7 @@ test('admin: resetting two-step verification asks first, sends the account id, a
     let userReads = 0;
     const resetBodies = [];
     await openAdmin(page, {
+        area: 'users',
         before: async () => {
             await page.route('**/api/admin/users', (route) => {
                 userReads += 1;
@@ -469,12 +487,13 @@ test('admin: resetting two-step verification asks first, sends the account id, a
 // -------------------------------------------------- admin: registration switch
 
 test('admin: the registration switch says when the server default is in force', async ({ page }) => {
-    await openAdmin(page, { registration: registrationSetting({ source: 'env', registrationOpen: false }) });
+    await openAdmin(page, { area: 'settings', registration: registrationSetting({ source: 'env', registrationOpen: false }) });
     await expect(page.getByText('Not set here yet. Server default: Closed')).toBeVisible();
 });
 
 test('admin: the registration switch says who last changed it and when', async ({ page }) => {
     await openAdmin(page, {
+        area: 'settings',
         registration: registrationSetting({
             source: 'admin', registrationOpen: true, updatedAt: Date.UTC(2026, 10, 23, 14, 46, 26), updatedBy: 'boss',
         }),
@@ -485,6 +504,7 @@ test('admin: the registration switch says who last changed it and when', async (
 
 test('admin: without a server key a warning says the administrator requirement is not active', async ({ page }) => {
     await openAdmin(page, {
+        area: 'users',
         before: async () => {
             await page.route('**/api/auth/totp/status', (route) => route.fulfill({ json: totpStatus({ available: false }) }));
         },
@@ -495,6 +515,7 @@ test('admin: without a server key a warning says the administrator requirement i
 
 test('admin: a status that cannot be read shows no warning and no error', async ({ page }) => {
     await openAdmin(page, {
+        area: 'users',
         before: async () => {
             await page.route('**/api/auth/totp/status', (route) =>
                 route.fulfill({ status: 500, json: { success: false, message: 'boom' } }));
@@ -508,6 +529,7 @@ test('admin: a status that cannot be read shows no warning and no error', async 
 
 test('admin: the audit log lists who did what, on whom, and from where', async ({ page }) => {
     await openAdmin(page, {
+        area: 'audit',
         before: async () => {
             await page.route('**/api/audit/logs/list**', (route) => route.fulfill({ json: auditPage([
                 auditItem({ n: 4 }),
@@ -578,6 +600,7 @@ test('admin: the audit log lists who did what, on whom, and from where', async (
 test('admin: audit filters are sent only on Apply, and turning a page sends them again', async ({ page }) => {
     const asked = [];
     await openAdmin(page, {
+        area: 'audit',
         before: async () => {
             await page.route('**/api/audit/logs/list**', (route) => {
                 const params = Object.fromEntries(new URL(route.request().url()).searchParams);
@@ -633,6 +656,7 @@ test('admin: audit filters are sent only on Apply, and turning a page sends them
 test('admin: a time range that starts after it ends is refused in the card and never sent', async ({ page }) => {
     const asked = [];
     await openAdmin(page, {
+        area: 'audit',
         before: async () => {
             await page.route('**/api/audit/logs/list**', (route) => {
                 asked.push(route.request().url());
@@ -659,6 +683,7 @@ test('admin: a time range that starts after it ends is refused in the card and n
 test('admin: an empty audit log and a failed load are each said in the card', async ({ page }) => {
     let reads = 0;
     await openAdmin(page, {
+        area: 'audit',
         before: async () => {
             await page.route('**/api/audit/logs/list**', (route) => {
                 reads += 1;
@@ -685,6 +710,7 @@ test('admin: an empty audit log and a failed load are each said in the card', as
 
 test('admin: the audit card offers no way to change, export or remove anything', async ({ page }) => {
     await openAdmin(page, {
+        area: 'audit',
         before: async () => {
             await page.route('**/api/audit/logs/list**', (route) =>
                 route.fulfill({ json: auditPage([auditItem({ detail: { role: 'user' }, type: 'registered' })]) }));

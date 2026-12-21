@@ -2,15 +2,15 @@
 
 | 属性 | 值 |
 |------|-----|
-| 文档性质 | v1.0 部分为逆向归档：如实反映现有实现（组件、文案、交互均为现网事实）。v1.1 增量以【R20】标注，v1.2 增量以【R21】标注，v1.3 增量以【R23】标注，v1.4 增量以【R21-W3】标注（Gate 2 W3 用户裁定，已随代码实现）；v2.0 增量以【R24】标注（后台分区重构，已随 R24 上线——2026-12-20，PR #95） |
-| 版本 | v2.0 |
-| 状态 | 稳定（v1.0）+ 已发布（v1.1【R20】2026-11-24 PR #91；v1.2【R21】、v1.4【R21-W3】2026-12-19 PR #93；v1.3【R23】2026-12-19 PR #94，邮件通道待启用；v2.0【R24】2026-12-20 PR #95） |
-| 最后更新 | 2026-12-20 |
+| 文档性质 | v1.0 部分为逆向归档：如实反映现有实现（组件、文案、交互均为现网事实）。v1.1 增量以【R20】标注，v1.2 增量以【R21】标注，v1.3 增量以【R23】标注，v1.4 增量以【R21-W3】标注（Gate 2 W3 用户裁定，已随代码实现）；v2.0 增量以【R24】标注（后台分区重构，已随 R24 上线——2026-12-20，PR #95）；v3.0 增量以【R25】标注（后台卡片首页与区域页、发信服务配置表单——已实现（2026-12-21 交付，待发版）） |
+| 版本 | v3.0 |
+| 状态 | 稳定（v1.0）+ 已发布（v1.1【R20】2026-11-24 PR #91；v1.2【R21】、v1.4【R21-W3】2026-12-19 PR #93；v1.3【R23】2026-12-19 PR #94，邮件通道待启用；v2.0【R24】2026-12-20 PR #95；v3.0【R25】已实现（2026-12-21 交付，待发版）） |
+| 最后更新 | 2026-12-21 |
 | 用户类型 | 管理员（唯一可见/可操作角色；页面级双守卫，见 §7） |
-| 覆盖页面 | 【R24 v2.0】后台七个区域，各自独立网址：`/admin` 总览、`/admin/users` 用户、`/admin/templates` 赛制模板、`/admin/announcements` 公告、`/admin/mail` 邮件（含模板编辑视图）、`/admin/audit` 审计日志、`/admin/settings` 站点设置——左侧导航骨架与手机抽屉见 §4.0；v1.4 的单页五卡布局由 v2.0 拆为七页（卡片内容原样搬迁、功能不变，对应关系见 §4.0 区域归属表）；页面顶部另有全局公告横幅，规格在 announcement-banner PageSpec（七个网址的白名单以 announcement-banner 册为准）；【R23】用户表「邮箱」列与「重置密码」行操作、签发后的链接弹窗（§4.8）；【R24】用户表「邮箱状态」（§4.1） |
-| 上游依据 | FL v1.8 §2.3（后台左侧导航七区域与「后台总览」「邮件」两新菜单）；AA v1.6 §2.3.1（D-01 后台分区与只读总览）/ §2.4.6（P-06-01 邮件模板管理）；【R24】设计方案 R24-分区与邮件设计说明.md §1（视觉基线 D150、导航与路由模型 D151）、用户裁定 D116/D117、设计决策 D148/D149（A10/A1 增量）；api-D-01-admin.md v1.3（A1 含 `emailStatus`/`emailPendingMasked`、A10 总览聚合）、api-D-02-settings.md v1.2、api-S-03-gallery.md v1.1（GAL-UNPUBLISH）、api-S-01-auth.md v1.3（LOGOUT、TOTP-STATUS）、api-P-04-audit.md v1.4（AUDIT-LIST，EP-AUDIT-01 31 值）、api-P-05-announcement.md v1.1（ANN-DETAIL 含 `lastAction`、ANN-PUBLISH、ANN-UPDATE、ANN-WITHDRAW）、api-P-06-mail.md v1.1（MAIL-TPL-CURRENT/SAVE/RESET、MAIL-TEST【R24 追加】） |
-| 实现锚点 | src/AdminPage.jsx（v2.0 改造为后台骨架 + 七区域）、src/services/adminService.js、src/services/GalleryService.js:76-92、src/components/ProtectedRoute.jsx、src/context/FeedbackContext.jsx、src/App.jsx（后台路由组）；【R20】`src/components/admin/AuditLogCard.jsx`、`src/services/auditService.js`；【R21】`src/components/admin/AnnouncementCard.jsx`、`src/services/announcementService.js`；【R23】`adminService.issuePasswordResetLink`；【R24】规划落点 后台导航骨架组件（永久 Drawer + temporary Drawer）、总览区域组件、邮件区域与模板编辑视图组件（新建，`src/components/admin/` 下）、`src/services/mailTemplateService.js`（新增，MAIL-TPL-* 三接口） |
-| 交互确认方式 | d4 分册 Step 4 七项确认在本流水线运行中无交互用户，v1.0 以「逐项对代码核对」替代；v1.1 的【R20】增量依据用户裁定 D44、D45 与 R20 §11.1 的 Q6；v1.2 的【R21】增量依据用户裁定 D66/D67 与默认项 D71 及设计决策 D78~D82；v1.3 的【R23】增量依据用户裁定 D83/D87 与决策 D90/D99、D108~D111；v2.0 的【R24】增量依据用户裁定 D114/D116/D117（模板后台、后台七区域各自网址、frontend-design 方法）与设计决策 D148~D155、设计方案 §1 自查（D155），确认记录见 §8.0 |
+| 覆盖页面 | 【R25 v3.0】后台两级：`/admin` 是卡片首页「所有设置」，六个区域页各自独立网址——`/admin/users` 用户、`/admin/templates` 赛制模板、`/admin/announcements` 公告、`/admin/mail` 邮件（含模板编辑视图；【R25】第一块改为发信服务配置表单）、`/admin/audit` 审计日志、`/admin/settings` 站点设置；外壳、卡片首页与区域页骨架见 §4.0（R24 的左侧导航七区域由 v3.0 取代，区域内容原样保留）；页面顶部另有全局公告横幅，规格在 announcement-banner PageSpec（七个网址的白名单以 announcement-banner 册为准）；【R23】用户表「邮箱」列与「重置密码」行操作、签发后的链接弹窗（§4.8）；【R24】用户表「邮箱状态」（§4.1） |
+| 上游依据 | FL v1.8 §2.3（后台左侧导航七区域与「后台总览」「邮件」两新菜单）；AA v1.6 §2.3.1（D-01 后台分区与只读总览）/ §2.4.6（P-06-01 邮件模板管理）；【R24】设计方案 R24-分区与邮件设计说明.md §1（视觉基线 D150、导航与路由模型 D151）、用户裁定 D116/D117、设计决策 D148/D149（A10/A1 增量）；api-D-01-admin.md v1.3（A1 含 `emailStatus`/`emailPendingMasked`、A10 总览聚合）、api-D-02-settings.md v1.2、api-S-03-gallery.md v1.1（GAL-UNPUBLISH）、api-S-01-auth.md v1.3（LOGOUT、TOTP-STATUS）、api-P-04-audit.md v1.4（AUDIT-LIST，EP-AUDIT-01 31 值）、api-P-05-announcement.md v1.1（ANN-DETAIL 含 `lastAction`、ANN-PUBLISH、ANN-UPDATE、ANN-WITHDRAW）、api-P-06-mail.md v1.1（MAIL-TPL-CURRENT/SAVE/RESET、MAIL-TEST【R24 追加】）；【R25】FL v1.9（管理员「所有设置」与「邮件」两行）、AA v1.7 §2.3.1（D-01 卡片首页 + 区域页）、设计方案 [R25-后台重设计与发信服务设计说明.md](../../../prd/R25-后台重设计与发信服务设计说明.md) §1（决策 D206~D219）、D-01 PRD v1.4 FR-10 修订注 / FR-11 / FR-12、P-06 PRD v1.2 §5.9；api-D-01-admin.md v1.4（A10 的 `mail` 状态对象与 `templateCount` / `publicTemplateCount`）、api-P-06-mail.md v1.2（MAIL-SET-CURRENT/SAVE/CLEAR、MAIL-TPL-CURRENT 的 `mail` 取代 `mailReady`、§4.4.12）、api-P-04-audit.md v1.5（EP-AUDIT-01 33 值、五个校验器）、select-pool v1.8（SP-14 标签定稿） |
+| 实现锚点 | src/AdminPage.jsx（v2.0 改造为后台骨架 + 七区域）、src/services/adminService.js、src/services/GalleryService.js:76-92、src/components/ProtectedRoute.jsx、src/context/FeedbackContext.jsx、src/App.jsx（后台路由组）；【R20】`src/components/admin/AuditLogCard.jsx`、`src/services/auditService.js`；【R21】`src/components/admin/AnnouncementCard.jsx`、`src/services/announcementService.js`；【R23】`adminService.issuePasswordResetLink`；【R24】规划落点 后台导航骨架组件（永久 Drawer + temporary Drawer）、总览区域组件、邮件区域与模板编辑视图组件（新建，`src/components/admin/` 下）、`src/services/mailTemplateService.js`（新增，MAIL-TPL-* 三接口）；【R25】规划落点 后台外壳组件改写（AppBar 首位返回箭头、移除 Drawer 与导航、嵌套主题）、卡片首页组件（取代总览区域组件）、区域页头组件（返回链接 + h1）、发信服务配置卡片组件、`src/services/mailSettingsService.js`（新增，MAIL-SET-* 三接口）、`src/utils/mailSettings.js`（新增，预校验与三态判定）、`e2e/admin-home.e2e.js` 与 `e2e/mail-settings.e2e.js`（新增，见 §8.14） |
+| 交互确认方式 | d4 分册 Step 4 七项确认在本流水线运行中无交互用户，v1.0 以「逐项对代码核对」替代；v1.1 的【R20】增量依据用户裁定 D44、D45 与 R20 §11.1 的 Q6；v1.2 的【R21】增量依据用户裁定 D66/D67 与默认项 D71 及设计决策 D78~D82；v1.3 的【R23】增量依据用户裁定 D83/D87 与决策 D90/D99、D108~D111；v2.0 的【R24】增量依据用户裁定 D114/D116/D117（模板后台、后台七区域各自网址、frontend-design 方法）与设计决策 D148~D155、设计方案 §1 自查（D155），确认记录见 §8.0；v3.0 的【R25】增量依据用户裁定 D164~D169（AA v1.7 更新记录）与设计决策 D206~D219（设计方案 §1.7）、设计方案 §1.6 自查，确认记录见 §8.0 |
 
 > 组件命名说明：本栈（react-vite-web）无 d4 分册中的 ScmListPage/ScmCardPage 组件映射（📎 该映射为 vue3-engine 参考实现），页面按本栈规约为 MUI 函数组件 + hooks（profiles/react-vite-web/skills/frontend-specs/SKILL.md「组件与状态」）。下文组件均以实际 MUI 组件名如实登记。
 
@@ -19,10 +19,10 @@
 | # | 项 | 值 |
 |---|----|----|
 | FX-001 | 模块编码/名称 | 页面归属多模块（FL 菜单组「用户治理 / 配置治理」= D-01、「注册准入开关」= S-01-03、「广场下架」= S-03-04；【R20】「两步验证重置」= S-01-04、「审计日志」= P-04；【R21】「公告管理」= P-05-01），按页面归档为 `admin/admin-page`（input：FL §2.3；本页无独立模块编码，编码以 AA 为准挂在各域） |
-| FX-002 | 所属 App / 技术栈 | debate-timer SPA（React 19 + Vite + MUI）。【R24 v2.0】后台路由组七条：`/admin`（总览）、`/admin/users`、`/admin/templates`、`/admin/announcements`、`/admin/mail`、`/admin/audit`、`/admin/settings`，均 `ProtectedRoute adminOnly` + `React.lazy`（规划：src/App.jsx 后台路由组；v1.x 的单条 `/admin` 由总览区域原地承接，不重定向——D151） |
-| FX-003 | 业务类型 | master_data / 台账治理（承 api-D-01-admin.md「功能类型：台账+主数据治理」，无状态机单据、无审批流）；【R21】公告管理卡为主数据类单实体管理；【R24】邮件区域为主数据类单实例六键管理（承 api-P-06-mail.md「功能类型：主数据类」） |
-| FX-004 | 页面类型 | 【R24 v2.0】config（后台骨架 = 左侧永久导航 + 各区域独立页；每区域页内为卡片/表格纵向堆叠，邮件区域含列表态与编辑态两态视图由查询参数 `?edit=<type>:<language>` 驱动。非 hybrid：无左树右表、无拖拽/画布/实时试算；v1.x 的「五卡单页」形态由本版废止，卡片内容按 §4.0 区域归属表搬迁） |
-| FX-005 | 布局骨架 | 【R24 v2.0】≥900px：左侧永久导航 Drawer（宽 220px，浅色模式实心 `#1e3a5f`、暗色 `#1a2332`——D150 视觉基线）+ 右侧内容区（每区域 AppBar 留在内容区顶部：返回计时台移入导航底部，语言/暗色/退出留在 AppBar）+ 内容 maxWidth 1200 居中；<900px：导航收进 temporary Drawer，AppBar 加汉堡按钮（§4.0）。v1.x 骨架（AppBar + Container lg + Stack 五卡）由区域页继承（导航替代 AppBar 的标题位） |
+| FX-002 | 所属 App / 技术栈 | debate-timer SPA（React 19 + Vite + MUI）。【R24 v2.0】后台路由组七条：`/admin`（总览）、`/admin/users`、`/admin/templates`、`/admin/announcements`、`/admin/mail`、`/admin/audit`、`/admin/settings`，均 `ProtectedRoute adminOnly` + `React.lazy`（规划：src/App.jsx 后台路由组；v1.x 的单条 `/admin` 由总览区域原地承接，不重定向——D151）。【R25 v3.0】七条路由不变（src/App.jsx:107-122），`/admin` 的含义由「总览」改为「卡片首页」，仍是原地承接、不重定向（D206） |
+| FX-003 | 业务类型 | master_data / 台账治理（承 api-D-01-admin.md「功能类型：台账+主数据治理」，无状态机单据、无审批流）；【R21】公告管理卡为主数据类单实体管理；【R24】邮件区域为主数据类单实例六键管理（承 api-P-06-mail.md「功能类型：主数据类」）；【R25】发信服务配置为主数据类单实例八键管理（同册 v1.2 §1.2），卡片首页为只读聚合 |
+| FX-004 | 页面类型 | 【R24 v2.0】config（后台骨架 = 左侧永久导航 + 各区域独立页；每区域页内为卡片/表格纵向堆叠，邮件区域含列表态与编辑态两态视图由查询参数 `?edit=<type>:<language>` 驱动。非 hybrid：无左树右表、无拖拽/画布/实时试算；v1.x 的「五卡单页」形态由本版废止，卡片内容按 §4.0 区域归属表搬迁）。【R25 v3.0】仍是 config：后台两级 = 卡片首页（只读聚合 + 六个入口）+ 六个区域页（内容不变）；不再有左侧导航；邮件区域新增一张内嵌表单（发信服务配置，§5.4），列表态 / 编辑态仍由 `?edit=` 驱动 |
+| FX-005 | 布局骨架 | 【R25 v3.0】七个网址共用一个外壳：吸顶 AppBar（首位「返回计时台」的返回箭头、「管理后台」标题、语言 / 明暗 / 退出）+ 内容区（maxWidth 1200 居中）。`/admin`：h5 标题「所有设置」+ 右侧账号行 + 六张卡片的网格（<900 单列、900~1199 两列、≥1200 三列）+「最近动态」；区域页：「‹ 所有设置」返回链接 + 区域标题（h1）+ 内容（§4.0 FX-18h~18r）。R24 v2.0 的左侧导航 220px 与手机抽屉、v1.x 的「AppBar + Container lg + Stack 五卡」骨架均由本版取代 |
 
 ## 2. Action 定义（FX-006~016）
 
@@ -52,8 +52,11 @@
 | 【R21】withdrawAnnouncement | 「撤下」按钮 → 确认弹窗 | POST /api/announce/announcement/withdraw（P-05 ANN-WITHDRAW） | announcementService.withdraw（新增） | 公告管理卡 |
 | 【R23】issuePasswordResetLink | 用户行按钮「重置密码」→ 确认弹窗 → 结果弹窗 | POST /api/admin/password-reset/issue（D-01 A8，body `{userId}`） | adminService.issuePasswordResetLink（新增） | 用户表操作列；成功后**不触发全量 `refresh()`**——台账数据未变（A1 响应不含链接），签发结果在结果弹窗内展示（§4.4【R23】）；审计由服务端写入（`password_reset_issued`） |
 | 【R24 追加】sendTestMail | 邮件区域「发送测试邮件」按钮 | POST /api/admin/mail/test（P-06 MAIL-TEST，body `{address, lng}`，**同步等 SMTP 结果**） | mailTemplateService.sendTest（新增） | 邮件区域块一（§4.10）；成功 notify + 块内确认行；投递失败 200 `sent:false` + `reason` 块内 Alert 直显；审计由服务端写入（`mail_test_sent`，D162） |
+| 【R25】getMailSettings | 进入邮件区域（表单与状态块共用的读取）、「重试」 | GET /api/admin/mail-settings/current（P-06 MAIL-SET-CURRENT） | mailSettingsService.getCurrent（规划新增） | 邮件区域块一与块二（§5.4 / §4.10）；只读、不写审计 |
+| 【R25】saveMailSettings | 发信服务表单「保存」按钮 | POST /api/admin/mail-settings/save（P-06 MAIL-SET-SAVE，body 封闭八键，`port` 为数字） | mailSettingsService.save（规划新增） | 邮件区域块一（§5.4 FX-076~078）；成功后用响应的读取视图回填块一与块二；400 按 `field` 落到对应字段；审计由服务端写入（`mail_settings_updated`，内容没变且密码留空时不写） |
+| 【R25】clearMailSettings | 发信服务表单「清除配置」按钮 → 确认弹窗 | POST /api/admin/mail-settings/clear（P-06 MAIL-SET-CLEAR，无请求体） | mailSettingsService.clear（规划新增） | 邮件区域块一（§5.4 FX-079）；成功后用响应回填并提示；审计由服务端写入（`mail_settings_cleared`，无后台记录时幂等不写） |
 
-Action 后置统一行为：成功 → `refresh()` 全量重载数据源（AdminPage.jsx:236,249,270,350,371）；失败 → `setError(message)` 页面级错误条（AdminPage.jsx:235,248,269,349,370）。错误消息为服务端英文机器串直显（api-D-01-admin.md §3.4；toServiceError 包装带前缀，apiClient.js:32-40）。【R20】`listAuditLogs` 不走页面级错误条，错误在卡内显示；【R20】`resetTotp` 成功后走 `refresh()`。【R21】公告管理卡四个 Action 同审计卡模式：不走页面级错误条、错误在卡内显示，成功后卡内自拉 `getAnnouncement` 刷新（不触发全量 `refresh()`——公告与其他台账数据无关），并以 notify success 反馈（§4.7）。
+Action 后置统一行为：成功 → `refresh()` 全量重载数据源（AdminPage.jsx:236,249,270,350,371）；失败 → `setError(message)` 页面级错误条（AdminPage.jsx:235,248,269,349,370）。错误消息为服务端英文机器串直显（api-D-01-admin.md §3.4；toServiceError 包装带前缀，apiClient.js:32-40）。【R20】`listAuditLogs` 不走页面级错误条，错误在卡内显示；【R20】`resetTotp` 成功后走 `refresh()`。【R21】公告管理卡四个 Action 同审计卡模式：不走页面级错误条、错误在卡内显示，成功后卡内自拉 `getAnnouncement` 刷新（不触发全量 `refresh()`——公告与其他台账数据无关），并以 notify success 反馈（§4.7）。【R25】发信服务表单的三个 Action 不走页面级错误条：读取失败在卡片内重试；保存被拒按 `field` 落到对应字段或卡片内提示条（§5.4 FX-078）；成功不触发任何 `refresh()`——块一与块二直接用保存 / 清除响应里的读取视图更新（D211）。
 
 ## 3. 字典Key清单（FX-017~020）
 
@@ -74,42 +77,63 @@ Action 后置统一行为：成功 → `refresh()` 全量重载数据源（Admin
 | 【R23】A1 响应的 `emailMasked`（string 或 null） | api-D-01-admin.md v1.2 §4.4.2（DA-12） | 用户表「邮箱」列（§4.1 FX-025【R23】）；null 显示「—」；完整地址不在任何响应中 |
 | 【R24】EP-IDENT-12 `emailStatus`（unbound/pending/verified） | enum-pool.md v1.5 §3.1 | 用户表「邮箱状态」（FX-025a：`admin.emailStatusUnbound/Pending/Verified`）；emailPendingMasked 为服务端脱敏值原样显示 |
 | 【R24】EP-MAIL-01 `mailTemplateType`（password_reset/email_verify） | enum-pool.md v1.5 §3.9 | 邮件区域模板列表的类型名与编辑视图标题（`admin.mail.typeReset`/`admin.mail.typeVerify`）；六键封闭集合，未知键后端 400 兜底 |
-| 【R24】P-06 MAIL-TPL-CURRENT/SAVE/RESET（【追加】MAIL-TEST） | api-P-06-mail.md v1.1 §4.4 | 邮件区域三块的数据源（§4.10/§4.11；【追加】测试发送表单亦在 §4.10）；`mailReady`/`edited`/`defaultHtml` 等字段的消费 |
-| i18n 词条组 | src/locales/{zh-Hans,en,fr-CA}.json | `admin.*`（title/subtitle/usersTitle/usersDesc/templatesTitle/templatesDesc/role/roleUser/roleAdmin/status/active/disabled/actions/createUser/enable/disable/makeAdmin/makeUser/delete/owner/editTemplate/confirmDeleteUser/confirmDeleteTemplate/editingOtherUser/registrationTitle/registrationDesc/registrationOn/registrationOff）、`share.status/enabled/disabled/openDisplay`、`gallery.unpublish/unpublishConfirm/publicChip`、`settings.confirmTitle/templateCurrent/backToTimer`、`common.delete`、`auth.username/password/logout`、`timer.darkDark/darkLight`（zh-Hans 值经本文档会话逐一核读） |
+| 【R24】P-06 MAIL-TPL-CURRENT/SAVE/RESET（【追加】MAIL-TEST） | api-P-06-mail.md v1.1 §4.4 | 邮件区域三块的数据源（§4.10/§4.11；【追加】测试发送表单亦在 §4.10）；`mailReady`/`edited`/`defaultHtml` 等字段的消费。【R25】`mailReady` 字段自 P-06 API v1.2 起移除，改附 `mail` 状态对象；本册自 v3.0 起不再消费该响应里的 `mail`（邮件区域的状态块改读 MAIL-SET-CURRENT，见下一行与 D211） |
+| 【R25】P-06 MAIL-SET-CURRENT / SAVE / CLEAR 的读取视图 | api-P-06-mail.md v1.2 §4.4.9~§4.4.11、§4.4.12 | 邮件区域块一（表单预填）与块二（状态块）共用：`configured`（第一级）、`source`、`userVisible`（第二级镜像）、`missing`、`hasPassword`、`settings` 的七个非保密字段、`updatedAt` / `updatedBy`；密码与封套永不出现在响应里（§4.10 / §5.4） |
+| 【R25】EP-IDENT-04 配置来源（`admin` / `env`） | enum-pool.md v1.7 §3.1（复用登记）；api-D-01-admin.md v1.4 §3.4 | 首页邮件卡的「使用后台保存的配置 / 使用服务器默认配置」（FX-40c）；邮件区域状态块的来源短语（§4.10 块二）；表单三态头行的判定（FX-073） |
+| 【R25】EP-MAIL-02 加密方式（`starttls` / `ssl`，SP-14） | enum-pool.md v1.7 §3.9；select-pool.md v1.8 SP-14 | 发信服务表单「加密方式」下拉的两个选项（选项即 wire 值，§5.4 FX-072）；审计详情里 `security` 的取值显示 |
+| 【R25】EP-MAIL-03 未配置原因类别（`host` / `from` / `link_base` / `password`） | enum-pool.md v1.7 §3.9；api-P-06-mail.md v1.2 §4.4.9 | 首页邮件卡与邮件区域状态块「还缺……」一行的映射（`host` → 服务器地址、`from` → 发件人、`link_base` → 站点地址；`password` 单独成句，FX-40c / §4.10 块二） |
+| 【R25】EP-AUDIT-01 扩至 33 值 | enum-pool.md v1.7 §3.7；select-pool.md v1.8 SP-12（`mail` 分组 +2） | 审计日志卡「事件类型」下拉 33 个选项、八组不变（§4.6）；首页「最近动态」里 `mail_settings_updated` / `mail_settings_cleared` 的事件名词条 |
+| i18n 词条组 | src/locales/{zh-Hans,en,fr-CA}.json | `admin.*`（title/subtitle/usersTitle/usersDesc/templatesTitle/templatesDesc/role/roleUser/roleAdmin/status/active/disabled/actions/createUser/enable/disable/makeAdmin/makeUser/delete/owner/editTemplate/confirmDeleteUser/confirmDeleteTemplate/editingOtherUser/registrationTitle/registrationDesc/registrationOn/registrationOff）、`share.status/enabled/disabled/openDisplay`、`gallery.unpublish/unpublishConfirm/publicChip`、`settings.confirmTitle/templateCurrent/backToTimer`、`common.delete`、`auth.username/password/logout`、`timer.darkDark/darkLight`（zh-Hans 值经本文档会话逐一核读）。【R25】新增 `admin.home.*`（18 键）、`admin.mail.settings.*`（45 键）、`admin.mail` 的状态与测试 8 键、`audit.event.mail_settings_*` 两键与五个 `audit.detail.*` 键——共 78 键，逐条见 §4.9 / §4.10 / §5.4 词条表；停用 9 键（§9 v3.0 行） |
 
 下拉数据源获取（d4 §3.6 对照）：本页无字典批量接口、无 modalSelect——角色下拉为静态两值 MenuItems，其余展示字段均为列表接口直接投影。
 
 ## 4. 列表页（FX-021~051）
 
-【R24 v2.0】本章原为单页五卡布局；v2.0 起后台拆为七个区域页，卡片内容**原样搬迁、功能不变**——下文 §4.1~§4.8 的卡片规格全部继续有效，只换了挂载位置（见 §4.0 区域归属表）；§4.9（总览）、§4.10（邮件区域）、§4.11（邮件模板编辑视图）为 v2.0 新增区域规格。两个台账区块仍是 `Table size="small"`。
+【R24 v2.0】本章原为单页五卡布局；v2.0 起后台拆为七个区域页，卡片内容**原样搬迁、功能不变**——下文 §4.1~§4.8 的卡片规格全部继续有效，只换了挂载位置（见 §4.0 区域归属表）；§4.9（总览）、§4.10（邮件区域）、§4.11（邮件模板编辑视图）为 v2.0 新增区域规格。两个台账区块仍是 `Table size="small"`。【R25 v3.0】外壳再变、内容不动：§4.0 改写为卡片首页与区域页骨架（R24 的导航条目停用）；§4.9 改写为卡片首页（原「总览」并入）；§4.10 的块一改为发信服务配置表单（表单规格在 §5.4）、块二的状态改读发信服务配置；§4.1~§4.8 与 §4.11 的内容规格继续有效。
 
-### 4.0【R24 v2.0】后台骨架：导航、抽屉与区域归属（设计方案 §1.4 ①②）
+### 4.0 后台骨架：外壳、卡片首页与区域页（【R25 v3.0】；设计方案 R25 §1.4 ①~⑤，决策 D206~D210、D214）
 
-**左侧导航**（≥900px 常驻，<900px 抽屉）：
+【R25 v3.0】后台从「左侧导航 + 七个区域」改为「卡片首页 + 六个区域页」两级（用户裁定 D164）。R24 v2.0 的 FX-18a~18e——导航项、选中态、常驻 Drawer、手机抽屉与汉堡按钮——自本版起**停用**（代码落点：`AdminLayout.jsx:94-222` 的导航 Drawer 与 `navItems.js` 的七项清单随之改写）；各区域里的内容**原样保留**，只换了外壳与摆放。R24 设计方案 §1.4 ①② 的线框自此作废，以本节与设计方案 R25 §1.4 为准。
 
 | # | 项 | 规格 |
 |---|----|----|
-| FX-18a | 导航项清单（三语） | 七项，顺序固定——`admin.nav.overview` 总览（/admin）、`admin.nav.users` 用户（/admin/users）、`admin.nav.templates` 赛制模板（/admin/templates）、`admin.nav.announcements` 公告（/admin/announcements）、`admin.nav.mail` 邮件（/admin/mail）、`admin.nav.audit` 审计日志（/admin/audit）、`admin.nav.settings` 站点设置（/admin/settings）。纯文字（无图标）、无分组无眉标（D151/设计方案 §1.6-2） |
-| FX-18b | 选中态 | 当前网址对应的导航项：文字全亮 + 左侧 3px 圆角短条（浅色 `#90caf9`、暗色 primary）；悬停为 8% 白色叠加；不使用阴影与圆角卡片块（D151） |
-| FX-18c | 常驻形态（≥900px） | MUI 永久 Drawer，宽 220px，浅色模式实心 primary `#1e3a5f`（文字反白）、暗色 `#1a2332`；「返回计时台」文字按钮固定在导航**底部**（从 v1.x AppBar 返回箭头位迁入，D151）；AppBar 保留语言/暗色/退出（标题位由当前区域名取代，AppBar 本身并入内容区顶部） |
-| FX-18d | 抽屉形态（<900px） | MUI temporary Drawer + 蒙层；AppBar 左端汉堡 IconButton（`aria-label` 三语 `admin.nav.openMenu`）；选择导航项后自动收起并聚焦内容区标题；Esc 与点蒙层关闭（关闭后焦点回汉堡按钮） |
-| FX-18e | 键盘操作 | 导航项为 `role="navigation"` 列表内可聚焦链接（Tab 顺序=显示顺序，Enter 触发跳转）；当前项带 `aria-current="page"`；抽屉打开时焦点进入第一个导航项、Tab 循环圈定在抽屉内（MUI Modal 焦点陷阱默认行为）、关闭后焦点回落汉堡按钮；全程无鼠标依赖 |
-| FX-18f | 旧链接兼容 | `/admin` 由总览区域原地承接（不重定向）；v1.x 收藏或外链到 `/admin` 的人看到的是总览（内容变化的说明见区域归属表注记）。窄屏顶栏形态（【2026-12-20 W-6 负责人裁定】保留现状不改代码）：后台 AppBar 在 375 等窄屏下保持**单行**，与设置页顶栏的折两行（语言选择器掉到第二行，见 S-01-account §5.0 FX-15 注记）形态不同系有意保留——后台 AppBar 右侧控件少（语言/暗色/退出），放得下一行 |
+| FX-18h | 外壳（七个网址相同） | AppBar 吸顶：首位是「返回计时台」的图标按钮（`ArrowBack`，`aria-label` 复用 `settings.backToTimer`「返回计时台 / Back to timer / Retour au chronomètre」；点击先过未保存拦截再去 `/`——从 R24 导航底部迁回 AppBar 首位，与设置页 AppBar 同一做法，`SettingsPage.jsx:153-160`）；标题固定为 `admin.title`（「管理后台」），不再随区域变化、也不再是页面的 h1；语言 / 明暗 / 退出留在原位（`AdminLayout.jsx:256-273`）。内容容器 maxWidth 1200 居中（`:277-279` 的口径不变）。手机宽度下 AppBar 保持单行（R24 FX-18f 的 W-6 裁定继续有效） |
+| FX-18i | 卡片网格与顺序 | `/admin` 标题下是六张卡的网格，顺序固定：用户、赛制模板、公告、邮件、审计日志、站点设置（D-01 PRD v1.4 FR-12）。列数 `gridTemplateColumns: { xs: '1fr', md: '1fr 1fr', lg: '1fr 1fr 1fr' }`——<900 单列、900~1199 两列、≥1200 三列；同一行等高（`alignItems: stretch`），最小高度 116px，间距 16。读的顺序就是 Tab 的顺序 |
+| FX-18j | 卡片解剖 | 每张卡 = 图标（24px、`primary.main`、`aria-hidden`；六张依次是 `PeopleOutlined` / `FormatListNumberedOutlined` / `CampaignOutlined` / `MailOutlined` / `ReceiptLongOutlined` / `TuneOutlined`，均在已装的 `@mui/icons-material` 9.2.0 里）+ 区域名（subtitle1、字重 500；词条沿用 `admin.nav.users` 等六个键——键名带 nav 是 R24 留下的，不迁移）+ 状态行（body1，`text.primary`）+ 补充行（body2，`text.secondary`）+ 标题行右端一枚箭头（`ChevronRightOutlined`，`aria-hidden`）。状态小图标只有邮件卡有（FX-18r） |
+| FX-18k | 卡片摘要取数 | 六张卡的全部文字来自 A10 一次聚合（api-D-01-admin.md v1.4 §4.4.2），逐卡对应见 §4.9 表 FX-40b；不另发请求 |
+| FX-18l | 整卡链接与进入提示 | 整卡是一枚链接：MUI `CardActionArea` 渲染为路由链接（`component={RouterLink}`），可访问名称 = 卡内文字（区域名 + 状态行 + 补充行）。进入提示只有箭头与状态变化：悬停时 `CardActionArea` 默认高亮（`action.hover` 底色）且描边换成 `primary.main`；键盘聚焦时整卡 2px `primary.main` 外框、外偏移 2px（经 `focusVisibleClassName` 加在卡片上；`CardActionArea` 默认的 12% 高亮照旧）。不另加「进入 →」文字按钮 |
+| FX-18m | 账号行 | 首页标题右侧（<900 折到标题下方、左对齐）两行：账号名（subtitle2、字重 500，取 `useAuth().user.username`——`AuthContext.jsx:26`）+「两步验证已开启 / 未开启」（caption，取 `selfTotp.enabled`，`admin.home.selfTotpOn` / `selfTotpOff`）。整行是一枚链接去 `/settings/account`（设置页「账号与安全」栏，既有网址），读屏名称 `admin.home.selfLinkAria`；离开后台前过未保存拦截 |
+| FX-18n | 区域页头与返回 | 六个区域页的内容区自上而下：① 「‹ 所有设置」文字链接——`ArrowBack` 小号（`aria-hidden`）+ `admin.home.title`，`aria-label` = `admin.home.backAria`（「返回所有设置」），点击先过未保存拦截再去 `/admin`；它是内容区的第一个可聚焦元素；② 区域标题：`AreaHead` 的 h6 改渲染为 h1（词条与字重不变），副文本只有用户 / 赛制模板 / 站点设置三页有（沿用 `admin.usersDesc` / `admin.templatesDesc` / `admin.registrationDesc`）；③ 区域内容（各卡外壳换成 FX-18p 的样式，内容不动）。「当前在哪个区域」只由这一行 h1 说明 |
+| FX-18o | 键盘与焦点 | 首页 Tab 顺序：AppBar 三项 → 账号行 → 六张卡（先后 = 显示顺序）→「查看全部」；卡片上 Enter 与空格都可进入（`CardActionArea` 的按钮语义）。点卡片进入区域页后，焦点落在区域标题（h1 设 `tabIndex=-1` 后程序聚焦）；点「所有设置」回到首页后，焦点落在刚离开的那张卡（数据到齐后聚焦；加载失败则落在「重试」按钮）。直接输入网址或带 `?edit=` 进入时不做焦点处理（FX-42a 的焦点规则不变）；浏览器的前进 / 后退不做焦点处理 |
+| FX-18p | 视觉范围（后台内嵌套主题） | `AdminLayout` 内用嵌套 `ThemeProvider`：`shape.borderRadius` 8、`MuiCard` 无阴影 + 1px `divider` 描边；调色板沿用外层主题（明暗都随之）。`theme.js` 不改，后台以外的页面不受影响（用户裁定 D165、设计决策 D209） |
+| FX-18q | 加载、失败与旧链接 | 首页：A10 加载中标题下一条线性进度；失败整页 `common.loadFailed` + 「重试」（聚合任一来源失败即整体 500，不做部分降级）。`/admin` 原地变首页、不重定向（D206）：收藏或外链到 `/admin` 的人看到的是卡片首页 |
+| FX-18r | 状态色与小字 | 状态色只用于图标、提示条与破坏性按钮，不给小字上色（浅色模式下 `warning.main` 在白底上 3.11:1——设计方案 §1.2）。邮件卡的状态小图标：`configured` 为 true → `success` 色 `CheckCircleOutlineOutlined`；否则 → `warning` 色 `ErrorOutlineOutlined`；放在标题行右端、箭头之前 |
+
+**沿用与停用的 R24 条目**（历史登记，编号不变）：
+
+| # | 项 | 规格 |
+|---|----|----|
+| FX-18a |【R25 停用】导航项清单（三语） | 七项，顺序固定——`admin.nav.overview` 总览（/admin）、`admin.nav.users` 用户（/admin/users）、`admin.nav.templates` 赛制模板（/admin/templates）、`admin.nav.announcements` 公告（/admin/announcements）、`admin.nav.mail` 邮件（/admin/mail）、`admin.nav.audit` 审计日志（/admin/audit）、`admin.nav.settings` 站点设置（/admin/settings）。纯文字（无图标）、无分组无眉标（D151/设计方案 §1.6-2） |
+| FX-18b |【R25 停用】选中态 | 当前网址对应的导航项：文字全亮 + 左侧 3px 圆角短条（浅色 `#90caf9`、暗色 primary）；悬停为 8% 白色叠加；不使用阴影与圆角卡片块（D151） |
+| FX-18c |【R25 停用】常驻形态（≥900px） | MUI 永久 Drawer，宽 220px，浅色模式实心 primary `#1e3a5f`（文字反白）、暗色 `#1a2332`；「返回计时台」文字按钮固定在导航**底部**（从 v1.x AppBar 返回箭头位迁入，D151）；AppBar 保留语言/暗色/退出（标题位由当前区域名取代，AppBar 本身并入内容区顶部） |
+| FX-18d |【R25 停用】抽屉形态（<900px） | MUI temporary Drawer + 蒙层；AppBar 左端汉堡 IconButton（`aria-label` 三语 `admin.nav.openMenu`）；选择导航项后自动收起并聚焦内容区标题；Esc 与点蒙层关闭（关闭后焦点回汉堡按钮） |
+| FX-18e |【R25 停用】键盘操作（由 FX-18o 取代） | 导航项为 `role="navigation"` 列表内可聚焦链接（Tab 顺序=显示顺序，Enter 触发跳转）；当前项带 `aria-current="page"`；抽屉打开时焦点进入第一个导航项、Tab 循环圈定在抽屉内（MUI Modal 焦点陷阱默认行为）、关闭后焦点回落汉堡按钮；全程无鼠标依赖 |
+| FX-18f | 旧链接兼容（【R25】继续有效） | `/admin` 由总览区域原地承接（不重定向）；v1.x 收藏或外链到 `/admin` 的人看到的是总览（内容变化的说明见区域归属表注记）。【R25 v3.0】`/admin` 改由卡片首页原地承接，看到的是「所有设置」（D206）。窄屏顶栏形态（【2026-12-20 W-6 负责人裁定】保留现状不改代码）：后台 AppBar 在 375 等窄屏下保持**单行**，与设置页顶栏的折两行（语言选择器掉到第二行，见 S-01-account §5.0 FX-15 注记）形态不同系有意保留——后台 AppBar 右侧控件少（语言/暗色/退出），放得下一行 |
 | FX-18g | 公告横幅 | 登录后全局横幅（announcement-banner PageSpec）在七个网址上照常显示于 AppBar 之上——其路径白名单需把 `^/admin$` 扩为七个后台网址（横幅册增量，本册只登记依赖） |
 
-**区域归属表**（v1.x 卡片 → v2.0 区域页，内容规格不变）：
+**区域归属表**（v1.x 卡片 → v2.0 区域页 →【R25】卡片首页的六张卡；区域内容规格不变）：
 
 | v2.0 区域 | 网址 | 承接的 v1.x 内容 | 规格所在节 |
 |-----------|------|------------------|-----------|
-| 总览 | `/admin` | （新增区域，v1.x 无对应卡） | §4.9 |
+| 【R25】首页「所有设置」（取代 v2.0 的总览） | `/admin` | 取代 v2.0 的总览区域：原总览的五行并入各卡、「最近动态」留在网格下方（D172） | §4.9 |
 | 用户 | `/admin/users` | 用户卡（创建表单 §5.1 + 用户台账 §4.1 + 重置密码流程 §4.8） | §4.1/§4.8/§5.1 |
 | 赛制模板 | `/admin/templates` | 模板台账卡（§4.2）+ 广场下架行操作 | §4.2 |
 | 公告 | `/admin/announcements` | 公告管理卡（§4.7） | §4.7 |
-| 邮件 | `/admin/mail` | （新增区域：通道状态、邮件模板、找回密码说明三块） | §4.10/§4.11 |
-| 审计日志 | `/admin/audit` | 审计日志卡（§4.6；筛选值域随 EP-AUDIT-01 **31** 值【R24 追加】） | §4.6 |
+| 邮件 | `/admin/mail` | （v2.0 新增区域：通道状态、邮件模板、找回密码说明三块；【R25】四块：发信服务配置表单、发信服务状态、邮件模板、找回密码说明） | §4.10/§4.11/§5.4 |
+| 审计日志 | `/admin/audit` | 审计日志卡（§4.6；筛选值域随 EP-AUDIT-01 **31** 值【R24 追加】→ **33** 值【R25】） | §4.6 |
 | 站点设置 | `/admin/settings` | 注册开关卡（§5.2） | §5.2 |
 
-注记：`refresh()` 全量重载（§2 Action 后置行为）按区域拆分——用户区域拉 A1、赛制模板区域拉 A5、站点设置区域拉 D-02 S1，各区域**只拉自己要的数据**（后台与设置页分区裁定的同一原则；A10 总览自聚合）。各卡自管三态（审计卡/公告卡/邮件区域）不受影响。
+注记：`refresh()` 全量重载（§2 Action 后置行为）按区域拆分——用户区域拉 A1、赛制模板区域拉 A5、站点设置区域拉 D-02 S1，各区域**只拉自己要的数据**（后台与设置页分区裁定的同一原则；A10 总览自聚合）。各卡自管三态（审计卡/公告卡/邮件区域）不受影响。【R25】入口从左侧导航变为首页卡片，这条原则不变：首页只请求 A10，六个区域各拉各的；区域之间不再有常驻导航，回首页走区域页顶部的返回链接（FX-18n）。
 
 ### 4.1 用户台账（「用户」Card → v2.0「用户」区域，AdminPage.jsx:168-282）
 
@@ -237,7 +261,7 @@ Action 后置统一行为：成功 → `refresh()` 全量重载数据源（Admin
 
 | 控件 | 组件 | 说明 |
 |------|------|------|
-| 事件类型 | Select（单选，缺省「全部」） | 选项见 select-pool SP-12；【R24 v2.0】下拉分组随 SP-12 现行分组列全为**八组**（认证与两步验证 auth、隐私说明 privacy、账号治理 account、设置与内容 content、站内公告 announce【R21】、找回与邮箱 recovery【R23】、邮件 mail【R24】、审计 audit），31 个选项；v1.3 时记「五组」已随三轮扩值过时——修订意见记「七组」（原五组 + recovery + mail），与 SP-12 现行分组差在【R21】的 announce 组，以 SP-12 为准列八组【Gate 1 第 3 轮 W-4：选项数 30→31 随追加需求 mail_test_sent 入组】 |
+| 事件类型 | Select（单选，缺省「全部」） | 选项见 select-pool SP-12；【R24 v2.0】下拉分组随 SP-12 现行分组列全为**八组**（认证与两步验证 auth、隐私说明 privacy、账号治理 account、设置与内容 content、站内公告 announce【R21】、找回与邮箱 recovery【R23】、邮件 mail【R24】、审计 audit），31 个选项；v1.3 时记「五组」已随三轮扩值过时——修订意见记「七组」（原五组 + recovery + mail），与 SP-12 现行分组差在【R21】的 announce 组，以 SP-12 为准列八组【Gate 1 第 3 轮 W-4：选项数 30→31 随追加需求 mail_test_sent 入组】；【R25】`mail` 分组增 `mail_settings_updated` / `mail_settings_cleared` 两事件，选项 31→**33**，八组不变（select-pool v1.8 SP-12；`src/utils/auditView.js:36` 的 `mail` 分组随之扩两值） |
 | 用户名 | TextField size="small" | 精确匹配操作者或所涉账号的用户名；为空即不筛选 |
 | 开始时间、结束时间 | TextField `type="datetime-local"` size="small" | 按浏览器本地时间输入，提交时换算为 epoch 毫秒；为空即不限制该端。不为此引入日期选择器依赖 |
 | 结果 | Select（全部、成功、失败） | 见 select-pool SP-13 |
@@ -254,7 +278,7 @@ Action 后置统一行为：成功 → `refresh()` 全量重载数据源（Admin
 | 操作者 | `actor` 存在时显示用户名（`title` 为其 id），否则「—」 |
 | 所涉账号 | `subject` 存在时显示用户名，否则「—」 |
 | 来源 IP | 完整 IP，等宽字体；为 `null` 时「—」 |
-| 详情 | 展开按钮；展开后在行下方显示 `detail` 的键值列表。键名走词条 `audit.detail.<键>`；值是角色或启停状态时用既有文案，否则原样显示（等宽字体） |
+| 详情 | 展开按钮；展开后在行下方显示 `detail` 的键值列表。键名走词条 `audit.detail.<键>`；值是角色或启停状态时用既有文案，否则原样显示（等宽字体）。【R25】发信服务配置两事件的五个键：`host` / `port` / `fromMasked` 原样等宽显示（`fromMasked` 已是脱敏形式）；`security` 显示 SP-14 的选项标签，不原样显示 `starttls` / `ssl`（`detailValueKind` 增一种 `security` 取值类型，`src/utils/auditView.js:113`）；`hasPassword` 是布尔，沿既有「是 / 否」（`common.yes` / `common.no`，`AuditLogCard.jsx:53-54`）；五个键名词条见 §4.10 词条表 |
 
 **分页**：底部「上一页」「下一页」与 `admin.auditPageInfo`（`{{page}}`、`{{pages}}`、`{{total}}`）。`pageSize` 固定 20。第一页禁用「上一页」，最后一页禁用「下一页」。
 
@@ -435,49 +459,86 @@ Action 后置统一行为：成功 → `refresh()` 全量重载数据源（Admin
 | `audit.event.announce_withdrawn` | 撤下公告 | Notice withdrawn | Annonce retirée |
 | `audit.eventGroup.announce` | 站内公告 | Announcements | Annonces |
 
-### 4.9【R24 v2.0】总览区域（`/admin`，只读；设计方案 §1.4 ③）
+### 4.9【R25 v3.0】卡片首页（`/admin`；设计方案 R25 §1.4 ②③④，决策 D207 / D208）
 
-管理员进入后台的默认落点。**只读**——不产生写操作、不写审计（A10 规格见 api-D-01-admin.md v1.3 §4.4.2）；七项信息一行一行读，不做 KPI 卡阵列（设计方案 §1.6-1）。宽度口径（【2026-12-20 W-5 负责人裁定】实装保持现状不改代码）：外层内容容器 maxWidth **1200**，总览读数栏内层收窄到 **720**——原规格写 1200，实测实装与裁定均为读数栏 720（见 R24 设计说明 §1.4 ③ 线框注记）。
+管理员进入后台的默认落点，页面标题「所有设置」（FL v1.9 管理员章的菜单名；三语由本节词条表定）。**只读**——不产生写操作、不写审计（A10，api-D-01-admin.md v1.4 §4.4.2）。六张卡是六个去处，每张卡用两行说「现在怎么样」；不做 KPI 大数字、图标圆底与涨跌箭头（设计方案 §1.6 自查 1~3）。R24 v2.0 的总览区域（五行「标签—值」+ 最近动态 + 常用入口，FX-40a~40e 的 v2.0 原文）自 v3.0 起并入卡片与账号行，处置见本节末表。
 
 | # | 项 | 值 |
 |---|----|----|
-| FX-40a | 数据源 | GET /api/admin/overview/summary（D-01 A10 v1.3，一次聚合）。加载中显示线性进度；失败整页 Alert `common.loadFailed` + 「重试」（聚合来源失败即整体 500，不做部分降级） |
-| FX-40b | 状态行（五项） | 「标签—值」行式布局（label body2 左对齐、值 body1；无卡片阵列）：① 用户——值 `{{count}} 人`，旁小字 `admin.overview.newUsers7d`（「最近 7 天新增 {{count}}」）② 注册开关——值 = 开/关（复用 `admin.registrationOn`/`admin.registrationOff`），旁小字 `admin.overview.regChangedBy`（「由 {{name}} 于 {{time}} 设置」，source=env 时显示 `admin.regNeverSet` 现有词条）③ 当前公告——值 = 公告正文截断（正文纯文本原样，超 80 字符截断加省略号）+ 级别 Chip（复用公告卡级别词条）；无生效公告显示 `admin.overview.noAnnouncement`（「暂无公告」，中性灰字）④ 邮件通道——值 `admin.mail.channelOn` 已启用（success）/ `admin.mail.channelOff` 未启用（中性灰）——**与邮件区域同一对词**（D117 同名原则）⑤ 两步验证——值 `admin.totpOn`/`admin.totpOff`（当前登录管理员本人，注明 `admin.overview.selfNote`（「当前账号」）） |
-| FX-40c | 最近动态 | 下方小节标题 `admin.overview.recentAudit`（「最近动态」）；列表 = A10 `recentAudit.items` 逐行：时间（caption，界面语言格式化）+ 事件名（`audit.event.<type>` 词条）+ 操作者→所涉账号（`{{actor}} → {{subject}}`，任一为 null 显示「—」；操作者为空时只显示所涉）；行内不展开详情、不提供筛选入口（全量查阅在审计日志区域）；`total` 不显示分页——「查看全部」为文字链接跳 `/admin/audit` |
-| FX-40d | 常用入口 | 区块底部一行文字链接：`admin.nav.users` / `admin.nav.templates` / `admin.nav.mail`（三个高频去处，跳对应区域；不重复画导航，D155） |
-| FX-40e | 不做什么 | 不做写操作入口（治理动作在各区域执行）；不做刷新按钮（进入页面即查，操作后各区域自刷新）；不做 KPI 卡、不做图标圆底（设计方案 §1.6-1） |
+| FX-40a | 数据源与状态 | GET /api/admin/overview/summary（D-01 A10 v1.4，一次聚合）。加载中：标题下一条线性进度；失败：`common.loadFailed` + 「重试」（`common.retry`）——聚合任一来源失败即整体 500，不做部分降级、不显示半页；成功后一次渲染账号行、六张卡与「最近动态」 |
+| FX-40b | 六张卡的文字 | 逐卡对应见下表；状态行 body1 `text.primary`、补充行 body2 `text.secondary`；卡的先后 = 读的顺序 = Tab 的顺序 |
+| FX-40c | 邮件卡的状态行 | 四选一，按 A10 的 `mail`：`configured` 且 `source = admin` → `admin.home.mailOnAdmin`；`configured` 且 `source = env` → `admin.home.mailOnEnv`；未配置且 `missing` 含 `password` → `admin.home.mailOffPassword`；其余未配置 → `admin.home.mailOff`，`missing` 非空时紧接 `admin.home.mailMissing`（`{{missing}}` 把 `missing` 依次映射为词条：`host` → `admin.mail.settings.missingHost`、`from` → `missingFrom`、`link_base` → `missingLinkBase`，`password` 不进列表；中文用「、」连接，英法用「, 」连接） |
+| FX-40d | 账号行 | FX-18m（标题右侧，链接去设置页「账号与安全」栏） |
+| FX-40e | 最近动态 | 网格下方一块，无卡片外壳，阅读宽度 720（R24 W-5 裁定的宽度口径沿用）。标题行：左「最近动态」（`admin.overview.recentAudit`，subtitle2 字重 500），右「查看全部」（`admin.overview.viewAllAudit`，链接去 `/admin/audit`）。行 = `recentAudit.items` 逐条：时间（caption，`formatDateTime(at, lng)`，`title` 为完整时间）+ 事件名（`audit.event.<type>`）+ 操作者 → 所涉账号（`overviewParticipants(item)`，任一为空显示「—」）；不展开详情、不显示分页（累计条数在审计日志卡）。`items` 为空时一行 `admin.home.recentEmpty` |
+| FX-40f | 不做什么 | 不做写操作入口（治理动作在各区域页）；不做刷新按钮；不做搜索框与「常用入口」（卡片就是入口）；不给摘要上状态色（只有邮件卡有一枚状态小图标，FX-18r） |
 
-**新增词条**（`admin.overview.*`，三语）：
+**六张卡的文字**（FX-40b；数据全部来自 A10，字段名见 api-D-01-admin.md v1.4 §4.4.2）：
+
+| 顺序与卡 | 图标（`aria-hidden`） | 状态行（body1） | 补充行（body2） | 状态小图标 |
+|---------|----------------------|----------------|----------------|-----------|
+| ① 用户 | `PeopleOutlined` | `admin.overview.userCount`（「{{count}} 人」，`userCount`） | `admin.overview.newUsers7d`（「最近 7 天新增 {{count}}」，`newUsers7d`；为 0 或缺失时不显示） | — |
+| ② 赛制模板 | `FormatListNumberedOutlined` | `admin.home.templateCount`（「{{count}} 份赛制模板」，`templateCount`；`count` 为 1 时走 `_one` 键） | `admin.home.publicTemplateCount`（「{{count}} 份公开在模板广场」，`publicTemplateCount`；为 0 照常显示） | — |
+| ③ 公告 | `CampaignOutlined` | `announcement` 非 null：正文纯文本截断到 80 字符加省略号（`truncateOverviewAnnouncement`）；为 null：`admin.overview.noAnnouncement`（「暂无公告」） | 非 null 时：`admin.announceTimePublished`（「发布于 {{time}}」，`publishedAt`）+ 级别小标签 `admin.announceLevelImportant` / `admin.announceLevelNormal`（Chip size small）；为 null 时不显示 | — |
+| ④ 邮件 | `MailOutlined` | FX-40c 四选一 | `admin.mail.userVisible` 或 `admin.mail.userNotVisible`，按 `mail.userVisible`——本轮恒为后者 | 已启用：`success` 对勾；未启用：`warning` 感叹号 |
+| ⑤ 审计日志 | `ReceiptLongOutlined` | `admin.home.auditTotal`（「共 {{count}} 条记录」，`recentAudit.total`；为 0 照常显示） | `admin.home.auditLatest`（「最近一条：{{time}}」，`recentAudit.items[0].at`；`items` 为空时不显示） | — |
+| ⑥ 站点设置 | `TuneOutlined` | `admin.registrationOn`（「注册已开放」）/ `admin.registrationOff`（「注册已关闭」），按 `registration.registrationOpen` | `registration.source = admin` 且 `updatedAt` 非空：`admin.overview.regChangedBy`（「由 {{name}} 于 {{time}} 设置」）；`source = env`：`admin.regNeverSet`（`{{state}}` 取 `admin.stateOpen` / `admin.stateClosed`）；都没有时不显示 | — |
+
+**v2.0 总览的处置**（D172 的落实）：
+
+| v2.0 总览里的内容 | v3.0 的去向 |
+|------------------|------------|
+| 页面标题「总览」（`admin.nav.overview`） | 页面标题改为「所有设置」（`admin.home.title`）；`admin.nav.overview` 停用 |
+| 状态行 ① 用户 | 用户卡（状态行 + 补充行，词条沿用） |
+| 状态行 ② 注册开关（行标签 `admin.overview.registration`） | 站点设置卡；行标签停用 |
+| 状态行 ③ 当前公告（行标签 `admin.overview.currentAnnouncement`） | 公告卡；行标签停用 |
+| 状态行 ④ 邮件通道（「已启用 / 未启用」） | 邮件卡——拆成两项事实两行（FX-40c 与 `admin.mail.userNotVisible`） |
+| 状态行 ⑤ 两步验证（行标签 `admin.totpStatus` + `admin.overview.selfNote`） | 标题右侧账号行（FX-18m）；`admin.overview.selfNote` 停用，`admin.totpStatus` 仍被用户表列头使用 |
+| 最近动态 | 网格下方，行格式不变；「查看全部」从列表下方移到标题行右侧 |
+| 常用入口（`admin.overview.quickLinks`） | 取消——卡片就是入口；词条停用 |
+
+**首页词条**（`admin.home.*`，三语，18 键；计数键沿用项目既有的 `_one` 写法——`count` 为 1 时取 `_one` 键，其余取原键，见 `src/i18n.security.test.js:101-117`）：
 
 | 键 | zh-Hans | en | fr-CA |
 |----|---------|----|-------|
-| `admin.overview.newUsers7d` | 最近 7 天新增 {{count}} | {{count}} new in the last 7 days | {{count}} nouveaux ces 7 derniers jours |
-| `admin.overview.regChangedBy` | 由 {{name}} 于 {{time}} 设置 | Set by {{name}} at {{time}} | Défini par {{name}} le {{time}} |
-| `admin.overview.noAnnouncement` | 暂无公告 | No announcement at the moment | Aucune annonce pour l’instant |
-| `admin.overview.selfNote` | 当前账号 | Current account | Compte actuel |
-| `admin.overview.recentAudit` | 最近动态 | Recent activity | Activité récente |
-| `admin.overview.viewAllAudit` | 查看全部 | View all | Tout afficher |
-| 【代码阶段补记】`admin.overview.userCount` | {{count}} 人 | {{count}} in total | {{count}} au total |
-| 【代码阶段补记】`admin.overview.registration` | 注册开关 | Registration setting | Paramètre d’inscription |
-| 【代码阶段补记】`admin.overview.currentAnnouncement` | 当前公告 | Current announcement | Annonce actuelle |
-| 【代码阶段补记】`admin.overview.quickLinks` | 常用入口 | Quick links | Accès rapides |
+| `admin.home.title` | 所有设置 | All settings | Tous les paramètres |
+| `admin.home.backAria` | 返回所有设置 | Back to all settings | Retour à tous les paramètres |
+| `admin.home.templateCount` | {{count}} 份赛制模板 | {{count}} templates | {{count}} modèles |
+| `admin.home.templateCount_one` | {{count}} 份赛制模板 | {{count}} template | {{count}} modèle |
+| `admin.home.publicTemplateCount` | {{count}} 份公开在模板广场 | {{count}} of them public in the gallery | dont {{count}} publiés dans la galerie |
+| `admin.home.publicTemplateCount_one` | {{count}} 份公开在模板广场 | {{count}} of them public in the gallery | dont {{count}} publié dans la galerie |
+| `admin.home.auditTotal` | 共 {{count}} 条记录 | {{count}} entries | {{count}} entrées |
+| `admin.home.auditTotal_one` | 共 {{count}} 条记录 | {{count}} entry | {{count}} entrée |
+| `admin.home.auditLatest` | 最近一条：{{time}} | Latest: {{time}} | Dernière : {{time}} |
+| `admin.home.recentEmpty` | 还没有任何记录。 | No entries yet. | Aucune entrée pour l’instant. |
+| `admin.home.selfTotpOn` | 两步验证已开启 | Two-step verification on | Vérification en deux étapes activée |
+| `admin.home.selfTotpOff` | 两步验证未开启 | Two-step verification off | Vérification en deux étapes désactivée |
+| `admin.home.selfLinkAria` | {{name}} 的账号与安全 | Account and security for {{name}} | Compte et sécurité de {{name}} |
+| `admin.home.mailOnAdmin` | 发信服务已启用，使用后台保存的配置 | Mail service on, using the settings saved here | Service de courriel actif, selon les paramètres enregistrés ici |
+| `admin.home.mailOnEnv` | 发信服务已启用，使用服务器默认配置 | Mail service on, using the server’s default settings | Service de courriel actif, selon les paramètres par défaut du serveur |
+| `admin.home.mailOff` | 发信服务未启用 | Mail service off | Service de courriel désactivé |
+| `admin.home.mailMissing` | ，还缺{{missing}} | , still missing {{missing}} | ; il manque : {{missing}} |
+| `admin.home.mailOffPassword` | 发信服务未启用，保存的密码无法再用 | Mail service off: the saved password can no longer be used | Service de courriel désactivé : le mot de passe enregistré n’est plus utilisable |
 
-【代码阶段补记注】FX-40b/40d 的五条状态行需要**行标签**（线框 §1.4 ③ 中的「用户 / 注册开关 / 当前公告 / 邮件通道 / 两步验证」）与「常用入口」小节名——原表只列了六键、漏配这些标签（「用户」复用 `admin.nav.users`、「两步验证」复用 `admin.totpStatus` 不另立；「注册开关」取审计既有词条「注册开关变更」的名词口径；数值行的「{{count}} 人」也需一枚带单位的键）。代码阶段就地补四键，admin.overview.* 合计随之 6→**10**（【2026-12-20 W-3 实测更正】原记 6 键、实测 10 键=设计 6 + 代码阶段补 4；本册 §9 增量行与 INDEX 已同步登记）。
+首页**沿用**的既有词条（不新增）：`admin.nav.users` / `templates` / `announcements` / `mail` / `audit` / `settings`（卡片标题；键名里的 nav 是 R24 留下的，不迁移）、`admin.overview.userCount` / `newUsers7d` / `regChangedBy` / `noAnnouncement` / `recentAudit` / `viewAllAudit`、`admin.registrationOn` / `registrationOff`、`admin.regNeverSet`、`admin.stateOpen` / `stateClosed`、`admin.announceTimePublished`、`admin.announceLevelNormal` / `announceLevelImportant`、`admin.title`（AppBar 标题）、`settings.backToTimer`（返回计时台）、`common.loadFailed` / `retry`。首页的 R24 词条**停用**四键：`admin.overview.registration`、`admin.overview.currentAnnouncement`、`admin.overview.selfNote`、`admin.overview.quickLinks`。
 
-### 4.10【R24 v2.0】邮件区域（`/admin/mail`，三块；设计方案 §1.4 ⑤）
+### 4.10【R24 v2.0】【R25 v3.0 修订】邮件区域（`/admin/mail`，四块；设计方案 R25 §1.4 ⑥~⑬，决策 D211~D214）
 
-区域页自上而下三块。区域顶部恒显条件横幅：`mailReady === false` 时 Alert `severity="warning"` 边线风格——正文 `admin.mail.channelOffBanner`（「邮件功能尚未启用：在服务器上配置好邮件发送服务后，这里编辑的模板会自动生效。」），**不出现环境变量名等实现细节**（D114；用户可见文案约束）；`mailReady === true` 时不渲染。
+【R25 v3.0】区域自上而下四块：①发信服务配置表单（新增，规格在 §5.4）②发信服务状态（R24 的「通道状态」——判据与数据来源都改了）③邮件模板 ④找回密码说明。R24 的两段「部署说明」文案——顶部横幅 `admin.mail.channelOffBanner`（「邮件功能尚未启用：在服务器上配置好……」）与 `admin.mail.channelOffHint`（「要启用它，请按部署说明配置邮件发送服务。」）——自 v3.0 起**停用**（用户裁定 D166：发信服务改在网页里配置，提示不再指向部署说明）。数据来源：①②共用 MAIL-SET-CURRENT 的读取视图，保存 / 清除的响应直接回填同一条结果（D211）；③仍读 MAIL-TPL-CURRENT。进入编辑视图（`?edit=`）时其余三块照常显示（R24 W-4 裁定继续有效）。
 
-**块一：通道状态**（FX-41a；【R24 追加 D163】含测试发送表单）
+**块一：发信服务配置表单**（【R25】新增）——字段、三态、保存与清除的完整规格在 §5.4（FX-070~FX-084）。
+
+**块二：发信服务状态**（FX-41a【R25 修订】；【R24 追加 D163】测试发送表单）
 
 | 项 | 值 |
 |----|----|
-| 布局 | 「邮件通道」标签 + 状态值一行：`admin.mail.channelOn` 已启用（success Chip）/ `admin.mail.channelOff` 未启用（中性灰）——与总览同一对词（D117） |
-| 附加行 | 未启用时另起一行小字 `admin.mail.channelOffHint`（「要启用它，请按部署说明配置邮件发送服务。」）——指向部署文档这一动作，不展开配置键 |
-| 【追加】测试发送表单 | 通道**已启用**时渲染（未启用时不渲染——测试本身依赖 SMTP 配置，启用后服务重启使 `mailReady` 刷新）：收件地址输入框（label `admin.mail.test.addressLabel`「收件地址」，type=email、autocomplete=email、提交时 trim，格式「含 @」最小预检）+ 主按钮「发送测试邮件」（`admin.mail.test.send`）+ 说明行 `admin.mail.test.hint`（「用当前邮件配置向这个地址真实发一封测试邮件。」）。**同步等 SMTP 结果**（api-P-06-mail.md v1.1 §4.4.6 MAIL-TEST——与后台投递类接口不同，这里就是要当场看到结果）：发送中按钮禁用显示 `admin.mail.test.sending`（「发送中…」）；成功 → notify success + 块内 Alert `admin.mail.test.success`（「测试邮件已发送到 {{address}}，请查收。」）；投递失败 → 块内 Alert `admin.mail.test.failed`（「测试邮件发送失败：{{reason}}」——`{{reason}}` 为服务端返回的 `describeDeliveryError` 脱敏可读原因，不含密钥/口令/地址全文）；格式不符 → 复用 `auth.emailFormatError`；429 → `admin.mail.test.tooMany`（「尝试次数过多，请 {{minutes}} 分钟后再试。」）。测试邮件为**固定内置三语文案、不走模板存储**（D160：验通道配置，模板样式由预览承担） |
-| 数据 | `mailReady`（MAIL-TPL-CURRENT 响应字段，api-P-06-mail.md v1.1 §4.4.3；与 S-01 STATUS 同一判定） |
+| 状态行 | 标签「发信服务」（`admin.mail.settings.title`）+ 状态 Chip：`configured` 为 true → `admin.mail.channelOn`「已启用」（success 色）；否则 `admin.mail.channelOff`「未启用」（中性灰）——与首页邮件卡同一对词。Chip 之后是来源短语：`source = admin` → `admin.mail.sourceAdminShort`（「使用后台保存的配置」）、`source = env` → `admin.mail.sourceEnvShort`（「使用服务器默认配置」）。R24 的行标签「邮件通道」（`admin.mail.channel`）停用 |
+| 第二行 | 两项事实的第二件：`userVisible` 为 true → `admin.mail.userVisible`；为 false → `admin.mail.userNotVisible`（本轮恒为后者——D173 / D167）。只陈述事实，没有任何可点的开关（P-06 PRD v1.2 §5.9.5：它随新版隐私说明发布，界面无手动入口） |
+| 未启用时的说明 | `missing` 含 `password` → `admin.mail.offPassword`（「保存的密码无法再用。请在上方重新输入密码并保存。」）；否则 `admin.mail.offNext`（「邮件发不出去。在上方保存发信服务配置后即可启用。」），`missing` 非空时另起一行 `admin.mail.offMissing`（`{{missing}}` 的映射同 §4.9 FX-40c）。两行都指向上方的表单，不出现配置项名称，也不出现部署说明 |
+| 测试发送表单 | 发信服务**已启用**时渲染（未启用时不渲染——测试本身依赖发信服务）：收件地址输入框（label `admin.mail.test.addressLabel`「收件地址」、type=email、autocomplete=email、提交时 trim，格式「含 @」最小预检，不过显示 `auth.emailFormatError`）+ 主按钮「发送测试邮件」（`admin.mail.test.send`）+ 说明行 `admin.mail.test.hint`（「用当前邮件配置向这个地址真实发一封测试邮件。」）。**同步等 SMTP 结果**（api-P-06-mail.md §4.4.6 MAIL-TEST）：发送中按钮禁用并显示 `admin.mail.test.sending`（「发送中…」）；成功 → notify success + 块内 Alert `admin.mail.test.success`（「测试邮件已发送到 {{address}}，请查收。」）；投递失败（200 `sent:false`）→ 块内 Alert `admin.mail.test.failed`（「测试邮件发送失败：{{reason}}」——`{{reason}}` 是服务端脱敏后的可读原因）；429 → `admin.mail.test.tooMany`（「尝试次数过多，请 {{minutes}} 分钟后再试。」，`{{minutes}}` 由 `retryAfterSec` 向上取整到分钟、缺省 15——`MailArea.jsx:194-196` 的算法不变）；【R25】503（发信服务未配置——例如配置刚被另一位管理员清除）→ 块内 Alert `admin.mail.test.notConfigured`，状态块随即重读。测试邮件是固定内置三语文案、不走模板存储（D160） |
+| 数据 | MAIL-SET-CURRENT 读取视图的 `configured` / `source` / `userVisible` / `missing`（api-P-06-mail.md v1.2 §4.4.9）。R24 读登录态 STATUS `mailReady` 的做法（`MailArea.jsx:52-54`）自 v3.0 起停用；MAIL-TPL-CURRENT 响应里的 `mail` 状态对象本页也不读（D211） |
+| 加载与失败 | 与块一一起加载（同一个请求）：读取中两块各显示线性进度；读取失败 → 块一显示 `common.loadFailed` + 「重试」、块二不渲染（读不到就不猜）；模板块的加载与编辑不受影响（P-06 PRD v1.2 §5.9.8「读取配置失败」） |
 
-**块二：邮件模板**（FX-41b，列表态）
+**块三：邮件模板**（FX-41b，列表态；【R25】块号顺延，内容不变）
 
 | 项 | 值 |
 |----|----|
@@ -487,20 +548,20 @@ Action 后置统一行为：成功 → `refresh()` 全量重载数据源（Admin
 | 加载/错误/空态 | 列表自身三态（沿审计卡模式：线性进度 / `common.loadFailed`+重试 / 不存在空态——六键固定恒有默认值） |
 | 键盘与焦点 | 行可 Tab 聚焦；进入编辑视图后焦点落在主题输入框 |
 
-**块三：找回密码说明**（FX-41c，纯展示）
+**块四：找回密码说明**（FX-41c，纯展示；【R25】块号顺延，内容不变）
 
 | 项 | 值 |
 |----|----|
 | 内容 | 小节标题 `admin.mail.recoveryTitle`（「找回密码说明」）+ 正文 `admin.mail.recoveryBody`（两条途径说明：管理员签发链接随时可用；已验证邮箱自助重置需要邮件通道启用）——固定三语词条，不走模板存储、不可编辑（P-06 PRD §3.1） |
 | 用途 | 回答「这个邮件区域和我有什么关系」——管理员看到邮件区域时最常问的问题就是找回密码怎么用 |
 
-### 4.11【R24 v2.0】邮件模板编辑视图（`/admin/mail?edit=<type>:<language>`；设计方案 §1.4 ⑥）
+### 4.11【R24 v2.0】邮件模板编辑视图（`/admin/mail?edit=<type>:<language>`；设计方案 §1.4 ⑥；【R25】内容不变，只有离开方式随骨架改了）
 
-同一路由的编辑态（列表态↔编辑态由查询参数驱动；返回列表即移除 `?edit=`）。整个后台方案里视觉投入最重的一处（D155），但控件刻意朴素：多行文本框 + 等宽字体，无语法高亮、无行号（§1.6-3）。进入编辑视图时，区域内其余两块（通道状态、找回密码说明）照常显示，作为区域上下文（【2026-12-20 W-4 负责人裁定】保留现状不改代码——编辑者不需要跳出编辑视图就能看到通道是否启用）。
+同一路由的编辑态（列表态↔编辑态由查询参数驱动；返回列表即移除 `?edit=`）。整个后台方案里视觉投入最重的一处（D155），但控件刻意朴素：多行文本框 + 等宽字体，无语法高亮、无行号（§1.6-3）。进入编辑视图时，区域内其余三块（发信服务配置、发信服务状态、找回密码说明——【R25】块号更新）照常显示，作为区域上下文（【2026-12-20 W-4 负责人裁定】保留现状不改代码——编辑者不需要跳出编辑视图就能看到发信服务是否已启用）。
 
 | # | 项 | 值 |
 |---|----|----|
-| FX-42a | 进入与返回 | 从列表行进入；页头 `admin.mail.editTitle`（「编辑 {{type}} · {{language}}」，type/language 用块二同款词条）+ 右上「返回列表」（`admin.mail.backToList`）。焦点落主题输入框；返回后焦点回对应列表行 |
+| FX-42a | 进入与返回 | 从列表行进入；页头 `admin.mail.editTitle`（「编辑 {{type}} · {{language}}」，type/language 用块三同款词条——【R25】块号更新）+ 右上「返回列表」（`admin.mail.backToList`）。焦点落主题输入框；返回后焦点回对应列表行 |
 | FX-42b | 主题输入框 | TextField：label `admin.mail.subjectLabel`（「主题」）；1–200 字符（trim 后 `.length`），超长实时计数提示（400 会有 `Invalid template subject`——前端预校验超限时禁用保存）；纯文本，不解释 HTML |
 | FX-42c | HTML 源码编辑区 | 多行 TextField（multiline，minRows 10，等宽字体 `MONO` 口径）：label `admin.mail.htmlLabel`（「HTML 正文」）；内容为该份**生效内容**（已编辑为自定义值、未编辑为默认全文——MAIL-TPL-CURRENT 的 `subject`/`html` 字段）；上限 65,536 字符（前端预校验超限禁用保存） |
 | FX-42d | 实时预览 | ≥900px 右侧 50/50 分栏、<900px 堆叠且预览在上 + 「预览/源码」切换按钮；输入停顿 500ms 后刷新：**沙箱 iframe**（`sandbox` 不带 `allow-scripts`、内容经 `srcdoc` 注入）；`{{link}}` 显示为假地址占位（条状占位样式 + 提示词 `admin.mail.placeholderPreview`（「{{link}}——邮件链接会出现在这里」），渲染为不可点击的占位块）；预览不产生任何请求（外链图片除外，属管理员自引地址）。已知边界（P-06 PRD §9）：预览是前端注入、保存后才经服务端净化——保存成功后以返回值回填编辑框，供管理员核对最终形态 |
@@ -508,27 +569,27 @@ Action 后置统一行为：成功 → `refresh()` 全量重载数据源（Admin
 | FX-42f | 保存校验与提示 | 保存前置校验（与服务端同序）：缺 `{{link}}` → 表单内 Alert `admin.mail.missingLink`（「正文里没有 {{link}} 占位符——邮件发出去时，一次性链接会无处可放。请在正文里至少写一次 {{link}}。」）；正文/主题超限 → 对应 helperText 变红 + 保存禁用；**提交后**服务端 400（净化移除了内容等前端未预判情形）→ 表单内 Alert 直显服务端 message 并保留输入。保存成功（MAIL-TPL-SAVE 200）→ 以响应值回填编辑框 + notify `admin.mail.saved`（「已保存。下次发信时生效。」）+ 列表态「已修改」标记刷新 |
 | FX-42g | 不安全内容被移除 | 服务端净化会在保存结果中移除白名单外的内容（如 `<script>` 段连内容丢弃、`javascript:` 链接被剥）。前端不做本地净化预判；保存成功后若返回的 `html` 与提交值不一致，编辑框上方显示非阻断提示 `admin.mail.sanitized`（「部分不安全内容已被移除（例如脚本标签）。预览与保存结果即最终邮件形态。」）——一致性判断为前端纯函数（提交值 vs 返回值字符串比较） |
 | FX-42h | 恢复默认 | 「恢复默认」文字按钮（confirmColor warning 确认框 `admin.mail.resetConfirm`：「将放弃这份的自定义内容，恢复为系统默认文案。确定吗？」）→ MAIL-TPL-RESET → 编辑框回填默认全文（响应值）+ notify `admin.mail.resetDone`（「已恢复默认。」）；幂等重放（本就未修改）同样成功且列表标记不变 |
-| FX-42i | 未保存改动拦截 | 编辑框值 ≠ 进入时值（或 ≠ 上次保存值）即视为有未保存改动：点「返回列表」或切换导航 → 应用内确认框 `admin.mail.unsavedTitle`/`admin.mail.unsavedBody`（「这份模板有未保存的改动。」/「离开将丢失这些改动。离开并丢弃 / 留在本页」两钮，丢弃为 destructive 色）；刷新/关标签由浏览器 `beforeunload` 兜底（三语不可控，属浏览器原生，已由应用内拦截前置）。「保存」成功后改动视为已保存 |
-| FX-42j | 通道未启用时的编辑 | 横幅恒显（块一），编辑/保存/恢复默认**照常可用**——先编辑后启用是支持场景（D114）；保存成功提示照常出现 |
+| FX-42i | 未保存改动拦截 | 编辑框值 ≠ 进入时值（或 ≠ 上次保存值）即视为有未保存改动：点「返回列表」，或经区域级合并守卫离开——「‹ 所有设置」返回链接、返回计时台、退出（【R25】取代 R24 的「切换导航」，守卫的合并方式见 §5.4 FX-081）→ 应用内确认框 `admin.mail.unsavedTitle`/`admin.mail.unsavedBody`（「这份模板有未保存的改动。」/「离开将丢失这些改动。离开并丢弃 / 留在本页」两钮，丢弃为 destructive 色）；刷新/关标签由浏览器 `beforeunload` 兜底（三语不可控，属浏览器原生，已由应用内拦截前置）。「保存」成功后改动视为已保存 |
+| FX-42j | 发信服务未启用时的编辑 | 状态块（块二）照常显示【R25】取代 R24 的「横幅恒显（块一）」，编辑/保存/恢复默认**照常可用**——先编辑后启用是支持场景（D114）；保存成功提示照常出现 |
 | FX-42k | 错误兜底 | 三端点失败统一表单内/块内 Alert（服务端英文机器串直显，沿 admin 路由口径）；401/403 由全局拦截与守卫处理；500（含审计失败）提示 `common.loadFailed` 语义的重试（请求未成功，输入值保留） |
 
-**新增词条**（`admin.nav.*` 与 `admin.mail.*`，三语）：
+**R24 词条**（`admin.nav.*` 与 `admin.mail.*`，三语；【R25】其中五键停用，见各行标注——停用的键在代码阶段从三个语言文件一并删除）：
 
 | 键 | zh-Hans | en | fr-CA |
 |----|---------|----|-------|
-| `admin.nav.overview` | 总览 | Overview | Aperçu |
+| 【R25 停用】`admin.nav.overview` | 总览 | Overview | Aperçu |
 | `admin.nav.users` | 用户 | Users | Utilisateurs |
 | `admin.nav.templates` | 赛制模板 | Templates | Modèles |
 | `admin.nav.announcements` | 公告 | Announcements | Annonces |
 | `admin.nav.mail` | 邮件 | Email | Courriel |
 | `admin.nav.audit` | 审计日志 | Audit log | Journal d’audit |
 | `admin.nav.settings` | 站点设置 | Site settings | Paramètres du site |
-| `admin.nav.openMenu` | 打开导航菜单 | Open navigation menu | Ouvrir le menu de navigation |
+| 【R25 停用】`admin.nav.openMenu` | 打开导航菜单 | Open navigation menu | Ouvrir le menu de navigation |
 | `admin.mail.channelOn` | 已启用 | Enabled | Activé |
 | `admin.mail.channelOff` | 未启用 | Not enabled | Non activé |
-| 【代码阶段补记】`admin.mail.channel` | 邮件通道 | Email channel | Canal courriel |
-| `admin.mail.channelOffBanner` | 邮件功能尚未启用：在服务器上配置好邮件发送服务后，这里编辑的模板会自动生效。 | Email is not enabled yet: once the mail service is configured on the server, templates edited here take effect automatically. | Le courriel n’est pas encore activé : une fois le service configuré sur le serveur, les modèles modifiés ici s’appliqueront automatiquement. |
-| `admin.mail.channelOffHint` | 要启用它，请按部署说明配置邮件发送服务。 | To enable it, follow the deployment guide to set up the mail service. | Pour l’activer, configurez le service de courriel en suivant le guide de déploiement. |
+| 【代码阶段补记】【R25 停用】`admin.mail.channel` | 邮件通道 | Email channel | Canal courriel |
+| 【R25 停用】`admin.mail.channelOffBanner` | 邮件功能尚未启用：在服务器上配置好邮件发送服务后，这里编辑的模板会自动生效。 | Email is not enabled yet: once the mail service is configured on the server, templates edited here take effect automatically. | Le courriel n’est pas encore activé : une fois le service configuré sur le serveur, les modèles modifiés ici s’appliqueront automatiquement. |
+| 【R25 停用】`admin.mail.channelOffHint` | 要启用它，请按部署说明配置邮件发送服务。 | To enable it, follow the deployment guide to set up the mail service. | Pour l’activer, configurez le service de courriel en suivant le guide de déploiement. |
 | `admin.mail.typeReset` | 重置密码邮件 | Password reset email | Courriel de réinitialisation |
 | `admin.mail.typeVerify` | 验证邮箱邮件 | Email verification message | Courriel de vérification |
 | `admin.mail.unchanged` | 未修改 | Unmodified | Non modifié |
@@ -565,6 +626,35 @@ Action 后置统一行为：成功 → `refresh()` 全量重载数据源（Admin
 
 【代码阶段补记注】块一的状态行需要行标签「邮件通道」（线框 §1.4 ⑤ 原文；总览第四行与邮件区域用同一个词——D117 同名原则），原表漏配，代码阶段补 `admin.mail.channel` 一键（计入 R24 D159 的 76 键合计）。测试发送表单的格式预检复用 `auth.emailFormatError`（login PageSpec v1.3 §5.8 已登记的 `auth.email*` 五键之一，代码阶段随测试表单先落地这一键，其余四键随注册页邮箱栏在下一次实现落地）。
 
+**【R25 v3.0 新增词条：邮件区域的状态与测试】（`admin.mail.*`，三语，8 键）**：
+
+| 键 | zh-Hans | en | fr-CA |
+|----|---------|----|-------|
+| `admin.mail.sourceAdminShort` | 使用后台保存的配置 | Using the settings saved here | Selon les paramètres enregistrés ici |
+| `admin.mail.sourceEnvShort` | 使用服务器默认配置 | Using the server’s default settings | Selon les paramètres par défaut du serveur |
+| `admin.mail.userVisible` | 邮件功能已对用户开放：注册与找回密码时的邮箱入口对用户可见。 | Email features are available to users: they can see the email fields in sign-up and password recovery. | Les fonctions de courriel sont proposées aux utilisateurs : les champs de courriel à l’inscription et pour la récupération sont visibles. |
+| `admin.mail.userNotVisible` | 邮件功能暂未对用户开放：注册、找回密码时的邮箱入口对用户仍然隐藏，等隐私说明更新后一起开放。 | Email features aren’t available to users yet: the email fields in sign-up and password recovery stay hidden until the privacy notice is updated. | Les fonctions de courriel ne sont pas encore proposées aux utilisateurs : les champs de courriel à l’inscription et pour la récupération restent masqués jusqu’à la mise à jour de l’avis de confidentialité. |
+| `admin.mail.offNext` | 邮件发不出去。在上方保存发信服务配置后即可启用。 | No email can go out. Save the mail service settings above to turn it on. | Aucun courriel ne peut partir. Enregistrez les paramètres du service de courriel ci-dessus pour l’activer. |
+| `admin.mail.offMissing` | 还缺：{{missing}} | Still missing: {{missing}} | Il manque : {{missing}} |
+| `admin.mail.offPassword` | 保存的密码无法再用。请在上方重新输入密码并保存。 | The saved password can no longer be used. Enter it again above and save. | Le mot de passe enregistré n’est plus utilisable. Saisissez-le à nouveau ci-dessus et enregistrez. |
+| `admin.mail.test.notConfigured` | 发信服务还没有配置，先保存上面的配置再发送。 | The mail service isn’t set up yet. Save the settings above first. | Le service de courriel n’est pas configuré. Enregistrez d’abord les paramètres ci-dessus. |
+
+**【R25 v3.0 新增词条：审计】（7 键；两条事件名与 select-pool v1.7 SP-12 的 R25 回填逐字一致，五个键名供审计日志卡的详情列使用）**：
+
+| 键 | zh-Hans | en | fr-CA |
+|----|---------|----|-------|
+| `audit.event.mail_settings_updated` | 保存发信服务配置 | Mail service settings saved | Paramètres du service de courriel enregistrés |
+| `audit.event.mail_settings_cleared` | 清除发信服务配置 | Mail service settings cleared | Paramètres du service de courriel effacés |
+| `audit.detail.host` | SMTP 服务器 | SMTP server | Serveur SMTP |
+| `audit.detail.port` | 端口 | Port | Port |
+| `audit.detail.security` | 加密方式 | Encryption | Chiffrement |
+| `audit.detail.fromMasked` | 发件人（脱敏） | Sender (masked) | Expéditeur (masqué) |
+| `audit.detail.hasPassword` | 是否设置密码 | Password set | Mot de passe défini |
+
+【R25 词条注】① 两条事件都只有「成功」一种结果（保存被拒不写事件、清除无记录不写事件），所以在审计日志卡的「结果」筛选里它们只会出现在「成功」档（SP-13）；② `audit.detail.security` 的取值不显示 wire 值，显示 SP-14 的选项标签（`admin.mail.settings.securityStarttls` / `securitySsl`，§5.4）；`audit.detail.hasPassword` 的取值是布尔，沿既有 `common.yes` / `common.no`；③ 本册停用的九键：`admin.nav.overview`、`admin.nav.openMenu`、`admin.mail.channel`、`admin.mail.channelOffBanner`、`admin.mail.channelOffHint`（上方 R24 词条表）与 `admin.overview.registration`、`admin.overview.currentAnnouncement`、`admin.overview.selfNote`、`admin.overview.quickLinks`（§4.9 末尾）；汇总见 §9 的 v3.0 行。
+
+文案遵循 frontend-rules R6：直白说清结果与下一步，不用感叹号，不堆砌 emoji；用户可见文字里不出现接口、字段、环境变量这类实现细节的词（「SMTP」「服务器默认配置」是管理员配置发信服务时本来就要用的说法）。
+
 ## 5. 表单页（FX-052~112）
 
 ### 5.1 创建用户内联表单（用户 Card 顶部 → v2.0「用户」区域，AdminPage.jsx:172-207）
@@ -593,6 +683,128 @@ Action 后置统一行为：成功 → `refresh()` 全量重载数据源（Admin
 
 无独立表单页/多步表单（d4 §3.5 分步表单不适用：本域无 >20 字段单据、无 generate-id/位标记诉求）；无附件上传；无 modalSelect。
 
+### 5.4【R25 v3.0】发信服务配置表单（邮件区域第一块；设计方案 R25 §1.4 ⑦~⑬，决策 D212 / D213）
+
+一张卡片里的一张表单（非 Dialog、非独立页——八个字段里五个必填，是邮件区域的主要任务）。读取走 MAIL-SET-CURRENT、保存走 MAIL-SET-SAVE、清除走 MAIL-SET-CLEAR（api-P-06-mail.md v1.2 §4.4.9~§4.4.11）；三个接口都要管理员身份，前端不另做权限判断（FX-123 的两层守卫不变）。
+
+| # | 项 | 值 |
+|---|----|----|
+| FX-070 | 表单类型与布局 | 卡片内 `form`。≥600px 两列、<600px 单列：SMTP 服务器（占三分之二）+ 端口（三分之一）一行，加密方式 + 账号一行，密码通栏，发件人名称 + 发件人邮箱一行，站点地址通栏。字段的先后 = 服务端校验的先后（api-P-06-mail.md v1.2 §4.4.10 第 2~9 步）。输入框用 MUI 默认尺寸 |
+| FX-071 | 卡片头 | 标题 `admin.mail.settings.title`（「发信服务」，subtitle1 字重 500）+ 一句说明 `admin.mail.settings.desc` + 来源行（FX-073） |
+| FX-072 | 字段清单 | 见下方「字段表」。提交体是封闭八键；`port` 必须是数字（字符串 `"587"` 服务端不收）；除密码外各格提交前去掉首尾空白（密码不去，FX-074） |
+| FX-073 | 三态头行（设计方案 §1.4 ⑦⑧⑨） | 按 `source` 与 `configured` 判定。① **未配置**：`source = env`、`configured = false`，且服务器地址、发件人邮箱、站点地址三格预填后都为空 → `admin.mail.settings.sourceEmpty`；服务器默认配置只填了一部分时仍是这一态，头行换 `sourceEnvPartial`，已有的值照样预填。② **已配置（后台）**：`source = admin` → `admin.mail.settings.sourceAdmin`（`{{name}}` = `updatedBy`、`{{time}}` = `updatedAt` 按界面语言格式化；`updatedBy` 为空显示「—」）；后台配置的密码解不开时仍是这一态，头行不变，由块二说明（§4.10）。③ **来自服务器默认配置**：`source = env`、`configured = true` → `admin.mail.settings.sourceEnv` |
+| FX-074 | 密码字段（设计方案 §1.4 ⑫） | TextField `type="password"`、`autoComplete="new-password"`（不让浏览器把管理员自己的登录密码填进来），加载后恒为空；下方写「已设置」或「未设置」（按 `hasPassword` 取 `admin.mail.settings.passwordSet` / `passwordUnset`），不显示任何密码内容，也不提供「显示密码」；**留空 = 不改密码**，仅当服务器地址与账号都没改时成立（FX-075 交叉规则）；不去首尾空白，填什么存什么；最多 1024 个字符；保存成功后清空并回到「已设置」；「清除配置」把保存的密码一并删掉 |
+| FX-075 | 客户端预校验 | 点「保存」时按字段先后逐项检查（规则见下方「校验与出错文案」，与服务端同序）：不过的项各自在字段下给出红字（一次显示全部），焦点移到第一个出错的字段，不发请求。服务端仍会校验一遍——返回 400 且带 `field` 时，把**同一套**文案放到对应字段下；没有 `field` 的 400 走 FX-078。预校验的纯函数放 `src/utils/mailSettings.js`，用单测锁定规则 |
+| FX-076 | 「保存」按钮 | 文案沿用 `admin.mail.save`（「保存 / Save / Enregistrer」）。可用条件：读取成功、不在保存中，并且（有未保存改动 **或** 当前来源不是后台配置——后一种情况下原样保存一次，就是把服务器默认配置搬进后台，是有意义的动作）。保存中按钮禁用 |
+| FX-077 | 保存成功 | MAIL-SET-SAVE 200 → 用响应里的读取视图替换当前结果：块一按新值重填、块二同步更新（状态行随即变「已启用」，测试发送表单出现），未保存标记清除；按钮上方一条 `Alert severity="success"`：`admin.mail.settings.saved`（「已保存，立即生效。可以发送一封测试邮件确认能连上。」），下一次改动表单或离开页面时收起。不另弹提示（一次反馈只给一处）。保存不自动发送测试邮件——测试是保存之后的独立动作，结果在块二自己的位置反馈（§4.10） |
+| FX-078 | 保存被拒 | ① 400 带 `field` → 对应字段红字（与预校验同一套文案）+ 焦点移过去，其余输入原样保留；② 400 不带 `field`（这台服务器上还不能保存密码）→ 按钮上方 `Alert severity="error"`：`admin.mail.settings.errorNoKey`，输入保留；③ 其余失败（网络、500）→ 按钮上方 `Alert severity="error"`：`common.actionFailed`（「操作失败，请重试。」）；401 / 403 由全局拦截与守卫处理。任何一种被拒不改块二的状态，也不写审计（服务端保证） |
+| FX-079 | 「清除配置」 | 只在②已配置（后台）出现（`source = admin`）；`color="error"` 的文字按钮，文案 `admin.mail.settings.clearLabel`（「清除配置」）。点击 → 全局确认框（title `settings.confirmTitle`「请确认」，message `admin.mail.settings.clearConfirm`，确认钮 `clearLabel`、error 色）；表单有未保存改动时先确认丢弃改动（FX-081 的确认框），再出清除确认。确认后调 MAIL-SET-CLEAR → 用响应回填（回到①或③）、未保存标记清除 → notify success `admin.mail.settings.cleared`（「已清除发信服务配置。」）。服务端对「本来就没有后台记录」幂等返回 200，前端照常回填、不提示异常 |
+| FX-080 | 加载与失败 | 读取中卡片内线性进度（表单不渲染）；读取失败卡片内 `Alert severity="error"` `common.loadFailed` + 「重试」（`common.retry`）；邮件模板块与找回密码说明不受影响（P-06 PRD v1.2 §5.9.8） |
+| FX-081 | 未保存改动 | 任一字段的当前值 ≠ 加载（或上次保存 / 清除）时的值，或密码框非空，即为「有未保存改动」；表单内容不写入 localStorage。离开前先问：`MailArea` 向 `unsavedGuard` 登记一个**区域级合并守卫**，依次检查发信服务表单与模板编辑器（两者同时有改动时先后各问一次，各说各的对象）；它覆盖区域页的「‹ 所有设置」返回链接、AppBar 的返回计时台与退出（R24 只覆盖导航项、返回计时台、退出——`unsavedGuard.jsx:3-9`）。确认框：title `admin.mail.unsavedTitle`、message `admin.mail.settings.unsavedBody`，按钮 `admin.mail.unsavedLeave` / `admin.mail.unsavedStay`；刷新 / 关标签由浏览器 `beforeunload` 兜底。列表态 ↔ 编辑态的切换不离开页面，表单内容不丢，不问 |
+| FX-082 | 焦点 | 预校验或字段级 400 → 焦点移到第一个出错字段；整份被拒 → 焦点移到提示条；保存成功 → 焦点留在「保存」按钮上 |
+| FX-083 | 审计 | 全部由服务端写：`mail_settings_updated`（保存成功且内容确有变化）、`mail_settings_cleared`（清除成功且此前有后台记录）；前端不写审计。审计日志卡的筛选与详情呈现见 §4.6 |
+| FX-084 | 安全红线 | 密码只经过表单与请求体两站：不进日志、不进 localStorage、不出现在任何界面文字里（P-06 PRD v1.2 §5.9.2 / §5.9.9）；界面文案不出现接口、字段、环境变量这类词 |
+
+**字段表**（FX-072；「等宽」指输入文字用 `MONO` 常量、0.85rem，与 HTML 源码编辑框同一口径，`MailArea.jsx:38` 与 `:541`）：
+
+| 字段（提交键） | 控件 | 必填 | 预填（读取视图 `settings`） | 标签 | 说明文字（helperText） |
+|---------------|------|------|--------------------------|------|------------------------|
+| SMTP 服务器（`host`） | TextField，等宽 | 是 | `settings.host`（空串 = 没填） | `admin.mail.settings.hostLabel` | `admin.mail.settings.hostHelper`；placeholder `admin.mail.settings.hostPlaceholder` |
+| 端口（`port`） | TextField，`inputMode="numeric"`，等宽 | 是 | `settings.port`（恒有值；服务器默认配置缺省 587） | `admin.mail.settings.portLabel` | — |
+| 加密方式（`security`） | FormControl + Select（单选；两个选项即 SP-14，选项值就是提交值） | 是 | `settings.security`（服务器默认配置按端口推导：465 → `ssl`，其余 → `starttls`） | `admin.mail.settings.securityLabel` | `admin.mail.settings.securityHelper` |
+| 账号（`user`） | TextField，等宽 | 否 | `settings.user`（空串 = 无账号） | `admin.mail.settings.userLabel` | `admin.mail.settings.userHelper` |
+| 密码（`password`） | TextField `type="password"`，`autoComplete="new-password"` | 否 | 恒空 | `admin.mail.settings.passwordLabel` | `hasPassword` 为 true → `admin.mail.settings.passwordSet`；否则 `passwordUnset` |
+| 发件人名称（`fromName`） | TextField | 否 | `settings.fromName`（服务器默认配置的发件人带显示名时由服务端拆好） | `admin.mail.settings.fromNameLabel` | `admin.mail.settings.fromNameHelper` |
+| 发件人邮箱（`fromAddress`） | TextField，等宽 | 是 | `settings.fromAddress`（拆不出地址时为空，待补） | `admin.mail.settings.fromAddressLabel` | `admin.mail.settings.fromAddressHelper` |
+| 站点地址（`linkBase`） | TextField，等宽 | 是 | `settings.linkBase`（合法来源、无结尾斜杠；缺失时为空） | `admin.mail.settings.linkBaseLabel` | `admin.mail.settings.linkBaseHelper`；placeholder `admin.mail.settings.linkBasePlaceholder` |
+
+**校验与出错文案**（FX-075 / FX-078；客户端预校验与服务端 400 按 `field` 共用同一套词条——第二列是服务端的 `message` 与 `field`，见 api-P-06-mail.md v1.2 §4.4.10；词条的三语见下方「校验文案」表）：
+
+| 字段 | 服务端 400（`message`；`field`） | 预校验规则 | 词条 |
+|------|-------------------------------|-----------|------|
+| SMTP 服务器 | `Invalid SMTP host`；`host` | 去首尾空白并转小写后：非空；1–253 字符；点分主机名或 IPv4（各段 1–63 字符、以字母数字起止），或方括号里的 IPv6 字面量——不含协议、路径、空白、`@`、`/`，端口不写在这里 | 空 → `admin.mail.settings.errHostRequired`；形态不对 → `errHost` |
+| 端口 | `Port must be an integer between 1 and 65535`；`port` | 去首尾空白后是 1–65535 的整数（提交 `Number()` 的结果） | `admin.mail.settings.errPort` |
+| 加密方式 | `Unknown encryption method`；`security` | 取值在 SP-14 的两个选项之内 | `admin.mail.settings.errSecurity` |
+| 账号 | `Invalid account name`；`user` | 去首尾空白后 ≤254 字符、不含控制字符 | `admin.mail.settings.errUser` |
+| 密码（长度） | `Password is too long`；`password` | ≤1024 字符（不去空白） | `admin.mail.settings.errPasswordLength` |
+| 密码（交叉规则） | `Password is required because the server or the account changed`；`password` | 密码留空、`hasPassword` 为 true，且服务器地址或账号与读取视图里的值不同 → 不发请求 | `admin.mail.settings.errPasswordRequired` |
+| 发件人名称 | `Invalid sender name`；`fromName` | 去首尾空白后 ≤200 字符；不含换行与 `<` `>` `,` `;` `"` `'` | `admin.mail.settings.errFromName` |
+| 发件人邮箱 | `Invalid sender address`；`fromAddress` | 去首尾空白并转小写后恰一个 `@`、域名含点、≤254 字符 | `admin.mail.settings.errFromAddress` |
+| 站点地址 | `Invalid site address`；`linkBase` | 去首尾空白后能解析为地址、`http` 或 `https`、主机非空、除结尾斜杠外无路径、无查询串与片段、不带登录信息（`用户:密码@` 的写法） | `admin.mail.settings.errLinkBase` |
+| （整份，无字段） | `Passwords cannot be saved on this server yet`；无 `field` | 不预判——这是服务器的状态，前端不知道 | `admin.mail.settings.errorNoKey` |
+
+**新增词条：卡片头与三态**（`admin.mail.settings.*`，三语，6 键）：
+
+| 键 | zh-Hans | en | fr-CA |
+|----|---------|----|-------|
+| `admin.mail.settings.title` | 发信服务 | Mail service | Service de courriel |
+| `admin.mail.settings.desc` | 系统邮件（找回密码、验证邮箱）从这里发出，保存后立即生效。 | System email (password reset, email verification) is sent through this service. Saving takes effect immediately. | Les courriels système (réinitialisation du mot de passe, vérification du courriel) partent par ce service. L’enregistrement prend effet immédiatement. |
+| `admin.mail.settings.sourceAdmin` | 当前使用后台保存的配置，由 {{name}} 于 {{time}} 保存。 | Now using the settings saved here by {{name}} at {{time}}. | Les paramètres enregistrés ici par {{name}} le {{time}} sont utilisés. |
+| `admin.mail.settings.sourceEnv` | 当前使用服务器默认配置。在这里保存一份就会改用它。 | Now using the server’s default settings. Saving here replaces them. | Les paramètres par défaut du serveur sont utilisés. Enregistrer ici les remplace. |
+| `admin.mail.settings.sourceEmpty` | 还没有配置发信服务，邮件发不出去。填好下面各项并保存即可启用。 | The mail service isn’t set up yet, so no email can go out. Fill this in and save to turn it on. | Le service de courriel n’est pas configuré : aucun courriel ne peut partir. Remplissez ce formulaire et enregistrez pour l’activer. |
+| `admin.mail.settings.sourceEnvPartial` | 服务器默认配置不完整，邮件发不出去。补全下面各项并保存即可启用。 | The server’s default settings are incomplete, so no email can go out. Complete this form and save to turn it on. | Les paramètres par défaut du serveur sont incomplets : aucun courriel ne peut partir. Complétez ce formulaire et enregistrez pour l’activer. |
+
+**新增词条：字段标签与说明**（`admin.mail.settings.*`，三语，20 键）：
+
+| 键 | zh-Hans | en | fr-CA |
+|----|---------|----|-------|
+| `admin.mail.settings.hostLabel` | SMTP 服务器 | SMTP server | Serveur SMTP |
+| `admin.mail.settings.hostHelper` | 只要服务器地址，不带 https:// 和端口。 | The server address only, without https:// or a port. | Uniquement l’adresse du serveur, sans https:// ni port. |
+| `admin.mail.settings.hostPlaceholder` | smtp.example.com | smtp.example.com | smtp.example.com |
+| `admin.mail.settings.portLabel` | 端口 | Port | Port |
+| `admin.mail.settings.securityLabel` | 加密方式 | Encryption | Chiffrement |
+| `admin.mail.settings.securityHelper` | 不确定时，照邮件服务商给的说明选。 | Not sure? Choose what your email provider’s instructions say. | Dans le doute, suivez les indications de votre fournisseur de courriel. |
+| `admin.mail.settings.securityStarttls` | STARTTLS（连上后加密，通常用 587 端口） | STARTTLS (encrypts after connecting, usually port 587) | STARTTLS (chiffrement après connexion, généralement le port 587) |
+| `admin.mail.settings.securitySsl` | SSL/TLS（一开始就加密，通常用 465 端口） | SSL/TLS (encrypted from the start, usually port 465) | SSL/TLS (chiffré dès la connexion, généralement le port 465) |
+| `admin.mail.settings.userLabel` | 账号 | Account | Compte |
+| `admin.mail.settings.userHelper` | 发信服务需要登录时才填。 | Only if the mail service requires signing in. | Uniquement si le service de courriel exige une connexion. |
+| `admin.mail.settings.passwordLabel` | 密码 | Password | Mot de passe |
+| `admin.mail.settings.passwordSet` | 已设置。留空表示不修改，输入新密码会替换它。 | Set. Leave it blank to keep it; type a new one to replace it. | Défini. Laissez vide pour le conserver ; saisissez-en un nouveau pour le remplacer. |
+| `admin.mail.settings.passwordUnset` | 未设置。不需要登录的发信服务可以留空。 | Not set. Leave it blank if the mail service needs no sign-in. | Non défini. Laissez vide si le service de courriel n’exige pas de connexion. |
+| `admin.mail.settings.fromNameLabel` | 发件人名称 | Sender name | Nom de l’expéditeur |
+| `admin.mail.settings.fromNameHelper` | 收件人看到的名字，可以留空。 | The name recipients see. Optional. | Le nom vu par les destinataires. Facultatif. |
+| `admin.mail.settings.fromAddressLabel` | 发件人邮箱 | Sender address | Adresse de l’expéditeur |
+| `admin.mail.settings.fromAddressHelper` | 收件人看到的发件地址。 | The address recipients see as the sender. | L’adresse que les destinataires voient comme expéditeur. |
+| `admin.mail.settings.linkBaseLabel` | 站点地址 | Site address | Adresse du site |
+| `admin.mail.settings.linkBaseHelper` | 邮件里的链接以它开头，例如 https://example.com。只填到域名，结尾不要带路径。 | Links in emails start with it, e.g. https://example.com. The domain only, with no path after it. | Les liens des courriels commencent par elle, p. ex. https://example.com. Uniquement le domaine, sans chemin après. |
+| `admin.mail.settings.linkBasePlaceholder` | https://example.com | https://example.com | https://example.com |
+
+**新增词条：校验文案**（`admin.mail.settings.*`，三语，10 键；客户端预校验与服务端 400 按 `field` 共用）：
+
+| 键 | zh-Hans | en | fr-CA |
+|----|---------|----|-------|
+| `admin.mail.settings.errHostRequired` | 请填写 SMTP 服务器地址。 | Enter the SMTP server address. | Saisissez l’adresse du serveur SMTP. |
+| `admin.mail.settings.errHost` | SMTP 服务器只要地址，例如 smtp.example.com：不带 https://、路径或端口，各段不能用连字符开头或结尾，总长不超过 253 个字符。 | The SMTP server is an address like smtp.example.com: no https://, path or port, no part starting or ending with a hyphen, 253 characters at most. | Le serveur SMTP est une adresse comme smtp.example.com : sans https://, chemin ni port, aucun segment ne commence ni ne finit par un tiret, 253 caractères au plus. |
+| `admin.mail.settings.errPort` | 端口是 1 到 65535 之间的整数。 | The port is a whole number from 1 to 65535. | Le port est un nombre entier entre 1 et 65535. |
+| `admin.mail.settings.errSecurity` | 请选择加密方式。 | Choose an encryption method. | Choisissez un mode de chiffrement. |
+| `admin.mail.settings.errUser` | 账号最多 254 个字符，不能含换行等控制字符。 | The account can be 254 characters at most and can’t contain control characters such as line breaks. | Le compte peut faire 254 caractères au plus et ne doit contenir aucun caractère de contrôle (retour à la ligne, par exemple). |
+| `admin.mail.settings.errPasswordLength` | 密码太长了，最多 1024 个字符。 | The password is too long: 1024 characters at most. | Mot de passe trop long : 1024 caractères au plus. |
+| `admin.mail.settings.errPasswordRequired` | 服务器或账号变了，请重新输入密码。 | The server or the account changed. Enter the password again. | Le serveur ou le compte a changé. Saisissez à nouveau le mot de passe. |
+| `admin.mail.settings.errFromName` | 发件人名称最多 200 个字符，不能含换行或 `<` `>` `,` `;` `"` `'` 这些字符。 | The sender name can be 200 characters at most and can’t contain line breaks or the characters `<` `>` `,` `;` `"` `'`. | Le nom de l’expéditeur peut faire 200 caractères au plus et ne doit contenir ni retour à la ligne ni les caractères `<` `>` `,` `;` `"` `'`. |
+| `admin.mail.settings.errFromAddress` | 请填写正确的发件人邮箱。 | Enter a valid sender address. | Saisissez une adresse d’expéditeur valide. |
+| `admin.mail.settings.errLinkBase` | 请填写完整的站点地址，如 https://example.com：以 http:// 或 https:// 开头，只填到域名，结尾不要带路径。 | Enter the full site address, e.g. https://example.com: starting with http:// or https://, the domain only, no path after it. | Saisissez l’adresse complète du site, p. ex. https://example.com : commençant par http:// ou https://, uniquement le domaine, sans chemin après. |
+
+**新增词条：保存、清除与未保存改动**（`admin.mail.settings.*`，三语，6 键；保存按钮文案沿用 `admin.mail.save`，通用失败沿用 `common.actionFailed`）：
+
+| 键 | zh-Hans | en | fr-CA |
+|----|---------|----|-------|
+| `admin.mail.settings.saved` | 已保存，立即生效。可以发送一封测试邮件确认能连上。 | Saved. It takes effect immediately. Send a test email to confirm the connection works. | Enregistré. La modification est immédiate. Envoyez un courriel de test pour confirmer que la connexion fonctionne. |
+| `admin.mail.settings.errorNoKey` | 这台服务器还没有完成保存密码的准备，暂时不能保存带密码的配置。可以把密码留空先保存，或在服务器上完成配置后再试。 | This server isn’t ready to store passwords yet, so settings with a password can’t be saved. Save with the password blank for now, or finish the server setup and try again. | Ce serveur ne peut pas encore conserver de mots de passe : des paramètres avec mot de passe ne peuvent pas être enregistrés. Enregistrez sans mot de passe pour l’instant, ou terminez la configuration du serveur et réessayez. |
+| `admin.mail.settings.clearLabel` | 清除配置 | Clear settings | Effacer les paramètres |
+| `admin.mail.settings.clearConfirm` | 将删除在这里保存的发信服务配置（包括保存的密码），改用服务器的默认配置；服务器没有默认配置时，邮件会发不出去，直到重新保存。邮件模板不受影响。确定清除吗？ | This deletes the mail service settings saved here, including the saved password, and goes back to the server’s default settings. If the server has none, no email can go out until you save again. Email templates are not affected. Clear? | Les paramètres du service de courriel enregistrés ici seront supprimés, y compris le mot de passe enregistré, et les paramètres par défaut du serveur seront utilisés. Si le serveur n’en a pas, aucun courriel ne pourra partir jusqu’au prochain enregistrement. Les modèles de courriel ne sont pas concernés. Effacer ? |
+| `admin.mail.settings.cleared` | 已清除发信服务配置。 | Mail service settings cleared. | Paramètres du service de courriel effacés. |
+| `admin.mail.settings.unsavedBody` | 发信服务的配置有未保存的改动，离开将丢失这些改动。 | The mail service settings have unsaved changes; leaving will discard them. | Les paramètres du service de courriel comportent des modifications non enregistrées ; quitter les perdra. |
+
+**新增词条：未配置时缺什么**（`admin.mail.settings.*`，三语，3 键；首页邮件卡与邮件区域状态块共用——EP-MAIL-03 的三个类别名，`password` 类别不进列表、单独成句）：
+
+| 键 | zh-Hans | en | fr-CA |
+|----|---------|----|-------|
+| `admin.mail.settings.missingHost` | 服务器地址 | server address | l’adresse du serveur |
+| `admin.mail.settings.missingFrom` | 发件人 | sender | l’expéditeur |
+| `admin.mail.settings.missingLinkBase` | 站点地址 | site address | l’adresse du site |
+
+【R25 词条合计】发信服务表单 45 键（卡片头与三态 6 + 字段标签与说明 20 + 校验文案 10 + 保存 / 清除 / 未保存 6 + 缺项名称 3）。
+
 ## 6. 详情页（FX-113~121）
 
 **不适用**——本页无详情路由/详情 Card（d4 §3.3 推断规则不适用）。用户与模板详情以两种替代形态存在，如实登记：
@@ -608,10 +820,10 @@ Action 后置统一行为：成功 → `refresh()` 全量重载数据源（Admin
 
 | # | 项 | 值 |
 |---|----|----|
-| FX-122 | 路由声明 | 【R24 v2.0】后台路由组七条，均 `ProtectedRoute adminOnly` + `React.lazy`：`/admin`（总览）、`/admin/users`、`/admin/templates`、`/admin/announcements`、`/admin/mail`、`/admin/audit`、`/admin/settings`（规划：src/App.jsx 后台路由组）。`/admin` 由总览区域原地承接、不重定向（D151）；v1.x 的单路由五卡形态废止。邮件区域编辑态由查询参数 `?edit=<type>:<language>` 驱动，无独立路径 |
+| FX-122 | 路由声明 | 【R24 v2.0】后台路由组七条，均 `ProtectedRoute adminOnly` + `React.lazy`：`/admin`（总览）、`/admin/users`、`/admin/templates`、`/admin/announcements`、`/admin/mail`、`/admin/audit`、`/admin/settings`（规划：src/App.jsx 后台路由组）。`/admin` 由总览区域原地承接、不重定向（D151）；v1.x 的单路由五卡形态废止。邮件区域编辑态由查询参数 `?edit=<type>:<language>` 驱动，无独立路径。【R25 v3.0】七条路由不变（`src/App.jsx:107-122`）；`/admin` 改由卡片首页原地承接、不重定向（D206）；六个区域页的入口从左侧导航变为首页卡片，回首页走区域页顶部的「‹ 所有设置」返回链接（FX-18l / FX-18n） |
 | FX-123 | 访问守卫（两层） | ① 组件层：未登录 → `<Navigate to="/login?next=<当前后台网址>">`；已登录非 admin → `<Navigate to="/">`（ProtectedRoute.jsx:13-20，loading 期返回 null）② HTTP 层：axios 401 拦截器 `/login?next=<当前路径>` 重定向（后台七网址均非公共路径，apiClient.js:8-10,21-30） |
-| FX-124 | 入口 | ① 计时页用户菜单（仅 admin 可见，TimerControlPage.jsx:474-479）② 设置页 AppBar「管理」按钮（DebateSetting.jsx:693）③ URL 直达（任一区域网址） |
-| FX-125 | 出口 | 左导航底部「返回计时台」→ `/`（v2.0，从 AppBar 返回箭头位迁入，FX-18c）；「退出」→ logout 成功后 navigate `/login`（AdminPage.jsx:156-158 既有） |
+| FX-124 | 入口 | ① 计时页用户菜单（仅 admin 可见，TimerControlPage.jsx:474-479——现为 :543 的菜单项）② 设置页 AppBar「管理」按钮（SettingsPage.jsx:179，词条 `admin.short`）③ URL 直达（任一区域网址）。【R25 v3.0】后台内部入口：首页六张卡 → 区域页（FX-18l）、区域页「‹ 所有设置」→ 首页（FX-18n）、首页账号行 → 设置页「账号与安全」栏（FX-18m） |
+| FX-125 | 出口 | 【R25 v3.0】三个出口都先过未保存拦截：AppBar 首位「返回计时台」→ `/`（迁回 AppBar 首位，FX-18h；R24 导航底部的按钮随导航停用）；首页账号行 → `/settings/account`（FX-18m）；「退出」→ logout 成功后 navigate `/login`（既有，`AdminLayout.jsx:262-273`） |
 
 ## 8. 全局一致性（FX-126~137）
 
@@ -619,13 +831,13 @@ Action 后置统一行为：成功 → `refresh()` 全量重载数据源（Admin
 
 | 确认项 | 结论（代码事实） |
 |--------|----------------|
-| 1 模块元信息 | §1；页面类型 config、业务类型台账治理（FX-003/004） |
+| 1 模块元信息 | §1；页面类型 config、业务类型台账治理（FX-003/004）。【R25】v3.0：页面类型仍是 config（卡片首页 + 六个区域页，FX-004）；业务类型新增发信服务配置这一主数据类单实例八键管理（FX-003） |
 | 2 查询条件 | 两台账均无查询条件（FX-022/032） |
 | 3 表格列 | v1.0：§4.1/§4.2 列序与列定义；createdAt/updatedAt 不展示（§4.3）。【R20】v1.1：用户表增加「两步验证」「注册时间」两列；新增审计日志表（§4.6）。【R21】v1.2：新增公告管理卡展示区与表单（§4.7），无表格 |
 | 4 operList | §4.4；可见性为前端本地规则而非后端 operList（本节头注记）。【R20】v1.1：用户行增加「重置两步验证」。【R21】v1.2：公告卡按钮可见性两条规则——「发布公告」恒显、「保存修改/撤下」仅在公告正在展示时（`active` 且未过自动下线）；Gate 1 W-3 用户裁定（2026-12-19），同为前端本地规则。【R23】v1.3：用户行增加「重置密码」（恒显于他人行，不随邮箱/禁用状态隐藏；成功后走专用链接结果弹窗 §4.8，不触发全量 refresh） |
-| 5 表单分组 | 内联创建表单（非 Dialog）+ 独立开关卡（§5.1/5.2）；【R21】v1.2：公告编辑表单随管理卡（§4.7，四字段+动作钮，非 Dialog——与审计卡同属卡内表单形态） |
+| 5 表单分组 | 内联创建表单（非 Dialog）+ 独立开关卡（§5.1/5.2）；【R21】v1.2：公告编辑表单随管理卡（§4.7，四字段+动作钮，非 Dialog——与审计卡同属卡内表单形态）。【R25】v3.0：新增发信服务配置表单（§5.4，邮件区域第一块，卡片内一张表单；八个字段按服务端校验次序排列，保存 / 清除两钮；与模板编辑器共用一个区域级未保存守卫，FX-081） |
 | 6 详情 Card | 不适用，以深链代管编辑替代（§6） |
-| 7 页面类型覆盖 | 无 hybrid/code 覆盖（FX-004）。【R24】v2.0：页面类型仍是 config（左导航 + 区域页）；区域归属表见 §4.0；邮件区域含列表/编辑两态由查询参数驱动（FX-004 注） |
+| 7 页面类型覆盖 | 无 hybrid/code 覆盖（FX-004）。【R24】v2.0：页面类型仍是 config（左导航 + 区域页）；区域归属表见 §4.0；邮件区域含列表/编辑两态由查询参数驱动（FX-004 注）。【R25】v3.0：页面类型仍是 config；骨架见 §4.0 FX-18h~18r；邮件区域四块（配置表单 / 状态 / 模板 / 编辑视图） |
 
 ### 8.1~8.12 一致性项
 
@@ -637,12 +849,12 @@ Action 后置统一行为：成功 → `refresh()` 全量重载数据源（Admin
 | FX-129 | 暗色模式 | AppBar color 随 darkMode 切换（darkMode 时 paper 底+primary 文字，AdminPage.jsx:129-139）；toggleDarkMode 全局（useColorMode） |
 | FX-130 | 语言切换 | AppBar 内 LanguageSwitcher（AdminPage.jsx:150，三语 EP-I18N-01） |
 | FX-131 | 会话与安全 | 退出即销毁会话并跳登录页；被治理用户的会话失效由服务端保证（A3/A4 destroyUserSessions，api-D-01-admin.md DA-2）——前端无本地角色缓存残留问题（AuthContext 每次挂载 /me 重取，AuthContext.jsx:55-67）。【R20】v1.1：管理员自己的会话若仍有待办步骤，进入 `/admin` 会被重定向到引导页（S-01-account PageSpec FX-126），服务端对未放行的接口同样返回 403（api-S-01-auth.md v1.1 §3.5） |
-| FX-132 | 无障碍 | 返回箭头/暗色切换带 Tooltip 与 aria-label（AdminPage.jsx:142-146,151-155）；注册开关 e2e 断言 role="switch"（registration-toggle.e2e.js:59-60） |
-| FX-133 | 响应式 | 创建表单 xs 纵排 / md 横排（AdminPage.jsx:175-176）；Container maxWidth lg |
+| FX-132 | 无障碍 | 返回箭头/暗色切换带 Tooltip 与 aria-label（AdminPage.jsx:142-146,151-155）；注册开关 e2e 断言 role="switch"（registration-toggle.e2e.js:59-60）。【R25】v3.0：整卡链接有 2px primary 焦点环（FX-18l）；返回链接与账号行各有读屏名称（FX-18n / FX-18m）；状态只给图标上色、不给小字上色（FX-18r） |
+| FX-133 | 响应式 | 创建表单 xs 纵排 / md 横排（AdminPage.jsx:175-176）；Container maxWidth lg。【R25】v3.0：首页卡片网格 <900 单列 / 900~1199 两列 / ≥1200 三列（FX-18i）；发信服务表单 <600px 单列（FX-070）；窄屏 AppBar 单行照旧（FX-18f） |
 | FX-134 | 离线 | OfflineBanner 全局挂载（App.jsx:23，P-03）；管理操作离线时经 toServiceError 报网络错误消息 |
 | FX-135 | 跳转安全 | 打开大屏 `window.open(..., 'noopener,noreferrer')` + `opened.opener = null` 双保险（AdminPage.jsx:322-329） |
 | FX-136 | XSS/注入面 | 模板名/用户名仅作 React 文本节点渲染（无 dangerouslySetInnerHTML）与 encodeURIComponent 拼接（AdminPage.jsx:312-313） |
-| FX-137 | 与 API 文档一致性 | v1.0：§2 十三项 Action 与 api-D-01-admin.md A1~A6、api-D-02-settings.md S1/S2、api-S-03-gallery.md GAL-UNPUBLISH、api-S-01-auth.md LOGOUT 一一对应，无未归档接口调用（adminService.js 全量 8 函数 + GalleryService.unpublish 均已对读）。【R20】v1.1：另增三项 Action，对应 api-S-01-auth.md v1.1 TOTP-STATUS、api-D-01-admin.md v1.1 A7、api-P-04-audit.md AUDIT-LIST。【R21】v1.2：另增四项 Action，对应 api-P-05-announcement.md v1.0 ANN-DETAIL / ANN-PUBLISH / ANN-UPDATE / ANN-WITHDRAW |
+| FX-137 | 与 API 文档一致性 | v1.0：§2 十三项 Action 与 api-D-01-admin.md A1~A6、api-D-02-settings.md S1/S2、api-S-03-gallery.md GAL-UNPUBLISH、api-S-01-auth.md LOGOUT 一一对应，无未归档接口调用（adminService.js 全量 8 函数 + GalleryService.unpublish 均已对读）。【R20】v1.1：另增三项 Action，对应 api-S-01-auth.md v1.1 TOTP-STATUS、api-D-01-admin.md v1.1 A7、api-P-04-audit.md AUDIT-LIST。【R21】v1.2：另增四项 Action，对应 api-P-05-announcement.md v1.0 ANN-DETAIL / ANN-PUBLISH / ANN-UPDATE / ANN-WITHDRAW。【R25】v3.0：另增三项 Action，对应 api-P-06-mail.md v1.2 MAIL-SET-CURRENT / MAIL-SET-SAVE / MAIL-SET-CLEAR（邮件区域共七 Action）；首页的数据读取仍是 A10（v1.4 的 `mail` 状态对象与 `templateCount` / `publicTemplateCount` 在 §4.9 消费）；状态块改读 MAIL-SET-CURRENT，不读 MAIL-TPL-CURRENT 响应里的 `mail`（D211） |
 
 ### 8.13 已知现状缺口（逆向归档如实登记，非设计新增）
 
@@ -653,6 +865,58 @@ Action 后置统一行为：成功 → `refresh()` 全量重载数据源（Admin
 | G3 | 注册开关无来源/审计展示 | S1 返回的 source/updatedAt/updatedBy 未呈现（§4.3 注记） | 关闭：显示最后修改人与时间，以及「尚未在后台设置」的说明（FX-067）；每次变更另入审计日志 | —（R23 未涉及） |
 | G4 | 台账无加载态与空态文案 | §4.5 | 部分关闭：审计日志卡有三态；用户与模板台账仍无 | —（R23 未涉及） |
 
+### 8.14【R25 v3.0】旧后台结构的端到端测试逐文件调整清单（设计稿，待代码阶段执行）
+
+依据：`e2e/` 目录现有 16 个文件（15 份规格 + `mocks.js`）与 `src/components/admin/`、`src/utils/` 下的相关单测。行号为本设计会话实读（2026-12-21 复核）；代码阶段改动后行号会漂移，以「现状」栏的引文定位。这些规格对旧后台结构的依赖有四处：左侧导航（`role="navigation"` 与汉堡按钮）、`/admin` 是总览、邮件区域读登录态 `mailReady` 与「通道未启用」横幅、`page.locator('form')` 假设邮件区域只有一个表单。规格里界面语言都固定为英文，下面的断言文案取自 §4.9 / §4.10 / §5.4 词条表的 en 列。
+
+**现有文件（16 个）**：
+
+| 文件 | 性质 | 现状（实读行号） | v3.0 调整 |
+|------|------|------------------|-----------|
+| `e2e/admin-areas.e2e.js`（246 行） | 重写 | 头注 :15-26（七区域、左侧导航、`/admin` 是总览、<900px 抽屉）；`AREAS` :28-36 七项含 `{ path: '/admin', name: 'Overview' }`（:29）；`nav()` :38 取 `role="navigation"`「Administration」；`openAdmin({ mailReady })` :40-52，`mailReady` 经 `**/api/auth/status`（:46-50）；用例「navigation reaches all seven areas」:54-72（h1「Overview」:59、`aria-current` :60 / :66、「Back to timer」:70-71）；用例「overview reads line by line」:74-129；用例「each area pulls only its own data」:131-161（经导航点「Site settings」:154、「Users」:158）；用例「plain user is sent away」:163-171（`expect(nav(page)).toHaveCount(0)` :169）；手机抽屉用例 :173-194（「Open navigation menu」:181、焦点回汉堡 :192）；邮件两例 :196-245（横幅文案 :199-201、「Email channel」:202、「Not enabled」:203、部署说明 :204、`mailReady: true` :215、「Enabled」:222、`page.locator('form')` :230） | 文件名不变，只管「外壳」：① `AREAS` 去掉 `/admin` 一项，删 `nav()`，头注改为卡片首页 + 六个区域页；② 用例 1 改为「首页 + 六个区域」——`/admin` 的 h1 是 `All settings`（FX-18n），AppBar 的「Administration」不再是标题；六张卡各是一枚名称以区域名开头的链接（FX-18l）；逐张点卡 → 网址、区域 h1、「‹ All settings」链接（可达名称 `Back to all settings`）是内容区第一个可聚焦元素；回到首页后焦点落在刚离开的那张卡（FX-18o）；删 `aria-current` 断言（没有常驻导航）；:70-71 的「Back to timer」保留——它现在是 AppBar 首位的图标按钮，可达名称不变（FX-18h）；③ 用例 2（总览逐行读数）迁到新增的 `admin-home.e2e.js`；④ 用例 3 改为直接 `goto` 区域网址，断言只请求该区域自己的接口（站点设置 → `['registration']`、用户 → `['users']`；区域页不读 A10）；⑤ 用例 4 的 :169 改为断言后台外壳没有渲染（h1 为区域名或 `All settings` 的都是 0）；⑥ 手机用例改为 375 宽下 AppBar 单行、「Back to timer」可见、六张卡单列（各卡左缘与宽度相同）、区域内「‹ All settings」可见；删汉堡、抽屉、焦点回汉堡的断言；⑦ 邮件两例：删横幅（:199-201、:221）与部署说明（:204）的断言（词条停用）；「Email channel」改断言「Mail service」（`admin.mail.settings.title`）；「Not enabled」:203 与「Enabled」:222 沿用；状态来源从 STATUS 换成 `**/api/admin/mail-settings/current` 的 mock（`mailSettingsCurrent({ configured: true, source: 'admin' })`），`openAdmin` 的 `mailReady` 选项随之换名；:230 的 `page.locator('form')` 改为从收件地址框找所属表单（`page.getByLabel('Recipient address').locator('xpath=ancestor::form')`）——v3.0 邮件区域有两个表单，裸 `form` 会命中两个；⑧ 已启用一例末尾补 503 一段：`MAIL_TEST_NOT_CONFIGURED` → 块内提示 `The mail service isn’t set up yet. Save the settings above first.`，随后 `mail-settings/current` 被重读、状态行回到「Not enabled」（§4.10 测试发送表单行） |
+| `e2e/mocks.js`（574 行） | 小改 + 新增 | `overviewSummary()` :331-351 的 `mailReady: false`（:339），没有 `templateCount` / `publicTemplateCount`；`mailTemplatesCurrent({ mailReady })` :410-418 返回 `data.mailReady`（:417）；`mockBaseApi` 的后台默认路由 :553-566 里没有 `mail-settings/current`；`authStatus({ mailReady })` :14-19 | ① `overviewSummary`：`mailReady: false` 换成 `mail: { configured: false, source: 'env', userVisible: false, missing: ['host', 'from', 'link_base'] }`，补 `templateCount: 24`、`publicTemplateCount: 6`（A10 v1.4）；头注 :326-330 不再提横幅；② `mailTemplatesCurrent`：形参与返回改成 `mail` 状态对象（MAIL-TPL-CURRENT v1.2 去掉 `mailReady`、增 `mail`——api-P-06-mail.md v1.2 D197）；③ 新增 `mailSettingsCurrent(overrides)`（§4.4.9 读取视图；默认 = 未配置：`configured: false`、`source: 'env'`、`missing: ['host', 'from', 'link_base']`、`hasPassword: false`、`settings` 里除 `port: 587` 与 `security: 'starttls'` 外都是空串）、`mailSettingsSaved()`（`source: 'admin'`、`configured: true`、`updatedAt` / `updatedBy: 'boss'` 有值）、`mailSettingsCleared()`（回到 `env`）与三个错误样例——`MAIL_SETTINGS_FIELD_ERROR(field, message)`（`{ status: 400, json: { success: false, message, field } }`，`field` 在包络顶层，api-P-06-mail.md v1.2 §3.1 响应包络行）、`MAIL_SETTINGS_NO_KEY`（400，无 `field`）、`MAIL_TEST_NOT_CONFIGURED`（503，message `Email features are not available on this server`）；④ `mockBaseApi` 在 :565-566 旁加 `**/api/admin/mail-settings/current` 的默认应答（`mailSettingsCurrent()`），口径同 :553-555 的注释；⑤ `authStatus({ mailReady })` 不动——STATUS 的 `mailReady` 是第二级判定，用户侧规格（registration-email :30 / :34 / :108、password-recovery :39 / :152）继续用 |
+| `e2e/mail-templates.e2e.js`（260 行） | 小改 | 头注 :25-26「The channel is off in every test」；`openMailArea` :29-39 的 STATUS 路由 :35-37；未保存用例 :208-240 经导航点「Overview」:213-214 触发守卫；读取失败用例 :242-259 只让 MAIL-TPL-CURRENT 失败 | ① :213-214 改为点「‹ All settings」（`getByRole('link', { name: 'Back to all settings' })`），:215-220 的断言不变（FX-42i，守卫合并为区域级——FX-081）；② :35-37 的 STATUS 路由可删（编辑与发信服务是否启用无关，状态块也不读 STATUS），头注 :25-26 同步；③ :242-259 不变；④ 发信服务表单自己的用例在新增的 `mail-settings.e2e.js` |
+| `e2e/account-admin.e2e.js`（730 行） | 只改注释 + 删一个无人调用的分支 | 头注 :21-23 写「/admin: the two-step and "Registered" columns…」；注释 :52-55「the AppBar title names that area」；`AREA_TITLES` :56-60；`openAdmin` :77 的 `area === 'overview' ? '/admin' : …`；:78 断言 h1 | 断言不改（v3.0 区域标题仍是页面唯一的 h1，FX-18h / FX-18n）；注释 :52-55 与头注 :21-23 改为「区域页的 h1 是区域名、AppBar 标题固定」，头注里的 `/admin` 改 `/admin/users`；删 :77 的 `overview` 分支（无人调用；v3.0 下 `/admin` 的 h1 是 `All settings`，留着会失效） |
+| `e2e/announcements.e2e.js`（332 行） | 只改注释 | `gotoAnnouncementArea` :46-51，:50 断言 h1「Announcements」；注释 :48-49「The AppBar title names the current area…」 | 断言不改；注释 :48-49 改为「区域页的 h1 是区域名」 |
+| `e2e/registration-toggle.e2e.js`（119 行） | 不改 | :54-55 `goto('/admin/settings')` + h1「Site settings」；:100 / :115 是登录页的 h1 | 外壳变了，标题与开关的断言都不受影响 |
+| `e2e/security.e2e.js`（834 行） | 小改 | `gatedAdmin` :608-612 为「过门控之后」预置 users / configurations / registration 三条路由；:660-663 落到 `/admin` 后断言 `12 in total`，注释 :660-661 写「read-only overview area since R24」 | :662-663 不改（v3.0 下 `12 in total` 是用户卡的状态行）；注释改为「卡片首页」；:609-612 三条路由可删（首页只读 A10，`mockBaseApi` :560-561 已有默认应答），留着也不影响断言 |
+| `e2e/password-recovery.e2e.js`（527 行） | 不改 | 两条 admin 用例 :475-526 直接 `goto('/admin/users')`（:477、:498），断言都在用户表与弹窗上 | 无 |
+| `e2e/admin-deeplink.e2e.js`（102 行） | 不改 | 三个用例 :80 / :87 / :96 都落在 `/settings…` | 无 |
+| `e2e/settings-tabs.e2e.js`（137 行） | 不改 | :102 / :121 / :133 的「Back to timer」是设置页自己的按钮（`SettingsPage.jsx:153-160`）；:115 点「Admin」只断言未保存确认框 | 无 |
+| `registration-email` / `timer-control` / `display` / `fonts` / `gallery` / `records`（六份规格） | 不改 | 不进后台网址（六份文件里没有 `admin` 字样） | 无 |
+
+**新增两份规格**：
+
+- `e2e/admin-home.e2e.js`（承接 `admin-areas.e2e.js` 的总览读数用例）：
+  - 六张卡的读数（A10 mock 自定）：用户 `12 in total` + `2 new in the last 7 days`；赛制模板 `24 templates` + `6 of them public in the gallery`，`templateCount: 1` 时取 `_one` 键（`1 template`）；公告正文 + `Published …` + `Important`，`announcement: null` 时只有 `No announcement at the moment`、没有时间行；邮件的状态行四选一各一例（`Mail service on, using the settings saved here` / `Mail service on, using the server’s default settings` / `Mail service off, still missing server address, sender, site address` / `Mail service off: the saved password can no longer be used`），补充行以「Email features aren’t available to users yet」开头；审计 `128 entries` + `Latest: …`，`recentAudit.items` 为空时「最近动态」下只有 `No entries yet.`；站点设置：`source: 'admin'`、`registrationOpen: true` → `Registration open` + `Set by boss at …2026`（取自现用例 :76-79 的 mock）；mocks 默认（`source: 'env'`、`registrationOpen: false`）→ `Registration closed` + `Not set here yet. Server default: Closed`；`source: 'env'`、`registrationOpen: true` → `Registration open` + `Not set here yet. Server default: Open`。
+  - 账号行：`boss` + `Two-step verification on`（`selfTotp.enabled: false` → `Two-step verification off`），可达名称 `Account and security for boss`，点它去 `/settings/account`（FX-18m）。
+  - 最近动态：`Recent activity`、`Signed in`、`boss → —`、`carol → carol`、`View all` 去审计日志；「Quick links」不再出现，名称以「Users」开头的链接恰好 1 个（没有重复入口）。
+  - 只请求 A10：进入首页只发 `overview/summary` 一个后台请求（FX-18k）。
+  - 加载与失败：A10 回 500 → `Couldn’t load` + `Try again`，恢复后六张卡出现（FX-40a / FX-18q）。
+  - 键盘与焦点：Tab 顺序 AppBar → 账号行 → 六张卡 → `View all`；卡上 Enter 与空格都能进入（FX-18o）。
+- `e2e/mail-settings.e2e.js`（§5.4）：
+  - 三态与预填：未配置（`configured: false`、`missing: ['host', 'from', 'link_base']`）→ 头行 `The mail service isn’t set up yet, so no email can go out. Fill this in and save to turn it on.`，八格按 `settings` 预填，密码框空、下方 `Not set. Leave it blank if the mail service needs no sign-in.`，没有「Clear settings」按钮；已配置（后台）→ `Now using the settings saved here by boss at …2026.`，密码下方 `Set. Leave it blank to keep it…`，「Clear settings」出现；服务器默认配置齐备 → `Now using the server’s default settings. Saving here replaces them.`；服务器默认配置不全 → `sourceEnvPartial` 的文案，已有的值照样预填。
+  - 密码框：`type="password"`、`autocomplete="new-password"`，加载后恒空，页面上不出现任何已保存密码的字样（FX-074）。
+  - 预校验：未配置态下不改任何格直接点「Save」→ SMTP 服务器、发件人邮箱、站点地址三格下同时出现红字，焦点在第一个出错字段（SMTP 服务器），没有发出请求；逐格各一例——服务器地址填 `https://smtp.example.com`、端口 `70000`、发件人邮箱 `a@b`、站点地址 `example.com`、账号 255 个字符、发件人名称 `a,b`、密码 1025 个字符（FX-075）。
+  - 提交体：封闭八键；`port` 是数字；非密码各格去掉首尾空白；密码不去空白（填 ` pw ` 提交 `' pw '`）；服务器地址不转小写（规范化在服务端）（FX-072 / FX-074）。
+  - 字段级 400：`MAIL_SETTINGS_FIELD_ERROR('linkBase', 'Invalid site address')` → 红字落在站点地址下（`Enter the full site address, e.g. https://example.com: …`），焦点移过去，八个输入（含密码框）都保留，状态块不变（FX-078 ①）。
+  - 整份被拒：`MAIL_SETTINGS_NO_KEY` → 按钮上方 `This server isn’t ready to store passwords yet…`，焦点移到提示条，输入保留（FX-078 ② / FX-082）。
+  - 保存成功：`mailSettingsSaved()` → 成功条 `Saved. It takes effect immediately…`，块二变成「Enabled」+「Using the settings saved here」，测试发送表单出现，密码框清空并显示 `Set.`，焦点留在「Save」上（FX-077 / FX-082）。
+  - 交叉规则：已配置（后台）态下改服务器地址、密码留空 → 预校验 `The server or the account changed. Enter the password again.`，不发请求；只改发件人名称、服务器地址与账号都没改、密码留空 → 发出请求且 `password: ''`（FX-075）。
+  - 清除：点「Clear settings」→ 确认框（标题 `Please confirm`、正文 `This deletes the mail service settings saved here…`、确认钮 `Clear settings`）→ 请求 `mail-settings/clear` → 回到未配置或服务器默认配置，「Clear settings」消失，提示 `Mail service settings cleared.`；表单有未保存改动时先问丢弃改动；对「本来就没有后台记录」的 200 响应照常回填（FX-079）。
+  - 未保存拦截：任一格改动后点「‹ All settings」或「Back to timer」→ 确认框「Unsaved changes」+ `The mail service settings have unsaved changes; leaving will discard them.`，留在本页时改动还在，离开后丢弃；模板编辑器与表单同时有改动时先后各问一次（FX-081）。
+  - 读取失败：`mail-settings/current` 回 500 → 块一 `Couldn’t load` + `Try again`、块二不渲染，模板块照常；重试后恢复（FX-080 / §4.10 加载与失败）。
+  - 「Save」的可用条件：服务器默认配置态下不改任何格也能点（把默认配置搬进后台）；读取失败时不能点（FX-076）。
+
+**相关单测**：
+
+| 单测 | 现状（实读行号） | v3.0 调整 |
+|------|------------------|-----------|
+| `src/components/admin/navItems.test.js` | :4-5 断言七个区域、网址与词条键；:20-27 `activeAdminNavIndex`（:27「lands on the overview for /admin and for anything unmatched」） | 改写为卡片清单的测试（随实现改名 `homeCards.test.js`）：六张卡的顺序、网址、词条键、图标；`activeAdminNavIndex` 的两条用例删除（`navItems.js:20` 的函数停用） |
+| `src/utils/overview.test.js` | :8 `truncateOverviewAnnouncement (admin-page §4.9 FX-40b)`；:28 `overviewParticipants (admin-page §4.9 FX-40c)` | 两个函数的用例不变；:28 描述里的编号随 v3.0 改为 FX-40e（FX-40c 在 v3.0 是邮件卡的状态行）；补摘要取数的纯函数用例——`_one` 复数分支、邮件卡四选一与 `missing` 的映射和连接符（中「、」、英法「, 」）、`newUsers7d` 为 0 与 `recentAudit.items` 为空时不出补充行 |
+| `src/utils/auditView.test.js` | :14「lists the thirty-one server event types exactly once each」；:24「keeps the eight groups in display order」；:119-126 `detailValueKind` | :14 改为三十三；补两条新事件落在邮件组、`security` 详情按 SP-14 的标签显示（`detailValueKind` 新增一类，`auditView.js:113`）、`hasPassword` 按是 / 否显示 |
+| `src/utils/mailSettings.test.js` | （无此文件） | 新增：FX-075 预校验规则逐条、提交体组装（去空白 / 不去空白 / `port` 转数字）、`missing` 列表映射——与 `mailTemplates.test.js` 同一做法 |
+
 ## 9. 文档版本与变更记录（FX-138~141）
 
 **版本号规则**：`vMAJOR.MINOR`；页面结构/Action 集不兼容变更升 MAJOR。
@@ -660,6 +924,8 @@ Action 后置统一行为：成功 → `refresh()` 全量重载数据源（Admin
 
 | 版本 | 日期 | 变更类型 | 变更说明 |
 |------|------|---------|---------|
+| v3.0 | 2026-12-21 | copy_changed | 【Gate 1 第 1 轮 W-6 修订（就地，版本号不变）】`admin.mail.settings.errorNoKey` 三语去掉「按部署说明 / deployment guide / guide de déploiement」字样，改为与 R25 说明 §1.4 ⑩ 线框一致的「在服务器上完成配置后再试」（en: finish the server setup and try again；fr: terminez la configuration du serveur et réessayez）；该句指服务器主密钥 `TOTP_SECRET_KEY` 的准备，不是发信服务配置（理由注记见 R25 说明 §6）。词条键名与计数不变（`admin.mail.settings.*` 仍 45 键、合计仍 78 键） |
+| v3.0 | 2026-12-21 | structural / action_added / field_added / copy_changed | 【R25】管理后台重设计——卡片首页（WinUI3 设置式）与网页后台配置发信服务（设计稿、未实现；设计方案 R25-后台重设计与发信服务设计说明.md v0.1，用户裁定 D164~D169、设计决策 D206~D219）：①§4.0 改写为「AppBar + 卡片首页 + 六个区域页」两级（FX-18h~18r）——首页六张卡（图标 + 区域名 + 状态行 + 补充行 + 箭头，整卡是一枚链接；网格 <900 单列 / 900~1199 两列 / ≥1200 三列）、区域页顶部「‹ 所有设置」返回 + 区域 h1、后台内嵌套主题（圆角 8、卡片无阴影 + 1px 描边）；R24 的左侧导航、选中态、手机抽屉与汉堡（FX-18a~18e）停用，六个区域网址不变、`/admin` 原地变首页（D206）；②§4.9 改写为卡片首页：A10 v1.4 一次聚合喂六张卡（数据与字段逐卡列明），v2.0 总览的五行拆进卡片与账号行、「最近动态」留在网格下方、「常用入口」取消（D207 / D208 / D172）；③§4.10 邮件区域改为四块——发信服务配置表单（新增）/ 发信服务状态（改读 MAIL-SET-CURRENT，与表单共用同一读取视图，保存与清除的响应直接回填，D211）/ 邮件模板 / 找回密码说明；两段「部署说明」提示停用（D166）；④新增 §5.4 发信服务配置表单（FX-070~084：三态头行、八字段与预填、密码恒空且「已设置、不回显」、客户端预校验与服务端字段级 400 共用一套文案、保存即生效并联动状态块与测试发送、清除带确认、区域级未保存守卫、焦点规则）；⑤§2 新增三项 Action（getMailSettings / saveMailSettings / clearMailSettings → api-P-06-mail.md v1.2 MAIL-SET-CURRENT / SAVE / CLEAR）；⑥§3 字典：EP-IDENT-04 复用、EP-MAIL-02（SP-14 标签定稿，select-pool v1.8）/ EP-MAIL-03、EP-AUDIT-01 扩至 **33** 值——§4.6 事件类型筛选 33 个选项、详情列新增五个键名；⑦§4.11 FX-42i / 42j 随骨架改：离开方式的守卫合并为区域级、编辑与发信服务是否启用无关；⑧§7 三个出口（返回计时台 / 账号行 / 退出）都先过未保存拦截（FX-125）；⑨新增 §8.14 旧后台结构的端到端测试逐文件调整清单（现有 16 个文件逐个处置 + 新增两份 e2e + 四份单测）。三语词条：新增 **78 键**（`admin.home.*` 18、`admin.mail.settings.*` 45、邮件状态与测试 8、审计 7），停用 **9 键**（`admin.nav.overview`、`admin.nav.openMenu`、`admin.overview.registration`、`admin.overview.currentAnnouncement`、`admin.overview.selfNote`、`admin.overview.quickLinks`、`admin.mail.channel`、`admin.mail.channelOffBanner`、`admin.mail.channelOffHint`）——净增 69 键。既有接口契约零变更（本册只消费 D3 已成文的 A10 v1.4 与 MAIL-SET 三端点；P-06 API v1.2 §4.4.12 加就地注，版本号不变） |
 | v2.1 | 2026-12-20 | field_added / copy_changed | 【Gate2 走查 W-3~W-6 回写，负责人裁定四条，就地修订】①词条表补登代码阶段实现的 4 键：`admin.mail.save`（保存/Save/Enregistrer）、`admin.mail.reset`（恢复默认/Restore default/Rétablir par défaut）、`admin.mail.previewTab`（预览/Preview/Aperçu）、`admin.mail.sourceTab`（源码/Source/Source）——FX-42f 保存按钮、FX-42h 恢复默认按钮、FX-42d <900px「预览/源码」切换（MailArea.jsx 使用，三语逐字取自 src/locales 现值）；admin.mail.* 合计随之**原记 33、实测 38**（26 列表态+编辑态 + 测试发送 7 + 代码阶段补记 channel 1 + 本次补登 4），admin.overview.* **原记 6、实测 10**（设计 6 + 代码阶段补 4，§4.9 补记注同步）；②§4.11 补一句：进入编辑视图时区域内其余两块（通道状态、找回密码说明）照常显示，作为区域上下文（W-4 裁定保留现状）；③§4.9 补宽度口径：外层内容容器 1200、总览读数栏内层 720（W-5 裁定保持 720 不改回 1200）；④§4.0 FX-18f 补窄屏顶栏形态：后台 AppBar 保持单行、设置页顶栏折两行系有意保留（W-6 裁定，设置页一侧见 S-01-account §5.0）。接口契约零变更 |
 | v2.0 | 2026-12-19 | structural / action_added / field_added / copy_changed | 【R24】后台分区重构（待代码阶段实现；设计方案 R24-分区与邮件设计说明.md §1，决策 D150~D155）：①单页五卡拆为七区域七网址（`/admin` 总览、users、templates、announcements、mail、audit、settings）——卡片内容原样搬迁、功能不变，区域归属表见 §4.0，各区域只拉自己要的数据；②新增 §4.0 骨架节（左导航 220px ≥900px 常驻/<900px 抽屉 + 汉堡、选中态 3px 短条、导航七项三语 `admin.nav.*`、键盘与焦点规则 FX-18e、旧链接 `/admin` 原地变总览）；③新增 §4.9 总览区域（A10 只读聚合：五状态行 + 最近动态 + 常用入口；不做 KPI 卡阵列——设计方案自查 §1.6-1；词条 admin.overview.* 6 键）；④新增 §4.10 邮件区域三块（通道状态/邮件模板六行列表/找回密码说明；通道未启用横幅不挡操作；词条 admin.mail.* 列表态部分）；⑤新增 §4.11 邮件模板编辑视图（`?edit=<type>:<language>` 查询参数驱动；主题/源码/沙箱预览/占位符提示/缺 {{link}} 与净化移除提示/保存/恢复默认/未保存拦截/未启用可编辑——FX-42a~42k；词条 admin.mail.* 编辑态部分）；⑥用户表「邮箱」列扩为「邮箱状态」（FX-025a：emailStatus 三态 + emailPendingMasked 脱敏候选——修订 R23 D99）；⑦§7 路由表改七条（`/admin` 原地变总览）；⑧`refresh()` 按区域拆分（各区域只拉自己要的数据）。新增三语词条：admin.nav.* 8 键、admin.overview.* 6 键、admin.mail.* **33 键**（列表态 11 + 编辑态 15 + 【追加】测试发送 7 = addressLabel/send/sending/success/failed/tooMany/hint——Gate 1 W-2 按实测更正原记 24、W-5 补 hint 原记 6）、审计词条 **4 键**（【R24】mail_template_updated/mail_template_reset/eventGroup.mail——§4.8 审计词条表追加；【R24 追加】mail_test_sent 发送测试邮件——Gate 1 第 3 轮 W-4 补行，三语与 enum-pool v1.6 §3.7 一致；§4.6 筛选 31 个选项随 SP-12 v1.6） |
 | v2.0 | 2026-12-20 | action_added / field_added / copy_changed | 【R24 追加需求 D160~D163】邮件区域「发送测试邮件」（就地修订，负责人追加覆盖原「不做」默认；追加需求说明 R24-追加-发送测试邮件.md v1.0）：①「不做发送测试邮件」旧默认的改写落点为 P-06 API §1.2 与 P-06 PRD §3.2 及 AA/FL——本册无独立边界节（原记「§1.2 边界」系笔误，Gate 1 第 3 轮 I-8 纠正），本册以 §4.10 表单行落实；②§2 新增 Action sendTestMail（POST /api/admin/mail/test，P-06 MAIL-TEST v1.1——同步等 SMTP 结果、per-账号 5/h 限流、投递失败 200 `sent:false`+`reason` 脱敏可读原因、审计 `mail_test_sent` 由服务端写入）；③§4.10 块一增测试发送表单（收件地址输入框+按钮+发送中/成功/失败三态；未启用时不渲染表单）；④新增词条 admin.mail.test.* **7 键**（addressLabel/send/sending/success/failed/tooMany/hint——Gate 1 第 3 轮 W-5 补 hint 原记 6）+ §4.8 审计词条表补 `audit.event.mail_test_sent` 三语行（W-4）+ 复用 `auth.emailFormatError`——本册三语词条合计 **51 键**（admin.mail 33=列表 11+编辑 15+测试发送 7、审计词条 4，Gate 1 第 3 轮 W-4/W-5 按实测更正，与 R24 D159/INDEX 一致）。16 个既有 Action 与既有三端点契约零变更 |
@@ -677,9 +943,9 @@ Action 后置统一行为：成功 → `refresh()` 全量重载数据源（Admin
 
 | # | 项 | 结果 |
 |---|----|------|
-| M1 | 九章节结构完整（🔒 1/2/3/7/8/9 章全存在；4/5 章实设；6 章裁剪标注） | ✅ v1.1 新增 4.6 节；v1.2 新增 4.7 节；v1.3 新增 4.8 节；v2.0 新增 4.0/4.9/4.10/4.11 节，其余章节编号未变 |
-| M2 | 每个 Action 有接口编码对应且 API 编码在对应 API 文档中存在 | ✅ v1.0 十三项 Action 对读 A1~A6/S1/S2/GAL-UNPUBLISH/LOGOUT；【R20】新增三项对读 TOTP-STATUS、A7、AUDIT-LIST；【R21】新增四项对读 api-P-05-announcement.md v1.0 的 ANN-DETAIL/ANN-PUBLISH/ANN-UPDATE/ANN-WITHDRAW；【R23】issuePasswordResetLink 对读 api-D-01-admin.md v1.2 A8；【R24】总览对读 api-D-01-admin.md v1.3 A10、邮件区域三 Action 对读 api-P-06-mail.md v1.1 MAIL-TPL-CURRENT/SAVE/RESET，【R24 追加】sendTestMail 对读同册 v1.1 MAIL-TEST（邮件区域共四 Action） |
-| M3 | 字典 Key 均在 enum-pool.md 有定义 | ✅ EP-IDENT-01/02/03、EP-CONFIG-07；【R20】EP-AUDIT-01/02、EP-IDENT-06；【R21】EP-ANN-01/02（enum-pool.md §3.8）、EP-AUDIT-01 扩值（§3.7）；【R23】EP-AUDIT-01 扩至 28 值、EP-IDENT-10（enum-pool.md v1.4）；【R24】EP-IDENT-12（v1.5 §3.1）、EP-MAIL-01（v1.5 §3.9）、EP-AUDIT-01 扩至 30 值、【R24 追加】再扩至 **31** 值（mail_test_sent，v1.6 §3.7） |
-| M4 | 占位符残留 | ✅ 无（`{{…}}` 是 i18n 插值占位） |
-| M5 | 变更记录含本次更新行 | ✅ §9 v1.3 行；v1.4 行（【R21-W3】）；v2.0 行（【R24】） |
-| FX 抽核 | FX-023/FX-034/FX-055/FX-063/FX-123 逐条对照 AdminPage.jsx/ProtectedRoute.jsx 行号（v1.0）；【R20】FX-025、FX-067、§4.4 重置按钮、§4.6 逐条对照 api-D-01-admin.md v1.1、api-D-02-settings.md v1.1、api-P-04-audit.md；【R21】§4.7 校验规则逐条对照 api-P-05-announcement.md §4.4.2（500 字符、http(s)、级别、未来时刻）与 PRD §5.5 一致；【R21-G1 修订】§4.7 按钮可见性两条规则（W-3 用户裁定「发布始终可见」）与时间行按段拼接（W-4）经用户裁定复核，接口语义不变（ANN-UPDATE 对已撤下仍 409）；【R23】§4.8 与 api-D-01-admin.md v1.2 A8 逐条对读（body `{userId}`、400/404 分支、`resetLink`/`expiresIn` 响应、签发不销毁会话不触发 refresh）、邮箱列与 A1 的 `emailMasked`/`email` 子文档语义（S-01 API v1.2 §4.1）一致、审计五新词条与 enum-pool v1.4 §3.7 追加顺序一致 | ✅ 引用行号均经归档会话 Read 核实；【R21】【R23】校验口径经与 API 文档对读核实 |
+| M1 | 九章节结构完整（🔒 1/2/3/7/8/9 章全存在；4/5 章实设；6 章裁剪标注） | ✅ v1.1 新增 4.6 节；v1.2 新增 4.7 节；v1.3 新增 4.8 节；v2.0 新增 4.0/4.9/4.10/4.11 节；v3.0 新增 5.4 / 8.14 节并改写 4.0 / 4.9 / 4.10，其余章节编号未变 |
+| M2 | 每个 Action 有接口编码对应且 API 编码在对应 API 文档中存在 | ✅ v1.0 十三项 Action 对读 A1~A6/S1/S2/GAL-UNPUBLISH/LOGOUT；【R20】新增三项对读 TOTP-STATUS、A7、AUDIT-LIST；【R21】新增四项对读 api-P-05-announcement.md v1.0 的 ANN-DETAIL/ANN-PUBLISH/ANN-UPDATE/ANN-WITHDRAW；【R23】issuePasswordResetLink 对读 api-D-01-admin.md v1.2 A8；【R24】总览对读 api-D-01-admin.md v1.3 A10、邮件区域三 Action 对读 api-P-06-mail.md v1.1 MAIL-TPL-CURRENT/SAVE/RESET，【R24 追加】sendTestMail 对读同册 v1.1 MAIL-TEST（邮件区域共四 Action）；【R25】三项 Action 对读 api-P-06-mail.md v1.2 MAIL-SET-CURRENT / MAIL-SET-SAVE / MAIL-SET-CLEAR（邮件区域共七 Action），首页读 api-D-01-admin.md v1.4 A10 |
+| M3 | 字典 Key 均在 enum-pool.md 有定义 | ✅ EP-IDENT-01/02/03、EP-CONFIG-07；【R20】EP-AUDIT-01/02、EP-IDENT-06；【R21】EP-ANN-01/02（enum-pool.md §3.8）、EP-AUDIT-01 扩值（§3.7）；【R23】EP-AUDIT-01 扩至 28 值、EP-IDENT-10（enum-pool.md v1.4）；【R24】EP-IDENT-12（v1.5 §3.1）、EP-MAIL-01（v1.5 §3.9）、EP-AUDIT-01 扩至 30 值、【R24 追加】再扩至 **31** 值（mail_test_sent，v1.6 §3.7）；【R25】EP-IDENT-04（v1.7 §3.1，复用）、EP-MAIL-02 / EP-MAIL-03（v1.7 §3.9）、EP-AUDIT-01 再扩至 **33** 值（v1.7 §3.7） |
+| M4 | 占位符残留 | ✅ 无（`{{…}}` 是 i18n 插值占位；v3.0 同——`{{count}}`、`{{missing}}`、`{{name}}`、`{{time}}` 等都是插值占位） |
+| M5 | 变更记录含本次更新行 | ✅ §9 v1.3 行；v1.4 行（【R21-W3】）；v2.0 行（【R24】）；v3.0 行（【R25】） |
+| FX 抽核 | FX-023/FX-034/FX-055/FX-063/FX-123 逐条对照 AdminPage.jsx/ProtectedRoute.jsx 行号（v1.0）；【R20】FX-025、FX-067、§4.4 重置按钮、§4.6 逐条对照 api-D-01-admin.md v1.1、api-D-02-settings.md v1.1、api-P-04-audit.md；【R21】§4.7 校验规则逐条对照 api-P-05-announcement.md §4.4.2（500 字符、http(s)、级别、未来时刻）与 PRD §5.5 一致；【R21-G1 修订】§4.7 按钮可见性两条规则（W-3 用户裁定「发布始终可见」）与时间行按段拼接（W-4）经用户裁定复核，接口语义不变（ANN-UPDATE 对已撤下仍 409）；【R23】§4.8 与 api-D-01-admin.md v1.2 A8 逐条对读（body `{userId}`、400/404 分支、`resetLink`/`expiresIn` 响应、签发不销毁会话不触发 refresh）、邮箱列与 A1 的 `emailMasked`/`email` 子文档语义（S-01 API v1.2 §4.1）一致、审计五新词条与 enum-pool v1.4 §3.7 追加顺序一致；【R25】§5.4 十条 message / field 对读 api-P-06-mail.md v1.2 §4.4.10、§4.9 六卡对读 api-D-01-admin.md v1.4 §4.4.2、§4.10 块二四字段对读 api-P-06-mail.md v1.2 §4.4.9 读取视图 | ✅ 引用行号均经归档会话 Read 核实；【R21】【R23】校验口径经与 API 文档对读核实；【R25】§8.14 的行号经本设计会话 Read 复核 |

@@ -2,9 +2,13 @@ name: E2E
 
 # Frontend-only Playwright suite (all /api traffic mocked per-spec). Runs the
 # full matrix on demand; on pushes runs Chromium only to keep CI fast.
+# Also runs on PRs into master: the master ruleset requires the "e2e" check,
+# so a pull request has to be able to produce it.
 on:
   workflow_dispatch:
   push:
+    branches: [master]
+  pull_request:
     branches: [master]
 
 jobs:

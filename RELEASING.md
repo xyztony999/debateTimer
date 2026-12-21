@@ -20,6 +20,14 @@
   - 默认关闭，需仓库变量 `SELFHOST_FRONTEND_DEPLOY=true` 及 `SELFHOST_FRONTEND_DIR`、`SELFHOST_API_BASE_URL`
 - 所有部署 workflow 都支持 Actions 页面手动 `Run workflow` 单发
 
+### 分支保护（Settings → Rules → Rulesets）
+
+`master` 与 `deploy/*` 由两条 rulesets 保护，内容一致：
+
+- **改动必须走 PR**（0 个必需批准——合并人自己的确认即把关）；提交必须带签名（`commit.gpgsign=true`）；禁止删除分支与强推（non-fast-forward）。
+- **必过检查**：合并进分支的 PR 必须等 `test`（CI）、`e2e`、`lighthouse` 三个检查全部通过。e2e.yml 已加 `pull_request: branches: [master]`，让进 master 的 PR 能等到 e2e；发版 PR（master → deploy/production）的头提交是 master 顶端，天然带这三个检查的记录。
+- **管理员可旁路**：维护者直推 `master`、紧急回滚直推 `deploy/production` 仍然可用；但直推后同样要等三项检查绿了才能进行下一步发版动作（见 checklist 第 2 条）。
+
 ## 二、什么改动会触发哪种部署（按路径自动拆分）
 
 | 改动路径 | 后果 |

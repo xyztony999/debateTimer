@@ -19,6 +19,7 @@
  * Retention is 184 days (user decision 2026-11-24), enforced through a TTL
  * index on `expireAt`. It is a single constant on purpose.
  */
+import { isIPv6 } from 'node:net';
 import { PRIVACY_NOTICE_VERSION } from './privacyNotices.js';
 import { parseObjectId } from './ids.js';
 
@@ -53,6 +54,35 @@ const UNPUBLISH_BY_VALUES = new Set(['owner', 'admin']);
 // and for the announcements route.
 export const ANNOUNCE_LEVEL_VALUES = Object.freeze(['normal', 'important']);
 const ANNOUNCE_LEVEL_SET = new Set(ANNOUNCE_LEVEL_VALUES);
+// Mail service encryption methods (EP-MAIL-02, module P-06, round R25): one
+// source shared by the audit validator and the mail-settings save validation
+// (P-06 API §4.4.7). Two encrypted options only — no plaintext option.
+export const MAIL_SECURITY_VALUES = Object.freeze(['starttls', 'ssl']);
+const MAIL_SECURITY_SET = new Set(MAIL_SECURITY_VALUES);
+const SMTP_HOST_MAX_LENGTH = 253;
+const SMTP_HOST_LABEL_RE = /^[A-Za-z0-9](?:[A-Za-z0-9-]{0,61}[A-Za-z0-9])?$/;
+
+/**
+ * SMTP host rule (P-06 API §4.4.10 step 2 / P-04 audit `host` validator):
+ * 1–253 characters; dotted hostname / IPv4 labels (each 1–63 characters,
+ * starting and ending alphanumeric), or a bracketed IPv6 literal. Defined
+ * here so the audit whitelist and the save validation share the same rule.
+ */
+export function isSmtpHost(value) {
+    if (typeof value !== 'string') {
+        return false;
+    }
+    if (value.length === 0 || value.length > SMTP_HOST_MAX_LENGTH) {
+        return false;
+    }
+    if (value.startsWith('[') || value.endsWith(']')) {
+        if (!(value.startsWith('[') && value.endsWith(']'))) {
+            return false;
+        }
+        return isIPv6(value.slice(1, -1));
+    }
+    return value.split('.').every((label) => SMTP_HOST_LABEL_RE.test(label));
+}
 // Same shape the sign-up form enforces; anything else is not stored.
 const ATTEMPTED_USERNAME_RE = /^[a-z0-9_]{3,32}$/;
 
@@ -74,6 +104,14 @@ const FIELD_VALIDATORS = {
     // Recovery & email events (R23): only the masked address may be stored —
     // the validator makes a full address un-storable in the first place.
     maskedAddress: (v) => typeof v === 'string' && MASKED_ADDRESS_RE.test(v),
+    // Mail service configuration (R25, P-06): same host rule and security
+    // vocabulary as the save validation; the sender address is recorded masked
+    // only; hasPassword is a boolean. Never a password, envelope or account.
+    host: isSmtpHost,
+    port: (v) => Number.isInteger(v) && v >= 1 && v <= 65535,
+    security: (v) => MAIL_SECURITY_SET.has(v),
+    fromMasked: (v) => typeof v === 'string' && MASKED_ADDRESS_RE.test(v),
+    hasPassword: (v) => typeof v === 'boolean',
     action: (v) => EMAIL_ACTION_VALUES.has(v),
     // Mail template events (R24, P-06): the key parts and the trimmed lengths
     // of the saved copy — the subject/body text itself is never stored (DA-12).
@@ -152,6 +190,13 @@ export const AUDIT_DETAIL_KEYS = Object.freeze({
     // the masked recipient only — no reason, no body (the redacted failure
     // summary goes to the server log).
     mail_test_sent: ['maskedAddress'],
+    // Mail service configuration (R25, module P-06, DA-19/DA-20). Both are
+    // always success-class: a rejected save writes no storage or event and a
+    // clear without a stored record is an idempotent replay. Detail is a
+    // summary only — host, port, encryption method, masked sender address and
+    // whether a password is set; never the password, envelope or account.
+    mail_settings_updated: ['host', 'port', 'security', 'fromMasked', 'hasPassword'],
+    mail_settings_cleared: [],
 });
 
 export const AUDIT_EVENT_TYPES = Object.freeze(Object.keys(AUDIT_DETAIL_KEYS));

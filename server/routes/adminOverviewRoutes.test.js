@@ -1,9 +1,35 @@
-import { expect, test } from 'bun:test';
+import { afterAll, beforeAll, beforeEach, expect, test } from 'bun:test';
 import express from 'express';
 import { ObjectId } from 'mongodb';
 import { createAdminRouter } from './admin.js';
 import { createFakeCollection } from '../test/fakeCollection.js';
 import { buildAnnouncementDoc } from './announcements.js';
+import { invalidateMailSettingsCache } from '../lib/mailSettings.js';
+
+const MAIL_ENV_KEYS = ['SMTP_HOST', 'SMTP_PORT', 'SMTP_USER', 'SMTP_PASS', 'SMTP_FROM', 'PUBLIC_ORIGIN'];
+const savedMailEnv = {};
+beforeAll(() => {
+    for (const key of MAIL_ENV_KEYS) {
+        savedMailEnv[key] = process.env[key];
+        delete process.env[key];
+    }
+});
+beforeEach(() => {
+    for (const key of MAIL_ENV_KEYS) {
+        delete process.env[key];
+    }
+    invalidateMailSettingsCache();
+});
+afterAll(() => {
+    invalidateMailSettingsCache();
+    for (const key of MAIL_ENV_KEYS) {
+        if (savedMailEnv[key] === undefined) {
+            delete process.env[key];
+        } else {
+            process.env[key] = savedMailEnv[key];
+        }
+    }
+});
 
 // The R24 read-only additions to the admin surface: A1's email status fields
 // (DA-14 — the pending candidate enters the admin view masked, never whole)
@@ -166,7 +192,12 @@ test('A10 aggregates the seven overview items from live reads and writes no audi
             revision: 1, text: 'Server maintenance on the 25th', link: null,
             level: 'important', publishedAt: now,
         });
-        expect(data.mailReady).toBe(false);
+        expect(data.mail).toEqual({
+            configured: false, source: 'env', userVisible: false, missing: ['host', 'from', 'link_base'],
+        });
+        expect(data).not.toHaveProperty('mailReady');
+        expect(data.templateCount).toBe(0);
+        expect(data.publicTemplateCount).toBe(0);
         expect(data.selfTotp).toEqual({ enabled: true });
         expect(data.recentAudit.total).toBe(7);
         expect(data.recentAudit.items).toHaveLength(5); // pageSize=5 semantics
@@ -205,6 +236,44 @@ test('A10 sits behind the admin guards like every governance endpoint', async ()
         expect(anon.status).toBe(401);
         const user = await w.call('GET', '/api/admin/overview/summary', undefined, { 'x-test-role': 'user' });
         expect(user.status).toBe(403);
+    } finally {
+        w.stop();
+    }
+});
+
+test('A10 counts all templates and the public ones live (R25)', async () => {
+    const w = await startWorld();
+    try {
+        await w.world.configurations.insertOne({ name: 'public', ownerId: w.bossId, isPublic: true, updatedAt: 1 });
+        await w.world.configurations.insertOne({ name: 'private', ownerId: w.bossId, isPublic: false, updatedAt: 2 });
+        await w.world.configurations.insertOne({ name: 'unset', ownerId: w.bossId, updatedAt: 3 });
+        const { data } = await (await w.call('GET', '/api/admin/overview/summary')).json();
+        expect(data.templateCount).toBe(3);
+        expect(data.publicTemplateCount).toBe(1);
+    } finally {
+        w.stop();
+    }
+});
+
+test('A10 reports the mail status from the env fallback and from an admin record (R25)', async () => {
+    const w = await startWorld();
+    try {
+        process.env.SMTP_HOST = 'smtp.example.com';
+        process.env.SMTP_FROM = 'noreply@example.com';
+        process.env.PUBLIC_ORIGIN = 'https://debatetimer.example';
+        const envStatus = (await (await w.call('GET', '/api/admin/overview/summary')).json()).data.mail;
+        expect(envStatus).toEqual({ configured: true, source: 'env', userVisible: false, missing: [] });
+
+        await w.world.appSettings.insertOne({
+            _id: 'mail_smtp', host: 'smtp.admin.example', port: 587, security: 'starttls',
+            user: '', fromName: '', fromAddress: 'admin@example.com', linkBase: 'https://admin.example',
+            updatedAt: 1, updatedBy: 'chief',
+        });
+        invalidateMailSettingsCache();
+        const adminStatus = (await (await w.call('GET', '/api/admin/overview/summary')).json()).data.mail;
+        expect(adminStatus).toEqual({ configured: true, source: 'admin', userVisible: false, missing: [] });
+        // Still read-only: no audit event was written by either aggregation.
+        expect(await w.world.auditLogs.countDocuments({})).toBe(0);
     } finally {
         w.stop();
     }

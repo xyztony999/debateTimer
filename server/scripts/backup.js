@@ -21,9 +21,14 @@ import { MongoClient, ObjectId } from 'mongodb';
 import { buildMongoUri } from '../lib/mongoUri.js';
 import { scrubOrphanAuditLogs } from '../lib/auditLog.js';
 
-// app_settings (admin-managed settings, e.g. the registration toggle) is
-// configuration data — restored copies must keep it or the toggle silently
-// falls back to env. sessions stay excluded on purpose: volatile by design.
+// app_settings (admin-managed settings: the registration toggle, the mail
+// templates singleton `_id='mail_templates'` and the mail service singleton
+// `_id='mail_smtp'`) is configuration data — restored copies must keep it or
+// the toggle silently falls back to env. The mail service password is stored
+// only as an encrypted envelope (R25); the master key is never in a backup.
+// Every settings doc uses a string _id and epoch-ms timestamps, so no date
+// revival or orphan scrub is needed. sessions stay excluded on purpose:
+// volatile by design.
 // audit_logs is included (R20): the security trail should survive a disk
 // failure. Its documents hold IP addresses and account ids for 184 days;
 // backups rotate out after 14 days and a restore re-scrubs deleted accounts.

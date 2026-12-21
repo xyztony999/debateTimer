@@ -1,4 +1,4 @@
-import { afterAll, beforeAll, expect, test } from 'bun:test';
+import { afterAll, beforeAll, beforeEach, expect, test } from 'bun:test';
 import express from 'express';
 import { ObjectId } from 'mongodb';
 import { createAdminRouter } from './admin.js';
@@ -6,6 +6,8 @@ import { createFakeCollection } from '../test/fakeCollection.js';
 import { createMailTestRateLimiter } from '../lib/rateLimits.js';
 import { defaultTemplate, renderMailMessage, invalidateTemplateCache } from '../lib/mailTemplates.js';
 import { maskEmail } from '../lib/resetTokens.js';
+import { invalidateMailSettingsCache } from '../lib/mailSettings.js';
+import { TOTP_KEY_ENV } from '../lib/totpCrypto.js';
 
 // The four P-06 admin endpoints (R24): MAIL-TPL-CURRENT / SAVE / RESET and
 // the MAIL-TEST send. Real router on a real ephemeral server, fake collections,
@@ -22,8 +24,23 @@ const SAVE_BODY = {
     html: '<script>alert(1)</script><p>Custom intro</p><a href="{{link}}">Open</a>',
 };
 
+const SETTINGS_BODY = {
+    host: 'smtp.example.com',
+    port: 587,
+    security: 'starttls',
+    user: 'noreply@example.com',
+    password: '',
+    fromName: 'Debate Match Timer',
+    fromAddress: 'noreply@example.com',
+    linkBase: 'https://example.com',
+};
+
 let savedEnv;
-const ENV_KEYS = ['MAIL_TEST_RATE_WINDOW_MS', 'MAIL_TEST_RATE_MAX'];
+const ENV_KEYS = [
+    'MAIL_TEST_RATE_WINDOW_MS', 'MAIL_TEST_RATE_MAX',
+    'SMTP_HOST', 'SMTP_PORT', 'SMTP_USER', 'SMTP_PASS', 'SMTP_FROM', 'PUBLIC_ORIGIN', TOTP_KEY_ENV,
+];
+const SMTP_ENV_KEYS = ['SMTP_HOST', 'SMTP_PORT', 'SMTP_USER', 'SMTP_PASS', 'SMTP_FROM', 'PUBLIC_ORIGIN', TOTP_KEY_ENV];
 
 beforeAll(() => {
     savedEnv = {};
@@ -33,7 +50,16 @@ beforeAll(() => {
     }
 });
 
+beforeEach(() => {
+    // Every test starts with no SMTP environment and no mail-settings cache.
+    for (const key of SMTP_ENV_KEYS) {
+        delete process.env[key];
+    }
+    invalidateMailSettingsCache();
+});
+
 afterAll(() => {
+    invalidateMailSettingsCache();
     for (const key of ENV_KEYS) {
         if (savedEnv[key] === undefined) {
             delete process.env[key];
@@ -43,12 +69,17 @@ afterAll(() => {
     }
 });
 
-function stubMailer({ ready = true } = {}) {
+function setMasterKey() {
+    process.env[TOTP_KEY_ENV] = randomBytes(32).toString('base64');
+}
+
+function stubMailer({ configured = true } = {}) {
     const mailer = {
-        ready,
+        configured,
         attempts: [],
         failNext: null,
-        isMailReady: () => mailer.ready,
+        isMailConfigured: async () => mailer.configured,
+        isMailReady: async () => false,
         async sendTestMail(to, lng) {
             if (mailer.failNext) {
                 const error = new Error(`550 5.1.1 <${to}>: Recipient address rejected`);
@@ -125,7 +156,7 @@ const ADMIN = {};
 
 // ------------------------------------------------------------------ guards
 
-test('all four endpoints sit behind requireAuth + requireAdmin', async () => {
+test('all seven endpoints sit behind requireAuth + requireAdmin', async () => {
     const w = await startWorld();
     try {
         const checks = [
@@ -133,6 +164,9 @@ test('all four endpoints sit behind requireAuth + requireAdmin', async () => {
             ['POST', '/api/admin/mail-templates/save', SAVE_BODY],
             ['POST', '/api/admin/mail-templates/reset', { type: 'password_reset', language: 'en' }],
             ['POST', '/api/admin/mail/test', { address: 'chief@example.com' }],
+            ['GET', '/api/admin/mail-settings/current', undefined],
+            ['POST', '/api/admin/mail-settings/save', SETTINGS_BODY],
+            ['POST', '/api/admin/mail-settings/clear', undefined],
         ];
         for (const [method, path, body] of checks) {
             const anon = await w.call(method, path, body, { 'x-test-anon': '1' });
@@ -150,13 +184,16 @@ test('all four endpoints sit behind requireAuth + requireAdmin', async () => {
 
 // ------------------------------------------------------- MAIL-TPL-CURRENT
 
-test('CURRENT returns the six fixed keys with defaults, null meta and the channel state', async () => {
-    const w = await startWorld({ mailer: stubMailer({ ready: false }) });
+test('CURRENT returns the six fixed keys with defaults, null meta and the mail status object', async () => {
+    const w = await startWorld({ mailer: stubMailer({ configured: false }) });
     try {
         const res = await w.call('GET', '/api/admin/mail-templates/current', undefined, ADMIN);
         expect(res.status).toBe(200);
         const { data } = await res.json();
-        expect(data.mailReady).toBe(false);
+        expect(data.mail).toEqual({
+            configured: false, source: 'env', userVisible: false, missing: ['host', 'from', 'link_base'],
+        });
+        expect(data).not.toHaveProperty('mailReady');
         expect(data.templates).toHaveLength(6);
         expect(data.templates.map((t) => `${t.type}:${t.language}`)).toEqual([
             'password_reset:zh-Hans', 'password_reset:en', 'password_reset:fr-CA',
@@ -283,7 +320,7 @@ test('SAVE rejects every out-of-shape input with 400 and writes neither store no
 
 test('SAVE works while the mail channel is off (edit first, enable later)', async () => {
     invalidateTemplateCache();
-    const w = await startWorld({ mailer: stubMailer({ ready: false }) });
+    const w = await startWorld({ mailer: stubMailer({ configured: false }) });
     try {
         const res = await w.call('POST', '/api/admin/mail-templates/save', SAVE_BODY, ADMIN);
         expect(res.status).toBe(200);
@@ -424,7 +461,7 @@ test('a failed delivery is an expected outcome: 200 sent:false with a redacted r
 });
 
 test('MAIL-TEST answers 503 with the channel off — no SMTP touch, no audit row', async () => {
-    const w = await startWorld({ mailer: stubMailer({ ready: false }) });
+    const w = await startWorld({ mailer: stubMailer({ configured: false }) });
     try {
         const res = await w.call('POST', '/api/admin/mail/test', { address: 'chief@example.com' }, ADMIN);
         expect(res.status).toBe(503);
@@ -480,7 +517,7 @@ test('the per-account limit answers 429 from the 6th send on; another account ke
 });
 
 test('the 429 lands after the 503/400 checks: an unavailable channel or bad address never burns quota', async () => {
-    const w = await startWorld({ mailer: stubMailer({ ready: false }), mailTestMax: 1 });
+    const w = await startWorld({ mailer: stubMailer({ configured: false }), mailTestMax: 1 });
     try {
         // Two 503s — neither consumed the single-slot bucket…
         for (let index = 0; index < 2; index += 1) {

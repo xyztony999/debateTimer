@@ -1,5 +1,6 @@
 import React, { Suspense, lazy } from 'react';
 import Box from '@mui/material/Box';
+import AreaHead from './AreaHead';
 
 // The audit log loads itself only when an administrator opens this area
 // (R20 pattern): read-only, self-managed states, unchanged (admin-page
@@ -10,6 +11,7 @@ const AuditLogCard = lazy(() => import('./AuditLogCard'));
 export default function AuditArea() {
     return (
         <Box>
+            <AreaHead titleKey="admin.nav.audit" />
             <Suspense fallback={null}>
                 <AuditLogCard />
             </Suspense>

@@ -2,13 +2,13 @@
 
 | 属性 | 值 |
 |------|-----|
-| 版本 | v1.3 |
-| 日期 | 2026-12-19 |
+| 版本 | v1.4 |
+| 日期 | 2026-12-21 |
 | 模块编码 | D-01（基础数据域，无子模块；文件夹 `D-01-admin`） |
-| 状态 | v1.0 为逆向归档（系统已上线，如实反映现有实现）；v1.1【R20】增量已实现、未发布；v1.2【R23】增量待代码阶段实现；v1.3【R24】增量待代码阶段实现 |
-| 输入 | D-01-user-governance PRD v1.3 + AA v1.6 / FL v1.8 + 现有代码 + R20 安全与合规设计说明 + R23 决策 D83~D91（AA v1.4 更新记录）与 D92~D107（S-01 PRD v1.2 / S-01 API v1.2 更新记录）+【R24】R24 决策 D114~D124（AA v1.6 更新记录）与 D148/D149（本文 DA-14/DA-15 为其模块落点） |
+| 状态 | v1.0 为逆向归档（系统已上线，如实反映现有实现）；v1.1【R20】增量已发布（2026-11-24，PR #91）；v1.2【R23】增量已发布（2026-12-19，PR #94；邮件通道待启用）；v1.3【R24】增量已发布（2026-12-20，PR #95）；v1.4【R25】增量已实现（2026-12-21 交付，待发版） |
+| 输入 | D-01-user-governance PRD v1.4 + AA v1.7 / FL v1.9 + 现有代码 + R20 安全与合规设计说明 + R23 决策 D83~D91（AA v1.4 更新记录）与 D92~D107（S-01 PRD v1.2 / S-01 API v1.2 更新记录）+【R24】R24 决策 D114~D124（AA v1.6 更新记录）与 D148/D149（本文 DA-14/DA-15 为其模块落点）+【R25】R25 用户裁定 D164 / D165 与设计决策 D185（D-01 PRD v1.4 FR-12）、D204（本文 DA-16 为其模块落点）；P-06 API v1.2 §4.1.8（`getMailStatus`） |
 | 功能类型 | 台账（治理台账）+ 主数据治理（承 PRD §7） |
-| 实现索引 | server/routes/admin.js、server/lib/authMiddleware.js、server/lib/authPolicy.js、server/lib/session.js、server/lib/configDocs.js:254-266、server/index.js:119-139、src/services/adminService.js；【R20】规划落点 `server/lib/auditLog.js`（`recordAudit`、`scrubUserAuditLogs`）、`src/components/admin/AuditLogCard.jsx`；【R23】规划落点 `server/routes/admin.js` 扩展（A8 签发、A1 脱敏投影）、`server/scripts/reset-password.js` 与 `scripts/lib/resetPasswordAccount.js`（沿 reset-totp.js 先例） |
+| 实现索引 | server/routes/admin.js、server/lib/authMiddleware.js、server/lib/authPolicy.js、server/lib/session.js、server/lib/configDocs.js:254-266、server/index.js:119-139、src/services/adminService.js；【R20】规划落点 `server/lib/auditLog.js`（`recordAudit`、`scrubUserAuditLogs`）、`src/components/admin/AuditLogCard.jsx`；【R23】规划落点 `server/routes/admin.js` 扩展（A8 签发、A1 脱敏投影）、`server/scripts/reset-password.js` 与 `scripts/lib/resetPasswordAccount.js`（沿 reset-totp.js 先例）；【R25】规划落点 `server/routes/admin.js` 扩展（A10 增 `templateCount` / `publicTemplateCount` 与 `mail` 状态对象——经 P-06 `getMailStatus(appSettings)`，`mailReady` 移除）、`src/services/adminService.js` 与卡片首页组件（D4 细化） |
 
 > 章节裁剪依据 d3-api 分册裁剪矩阵：第 2 章不适用（本域无聚合根、无跨聚合根编排，PRD §6.1）；第 3/4/5/6 章按主数据类保留。系统已上线，v1.0 部分为逆向归档而非新设计；v1.1 的【R20】增量部分为前瞻设计。
 
@@ -16,21 +16,21 @@
 
 ### 1.1 业务背景及目标
 
-系统采用轻量 IAM：首个注册用户自动成为管理员，之后管理员在后台治理账号与全部用户的赛制模板（FL 2.3.2.1「用户治理 / 配置治理」）。本模块为治理操作提供 HTTP 接口面：**管理员鉴权链**（谁能调用）+ **用户台账与治理**（清单/创建/禁用/角色/改密/删除）+ **配置治理**（全部用户模板台账/强制删除）。【R20】v1.1 起三件事进入本模块的接口面：治理动作写入审计日志；管理员重置他人两步验证；删除账号时同步清洗审计日志。管理后台另新增「审计日志」卡的查阅入口，其数据与查询接口属 P-04。【R23】v1.2 起增加：管理员为**其他**账号签发一次性密码重置链接（A8，用户裁定 D83——把「设置新口令」的一步交回账号持有人本人）；用户清单返回脱敏邮箱（D87）；服务器脚本 `reset-password.js` 为独管理员的自救通道（不能对自己签发链接，PRD FR-9）。【R24】v1.3 起增加两件：**A10 后台总览聚合**（`GET /api/admin/overview/summary`，只读聚合七项状态——用户数与近 7 天新增、注册开关、当前公告、邮件通道状态、本人两步验证状态、最近 5 条审计事件；用户裁定 D116 的「dashboard 区域」接口面）；**A1 用户清单增邮箱状态**（`emailStatus` 三态 + 待验证地址的脱敏值；修订 R23 D99 的「候选不进管理面」为脱敏形式进入，D133）。
+系统采用轻量 IAM：首个注册用户自动成为管理员，之后管理员在后台治理账号与全部用户的赛制模板（FL 2.3.2.1「用户治理 / 配置治理」）。本模块为治理操作提供 HTTP 接口面：**管理员鉴权链**（谁能调用）+ **用户台账与治理**（清单/创建/禁用/角色/改密/删除）+ **配置治理**（全部用户模板台账/强制删除）。【R20】v1.1 起三件事进入本模块的接口面：治理动作写入审计日志；管理员重置他人两步验证；删除账号时同步清洗审计日志。管理后台另新增「审计日志」卡的查阅入口，其数据与查询接口属 P-04。【R23】v1.2 起增加：管理员为**其他**账号签发一次性密码重置链接（A8，用户裁定 D83——把「设置新口令」的一步交回账号持有人本人）；用户清单返回脱敏邮箱（D87）；服务器脚本 `reset-password.js` 为独管理员的自救通道（不能对自己签发链接，PRD FR-9）。【R24】v1.3 起增加两件：**A10 后台总览聚合**（`GET /api/admin/overview/summary`，只读聚合七项状态——用户数与近 7 天新增、注册开关、当前公告、邮件通道状态、本人两步验证状态、最近 5 条审计事件；用户裁定 D116 的「dashboard 区域」接口面）；**A1 用户清单增邮箱状态**（`emailStatus` 三态 + 待验证地址的脱敏值；修订 R23 D99 的「候选不进管理面」为脱敏形式进入，D133）。【R25】v1.4 起后台改为「卡片首页 + 区域页」（PRD v1.4 FR-12）：`/admin` 是首页，「总览」不再独立成页，但聚合端点 A10 **路径不变**——在它上面为六张卡片补两类字段：赛制模板的总数与公开份数（`templateCount` / `publicTemplateCount`），以及邮件一项由 `mailReady` 布尔换成 P-06 的 `mail` 状态对象（发信服务是否已配置、配置来源、是否对用户开放、未配置原因）。接口面仍是九个 HTTP 端点，不新增治理规则、不写审计（D204）。
 
 ### 1.2 边界说明
 
 | 边界 | 说明 |
 |------|------|
-| 做什么 | `/api/admin/*` 六个既有治理端点【R20：加两步验证重置共七个】【R23：加密码重置链接签发共八个】【R24：加后台总览聚合共九个】；`/api/configurations` 的 admin `ownerId` 代管放行；治理动作后的会话销毁与 SSE 广播；【R20】每个治理动作写一条审计事件；【R20】删除账号时先清洗审计日志；【R23】A1 响应含脱敏邮箱 `emailMasked`；【R23】服务器脚本 `reset-password.js`（非 HTTP，命令行自救通道）；【R24】A10 总览聚合（只读，数据全部来自各域既有读取语义）与 A1 的 `emailStatus`/`emailPendingMasked` |
-| 不做什么 | 注册/登录/登出端点（S-01）；注册开关的存储语义（D-02-settings，端点挂在同一 admin 路由）；模板的常规 CRUD 读写（S-02，本域只有台账与强制删除）；广场下架（S-03，管理页复用 `POST /api/gallery/:id/unpublish`）；【R20 修订】审计日志的存储与查询接口（P-04；本域只调用写入器与清洗函数）；【R20】两步验证的绑定与登录校验（S-01）；管理员代管编辑他人模板的审计（S-02 保存路径，本轮不改）；【R23】不能对自己签发重置链接（自己忘记口令走服务器脚本）；【R23】【R24 修订】不返回任何完整邮箱地址（清单只有脱敏值；「验证中」候选自 v1.3 起以**脱敏形式**出现在 A1 的 `emailPendingMasked`，完整地址仍然任何接口都不返回——修订 R23 D99）；【R24】邮件模板的管理端点（P-06 API，三端点挂同一 admin 路由但契约归 P-06-mail 文档）；总览不做任何写操作、不落任何聚合快照（只读实时聚合） |
+| 做什么 | `/api/admin/*` 六个既有治理端点【R20：加两步验证重置共七个】【R23：加密码重置链接签发共八个】【R24：加后台总览聚合共九个】；`/api/configurations` 的 admin `ownerId` 代管放行；治理动作后的会话销毁与 SSE 广播；【R20】每个治理动作写一条审计事件；【R20】删除账号时先清洗审计日志；【R23】A1 响应含脱敏邮箱 `emailMasked`；【R23】服务器脚本 `reset-password.js`（非 HTTP，命令行自救通道）；【R24】A10 总览聚合（只读，数据全部来自各域既有读取语义）与 A1 的 `emailStatus`/`emailPendingMasked`；【R25】A10 扩展为后台首页聚合——增 `templateCount` / `publicTemplateCount` 与 `mail` 状态对象（取代 `mailReady`），端点数不变 |
+| 不做什么 | 注册/登录/登出端点（S-01）；注册开关的存储语义（D-02-settings，端点挂在同一 admin 路由）；模板的常规 CRUD 读写（S-02，本域只有台账与强制删除）；广场下架（S-03，管理页复用 `POST /api/gallery/:id/unpublish`）；【R20 修订】审计日志的存储与查询接口（P-04；本域只调用写入器与清洗函数）；【R20】两步验证的绑定与登录校验（S-01）；管理员代管编辑他人模板的审计（S-02 保存路径，本轮不改）；【R23】不能对自己签发重置链接（自己忘记口令走服务器脚本）；【R23】【R24 修订】不返回任何完整邮箱地址（清单只有脱敏值；「验证中」候选自 v1.3 起以**脱敏形式**出现在 A1 的 `emailPendingMasked`，完整地址仍然任何接口都不返回——修订 R23 D99）；【R24】邮件模板的管理端点（P-06 API，三端点挂同一 admin 路由但契约归 P-06-mail 文档）；总览不做任何写操作、不落任何聚合快照（只读实时聚合）；【R25】首页聚合同样只读、不写审计；发信服务的配置、两级判定与审计事件属 P-06，本域只在 A10 里读取其状态对象，不直接读 `_id='mail_smtp'`、不自行判定 |
 | 用户类型 | 管理员（唯一调用方）；注册用户为被治理对象 |
 
 ### 1.3 设计决策
 
 | # | 决策 | 依据（代码） |
 |---|------|-------------|
-| DA-1 | 鉴权 = 会话有效 + `role==='admin'`，两层中间件在路由工厂内 `router.use(requireAuth, requireAdmin)` 整体挂载，非逐端点装饰 | server/routes/admin.js:39、server/lib/authMiddleware.js:36-57 |
+| DA-1 | 鉴权 = 会话有效 + `role==='admin'`，两层中间件在路由工厂内 `router.use(requireAuth, requireAdmin)` 整体挂载，非逐端点装饰 | server/routes/admin.js:82、server/lib/authMiddleware.js:36-57 |
 | DA-2 | 禁用用户的会话双保险失效：加载时检查 `user.disabled`（挂载即失效）+ 治理动作主动 `destroyUserSessions`（即时清库） | server/lib/authMiddleware.js:20、server/routes/admin.js:202-204,233 |
 | DA-3 | 「最后一名可用管理员」保护统一以 `countAdmins(excludeId)` 实现（排除目标后可用管理员仍 ≥1），覆盖禁用/降级/删除三处 | server/routes/admin.js:104-110,172-174,180-182,228-230 |
 | DA-4 | 管理员代管 = `ownerId` 查询参数放行（`resolveOwnerId`），模板不复制给管理员、不产生归属变更 | server/lib/authPolicy.js:25-30、server/routes/configurations.js:47-49,66-68,90-92,133-135,163-165 |
@@ -45,6 +45,7 @@
 | 【R23】DA-13 | 服务器脚本 `reset-password.js` 与 A8 共用令牌/哈希工具与审计事件（channel `script`、consent `system`），交互输入新口令（不回显、不进 argv） | R23 D92/D98；沿 `reset-totp.js` 先例 |
 | 【R24】DA-14 | A1 响应追加 `emailStatus`（EP-IDENT-12：`unbound`/`pending`/`verified`——email 子文档不存在为 unbound、emailPending 存在为 pending、email 存在为 verified）与 `emailPendingMasked`（候选地址的脱敏值或 null）；**待验证候选以脱敏形式进管理面**（修订 R23 D99） | R24 D133/D148；用户表「邮箱状态」列（未绑定/待验证/已验证）数据源；完整地址仍任何接口不返回 |
 | 【R24】DA-15 | A10 总览为**单端点实时聚合**（`GET /api/admin/overview/summary`）：七项数据全部经各域既有读取语义现查（users 计数×2、app_settings 开关单例、P-05 ANN 读取语义、`isMailReady`、本人 totp、P-04 AUDIT-LIST 语义 pageSize=5），**不落任何聚合快照、不写审计**（只读） | R24 D122/D149；单端点避免客户端五端点拼装；量级（社团规模）下并行查询毫秒级 |
+| 【R25】DA-16 | A10 在既有端点上为卡片首页扩展（路径与端点编码不变）：① 新增 `templateCount`（全部赛制模板）与 `publicTemplateCount`（其中广场可见的份数）——`configurations` 两次 `countDocuments`，公开与否沿 `isPublic` 布尔的既有语义；② `mailReady` 布尔由 `mail` 状态对象取代——`{configured, source, userVisible, missing}` 经 P-06 进程内 `getMailStatus(appSettings)` 取得（第一级：发信服务已配置；来源；第二级：对用户开放；未配置原因类别），本域不判定、不直接读发信服务配置文档。仍然只读、不写审计、任一来源失败整体 500 | R25 D185/D204；D-01 PRD v1.4 FR-12「卡片摘要的数据」；P-06 API v1.2 §4.1.8 / §4.4.12；P-06 PRD v1.2 §7（`mailReady` 只表示对用户开放，不能再用它表示通道状态） |
 
 ### 1.4 领域对象总览
 
@@ -67,6 +68,7 @@
 | C-02/P-01（SSE 通道） | 治理动作经 `sse.broadcast` 发 `change` 事件 | PL（发布方） |
 | 【R20】P-04 审计日志 | 本域各治理动作调用 `recordAudit`；删除账号时调用 `scrubUserAuditLogs`；管理页的审计日志卡调用 P-04 的查询接口 | 遵奉者 |
 | 【R20】S-01 账号与准入（两步验证） | 两步验证重置调用 S-01 导出的 `removeTotp` | 遵奉者 |
+| 【R25】P-06 邮件发送 | A10 经进程内 `getMailStatus(appSettings)` 读取发信服务的两级状态与来源（`mail` 状态对象）；本域不直接读 `_id='mail_smtp'`、不判定通道状态 | 遵奉者 |
 
 ## 2. 跨聚合根设计
 
@@ -83,7 +85,7 @@
 | 响应包络 | 成功 `{success:true, data?, message?}`；失败 `{success:false, message}`（无 `code` 字段，DA-6） |
 | 时间戳 | epoch 毫秒（`Date.now()`），如 `createdAt`/`updatedAt` |
 | 认证 | 会话 cookie `dt_session`（env `SESSION_COOKIE_NAME`），sha256 哈希后在 sessions 集合匹配未过期会话并加载未禁用用户（server/lib/authMiddleware.js:5-25） |
-| 权限守卫 | 路由级 `router.use(requireAuth, requireAdmin)`：未认证 401 `Authentication required`；已认证非 admin 403 `Admin access required`（server/routes/admin.js:39、authMiddleware.js:41-43,52-54） |
+| 权限守卫 | 路由级 `router.use(requireAuth, requireAdmin)`：未认证 401 `Authentication required`；已认证非 admin 403 `Admin access required`（server/routes/admin.js:82、authMiddleware.js:41-43,52-54） |
 | 会话参数 | TTL 默认 30 天（env `SESSION_TTL_MS`）；httpOnly + sameSite 默认 lax（env `COOKIE_SAMESITE`）+ 生产或 `COOKIE_SECURE=true` 时 secure（server/lib/session.js:3-28） |
 | 前端协同 | axios 401 拦截器跳 `/login?next=`（公共路径 /login、/display、/gallery 除外，src/services/apiClient.js:21-30）；`/admin` 路由 `ProtectedRoute adminOnly` 非 admin 重定向首页（src/components/ProtectedRoute.jsx:18-20） |
 
@@ -121,6 +123,8 @@
   - 【R20】两步验证渠道: EP-IDENT-06——A7 固定写 `admin`
   - 【R23】重置通道: EP-IDENT-10——A8 固定写 `admin`（签发）；`passwordReset.channel` 子文档同值
   - 【R24】邮箱状态: EP-IDENT-12——`unbound` / `pending` / `verified`（A1 的 `emailStatus` 投影；语义归属 S-01 的 email/emailPending 子文档，D-01 读出时派生）
+  - 【R25】配置来源（复用）: EP-IDENT-04——`env` / `admin`（A10 的 `registration.source` 与 `mail.source` 是同一枚举：后台单例优先、环境变量兜底）
+  - 【R25】发信服务未配置原因类别: EP-MAIL-03——`host` / `from` / `link_base` / `password`（A10 的 `mail.missing`，只读展示；语义与判定归 P-06）
 - 【R20】本域新增端点的失败包络沿用 `{success:false, message}`，不加 `code` 字段（DA-6）。
 
 ## 4. 聚合根详细设计（无聚合根模块的接口归档）
@@ -162,9 +166,9 @@
 | 【R20】A7 | POST | `/api/admin/totp/reset` | 重置他人账号的两步验证（三段式） | 规划：admin.js |
 | 【R23】A8 | POST | `/api/admin/password-reset/issue` | 为他人账号签发一次性密码重置链接（三段式） | 规划：admin.js |
 | 【R23】A9 | — | —（非 HTTP） | 服务器脚本 `node scripts/reset-password.js --username <name>`：独管理员忘记口令的自救通道 | 规划：server/scripts |
-| 【R24】A10 | GET | `/api/admin/overview/summary` | 后台总览聚合（只读；七项实时聚合） | 规划：admin.js |
+| 【R24】A10 | GET | `/api/admin/overview/summary` | 后台首页聚合（只读；实时聚合）【v1.4 响应增 `templateCount`/`publicTemplateCount`，`mailReady` 由 `mail` 状态对象取代；路径不变】 | admin.js:172-219 |
 
-挂载与鉴权：A1~A8 与【R24】A10 九个 HTTP 端点整体位于 `router.use(requireAuth, requireAdmin)` 之后（admin.js:39）；匿名 401、非 admin 403；均无限流（管理面，与 A1~A8 一致）。【R20】管理员的会话若仍有待办步骤，A1~A8 与 A10 同样被门控拒绝（S-01 API §3.5），管理员须先完成隐私确认与强制绑定。【R23】A9 是命令行脚本而非 HTTP 端点，不经过鉴权链——服务器命令行权限本身即执行授权（沿 reset-totp.js 先例）。【R24】A10 路径三段式（api-path-rules.md §2 第 2 条；资源 `overview` + 操作 `summary` 状态词，沿 `/api/announce/announcement/current` 先例）。
+挂载与鉴权：A1~A8 与【R24】A10 九个 HTTP 端点整体位于 `router.use(requireAuth, requireAdmin)` 之后（admin.js:82）；匿名 401、非 admin 403；均无限流（管理面，与 A1~A8 一致）。【R20】管理员的会话若仍有待办步骤，A1~A8 与 A10 同样被门控拒绝（S-01 API §3.5），管理员须先完成隐私确认与强制绑定。【R23】A9 是命令行脚本而非 HTTP 端点，不经过鉴权链——服务器命令行权限本身即执行授权（沿 reset-totp.js 先例）。【R24】A10 路径三段式（api-path-rules.md §2 第 2 条；资源 `overview` + 操作 `summary` 状态词，沿 `/api/announce/announcement/current` 先例）。【R25】A10 路径与编码不变——「总览」页被卡片首页取代，接口沿用（六个区域页的网址与各接口路径都不改，D204）。
 
 #### 4.4.2 接口详情
 
@@ -185,30 +189,32 @@
 - 【R24】`emailStatus` 三态判定（读出时派生，不落库）：`email` 子文档存在 → `verified`；否则 `emailPending` 存在 → `pending`；否则 `unbound`。`emailPendingMasked` 仅在 `pending` 时有值（`maskEmail(pending.address)`，沿 DA-12 同一脱敏函数）——**修订 R23 D99**：候选地址未确认前仍不属于账号的已验证数据、不参与唯一性，但其脱敏形式进入管理面以支撑「邮箱状态」列（治理需求：账号邮箱状态一目了然，D133/D148）；完整地址与令牌仍不出现。
 - 规则：无筛选/分页（量级约束，3.2）。
 
-**【R24】A10 `GET /api/admin/overview/summary`**
+**【R24】A10 `GET /api/admin/overview/summary`**（【R25】起为后台卡片首页 `/admin` 的聚合数据源）
 
 - 鉴权：requireAuth + requireAdmin（401、403）；门控同 A1~A8；无限流（管理面）。
 - 请求：无参数。只读——不写任何集合、不写审计事件（A5 只读台账同口径，A6 无事件）。
-- 处理：并行取七项，全部经各域**既有读取语义**（DA-15，不新增口径）：
+- 处理：并行取七组数据，全部经各域**既有读取语义**（DA-15，不新增口径；【v1.4】其中第 4 项替换、新增第 8 项）：
 
 | # | 数据项 | 来源（既有语义） |
 |---|--------|------------------|
 | 1 | `userCount` / `newUsers7d` | `users.countDocuments({})` / `users.countDocuments({ createdAt: { $gte: now − 7×86400000 } })`（createdAt 为 epoch-ms） |
 | 2 | `registration` | D-02 FR-1 读取语义：`{registrationOpen, source:'env'\|'admin', envDefault, updatedAt, updatedBy}`（与 REG-GET 同式） |
 | 3 | `announcement` | P-05 ANN-DETAIL 语义：生效中的公告投影 `{revision, text, link, level, publishedAt}` 或 null（已撤下/已自动下线视同无公告；不含 `lastAction`） |
-| 4 | `mailReady` | `isMailReady()`（mailer 既有三键判定，P-06 API §1.4 通道判定） |
+| 4 | `mail`【v1.4，取代 `mailReady`】 | P-06 `getMailStatus(appSettings)`（P-06 API v1.2 §4.1.8）：`{configured, source, userVisible, missing}`——发信服务是否已配置（第一级）、配置来源（EP-IDENT-04）、是否对用户开放（第二级）、未配置原因类别（EP-MAIL-03）。R24 的 `mailReady: isMailReady()` 自 v1.4 起移除 |
 | 5 | `selfTotp` | 当前管理员账号的 `Boolean(totp?.enabled)`（本人状态，非他人治理数据） |
 | 6 | `recentAudit` | P-04 AUDIT-LIST 语义 `pageSize=5`：`{items(≤5), total}`——items 投影与 AUDIT-LIST 相同（type/result/at/actor/subject/ip/detail/anonymized；已删除账号的 actor/subject 为 null） |
-| 7 | （导航入口） | 不在响应中：各区域入口由前端导航渲染（呈现属 D-01 FR-10/D4），服务端不下发区域清单 |
+| 7 | （导航入口） | 不在响应中：各区域入口由前端路由渲染（【v1.4】卡片首页的六张卡片入口同样由前端渲染），服务端不下发区域清单 |
+| 8 | `templateCount` / `publicTemplateCount`【v1.4 新增】 | `configurations.countDocuments({})` / `configurations.countDocuments({ isPublic: true })`——全部赛制模板数与其中广场可见的份数；`isPublic` 为布尔字段，公开与否沿 S-03 广场过滤的既有语义（`server/routes/gallery.js:55`） |
 
 - 响应 200：
 
 ```json
 { "success": true, "data": {
   "userCount": 12, "newUsers7d": 2,
+  "templateCount": 24, "publicTemplateCount": 6,
   "registration": { "registrationOpen": true, "source": "admin", "envDefault": false, "updatedAt": 1766000000000, "updatedBy": "chief" },
   "announcement": { "revision": 3, "text": "…", "link": "https://…", "level": "important", "publishedAt": 1766131200000 },
-  "mailReady": false,
+  "mail": { "configured": false, "source": "env", "userVisible": false, "missing": ["host", "from", "link_base"] },
   "selfTotp": { "enabled": true },
   "recentAudit": { "items": [ { "id": "…", "type": "login_succeeded", "result": "success", "at": 1766131200000,
     "actor": { "id": "…", "username": "chief" }, "subject": { "id": "…", "username": "chief" }, "ip": "203.0.113.7", "detail": {}, "anonymized": false } ],
@@ -216,6 +222,8 @@
 ```
 
 - `announcement` 为 null = 当前无生效公告（界面显示「暂无公告」，D116 裁定原文「没有就说明没有」）。
+- 【v1.4】`mail` 的用法（D-01 PRD v1.4 FR-12，P-06 API v1.2 §4.4.12）：首页「邮件」卡据 `mail.configured` 显示发信服务「已启用 / 未启用」、据 `mail.source` 显示「使用后台配置 / 使用服务器默认配置」、据 `mail.userVisible` 显示「已对用户开放 / 暂未对用户开放」（本轮恒为后者）；未启用时 `mail.missing` 说明缺的是哪一类。**面向用户的邮件界面是否出现只看 S-01 STATUS 的 `mailReady`**，`mail.userVisible` 是它的同值镜像。审计日志卡的摘要用既有 `recentAudit.total` 与首条事件（累计条数与最近一条的时间）。
+- 【v1.4】`templateCount` 与 `publicTemplateCount` 是两次实时计数，不缓存；两者之差即未公开（含仅共享链接）的份数。
 - 聚合中任一来源查询失败 → 整体 500（不做部分降级：总览是管理面低频页，宁可报错重试也不展示半缺数据）。
 - 错误：401；403；403 `GATE_REQUIRED`；500。
 
@@ -346,6 +354,7 @@
 | 【R23】任何管理接口不返回完整邮箱地址 | A1（脱敏投影 DA-12） | — |
 | 【R24】emailStatus 三态读出时派生（email→verified、emailPending→pending、否则 unbound）；候选只以脱敏形式出现 | A1（DA-14） | — |
 | 【R24】总览只读：不写任何集合、不写审计事件、聚合来源失败整体 500 | A10（DA-15） | — |
+| 【R25】首页聚合只读不变；`mail` 取自 P-06 状态对象（本域不判定通道状态、不直接读发信服务配置）；`templateCount` / `publicTemplateCount` 为两次实时计数 | A10（DA-16） | — |
 
 #### 4.4.4 服务方法规格
 
@@ -383,7 +392,7 @@
 | `/api/admin/configurations` ×2（A5~A6） | HTTP | 管理页（adminService.js:51-61,89-101） |
 | 【R20】`POST /api/admin/totp/reset`（A7） | HTTP | 管理页用户表「重置两步验证」（admin-page PageSpec v1.1 §4.4） |
 | 【R23】`POST /api/admin/password-reset/issue`（A8） | HTTP | 管理页用户表「重置密码」（交互规格 D4 增量） |
-| 【R24】`GET /api/admin/overview/summary`（A10） | HTTP | 后台「总览」区域（只读聚合，FL v1.8 §2.3.3.3「后台总览」菜单；交互规格 D4 增量） |
+| 【R24】`GET /api/admin/overview/summary`（A10） | HTTP | 后台卡片首页 `/admin`（【R25】取代 R24 的「总览」区域；只读聚合，FL v1.9 §2.3.3.3「所有设置」；交互规格 D4 增量） |
 | 【R23】`scripts/reset-password.js`（A9） | 命令行 | 独管理员本人（服务器命令行） |
 | `resolveOwnerId`/`canAccessConfig` | 进程内导出 | S-02 configurations 路由（代管放行） |
 | 管理页深链 `/settings?ownerId=<id>` | URL 约定 | 配置治理→代管编辑（AdminPage.jsx:312，本人模板无代管警告横幅） |
@@ -397,6 +406,8 @@
 | 【R24】app_settings | `findOne({_id:'registration'})`（A10 第 2 项，D-02 读取语义） | 归 D-02 上下文，本域只读 |
 | 【R24】announcements | `findOne({_id:'current'})`（A10 第 3 项，P-05 ANN 读取语义与生效推导） | 归 P-05 上下文，本域只读 |
 | 【R24】audit_logs | `find + countDocuments`（A10 第 6 项，P-04 AUDIT-LIST 语义 pageSize=5） | 归 P-04 上下文，本域只读 |
+| 【R25】configurations | `countDocuments({})`、`countDocuments({ isPublic: true })`（A10 第 8 项——模板总数与公开份数） | 归 S-02 上下文，本域只读；`isPublic` 语义同 S-03 广场过滤（`server/routes/gallery.js:55`） |
+| 【R25】app_settings | 经 P-06 `getMailStatus(appSettings)` 读取 `_id='mail_smtp'`（A10 第 4 项，P-06 缓存优先） | 归 D-02 上下文、内容归 P-06；本域只读且不直接访问该文档 |
 | configurations | find({}).sort、deleteMany({ownerId})、deleteOne、find({$in}) | 归 S-02 上下文 |
 | sessions | deleteMany({userId}) | 平台托管数据（P6），随备份排除（server/scripts/backup.js:25 不含 sessions） |
 | 【R20】users | updateOne($unset `totp`) | A7 经 S-01 的 `removeTotp`，本域不直接写 |
@@ -411,6 +422,9 @@
 
 | 版本 | 日期 | 变更类型 | 更新说明 | 目标节 |
 |------|------|---------|---------|--------|
+| v1.4 | 2026-12-21 | copy_changed | 【Gate 1 第 1 轮修订（就地，版本号不变）】I-3：§4.4.1 末段挂载与鉴权的旧行号引用改为 `admin.js:82`（本轮实读）；接口路径、请求、响应与规则零变更。同轮第 2 轮复查（就地）：I-7 §1.3 DA-1 行与 §3.3 权限守卫行的 `server/routes/admin.js` 行号引用同步改为 `:82`；W-12 文档头日期改 2026-12-21；§6 行数保持三行（与 changelog 三行一致） | §1.3、§3.3、§4.4.1 |
+| v1.4 | 2026-12-20 | interface_changed | 【R25】A10 `GET /api/admin/overview/summary`（路径与端点编码不变）响应新增 `templateCount`（全部赛制模板）与 `publicTemplateCount`（其中广场可见的份数）——`configurations` 两次 `countDocuments`；`mailReady` 布尔由 `mail` 状态对象 `{configured, source, userVisible, missing}` 取代（经 P-06 `getMailStatus(appSettings)`；`mailReady` 自 R25 起只表示「对用户开放」，不能再表示通道状态）。移除 `mailReady` 属不兼容变化，按次版本登记——理由同 P-06 API v1.2 §6「兼容性说明」（唯一消费方是同批发布的后台前端，发布窗口很短）。A10 仍只读、不写审计、任一来源失败整体 500 | §4.4.1、§4.4.2 A10 |
+| v1.4 | 2026-12-20 | rule_added | 【R25】设计决策 DA-16（全局 D204 的模块落点：首页聚合扩展字段）；§1.1 / §1.2 改述卡片首页；§1.5 增 P-06 上下文行；§3.4 枚举增 EP-IDENT-04（复用）与 EP-MAIL-03 两行；§4.4.3 规则 +1 行；§5.1 消费方改记卡片首页；§5.2 增 configurations 两次计数与 app_settings（经 P-06）两行；接口数不变（九个 HTTP 端点），鉴权链、门控、限流不变 | §1、§3.4、§4.4.3、§5 |
 | v1.3 | 2026-12-19 | interface_added | 【R24】新增 A10 后台总览聚合 `GET /api/admin/overview/summary`（三段式；只读、无限流、不写审计——七项实时聚合全部经各域既有读取语义：users 计数×2、注册开关、当前公告、mailReady、本人两步验证状态、最近 5 条审计事件；聚合来源失败整体 500） | §4.4.1、§4.4.2 |
 | v1.3 | 2026-12-19 | interface_changed | 【R24】A1 响应追加 `emailStatus`（EP-IDENT-12：unbound/pending/verified，读出时派生）与 `emailPendingMasked`（待验证候选地址的脱敏值或 null）——**修订 R23 D99**：候选地址以脱敏形式进入管理面（完整地址仍任何接口不返回）；管理页「邮箱」列旁新增状态列 | §4.4.2、§3.4 |
 | v1.3 | 2026-12-19 | rule_added | 【R24】设计决策 DA-14/DA-15（全局 D148/D149 落点：邮箱状态投影与单端点实时聚合）；校验规则增「emailStatus 三态派生」「总览只读」两行；枚举 EP-IDENT-12 入池（enum-pool.md v1.5）；§5.2 增 app_settings/announcements/audit_logs 只读三行与 users 计数注 | §1.3、§3.4、§4.4.3、§5.2 |

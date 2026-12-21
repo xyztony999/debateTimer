@@ -24,6 +24,14 @@ import {
 } from '../lib/mailTemplates.js';
 import { isActiveNow, userView } from './announcements.js';
 import { isValidAddress, normalizeAddress } from '../lib/resetTokens.js';
+import {
+    encryptMailPassword,
+    getMailSettingsView,
+    getMailStatus,
+    invalidateMailSettingsCache,
+    MAIL_SETTINGS_DOC_ID,
+    validateMailSettingsInput,
+} from '../lib/mailSettings.js';
 import { removeTotp } from '../lib/totpStore.js';
 import {
     buildLinkBase,
@@ -172,9 +180,16 @@ export function createAdminRouter({
     router.get('/overview/summary', async (req, res) => {
         try {
             const weekAgo = Date.now() - 7 * 24 * 60 * 60 * 1000;
-            const [userCount, newUsers7d, setting, announcementDoc, recentDocs, auditTotal] = await Promise.all([
+            const [
+                userCount, newUsers7d, templateCount, publicTemplateCount,
+                setting, announcementDoc, recentDocs, auditTotal, mail,
+            ] = await Promise.all([
                 users.countDocuments({}),
                 users.countDocuments({ createdAt: { $gte: weekAgo } }),
+                // R25 (D185/DA-16): two live template counts for the home
+                // cards — total and publicly listed in the gallery.
+                configurations.countDocuments({}),
+                configurations.countDocuments({ isPublic: true }),
                 appSettings
                     ? appSettings.findOne({ _id: REGISTRATION_SETTING_ID })
                     : Promise.resolve(null),
@@ -187,6 +202,9 @@ export function createAdminRouter({
                 auditLogs
                     ? auditLogs.countDocuments({})
                     : Promise.resolve(0),
+                // R25 (D185/DA-16): the mail status object (first level,
+                // source, second level, missing reasons) replaces mailReady.
+                getMailStatus(appSettings),
             ]);
             // Actor/subject ids resolve to current usernames at read time; a
             // deleted account stays null (same projection as the audit list).
@@ -200,11 +218,13 @@ export function createAdminRouter({
                 data: {
                     userCount,
                     newUsers7d,
+                    templateCount,
+                    publicTemplateCount,
                     registration: toRegistrationPayload(setting),
                     // Withdrawn or auto-offline notices read as "no
                     // announcement" (P-05 ANN read semantics).
                     announcement: isActiveNow(announcementDoc) ? userView(announcementDoc) : null,
-                    mailReady: mailer.isMailReady(),
+                    mail,
                     // The signed-in admin's own two-factor state only.
                     selfTotp: { enabled: Boolean(req.authUser?.totp?.enabled) },
                     recentAudit: {
@@ -606,7 +626,10 @@ export function createAdminRouter({
                     defaultHtml: fallback.html,
                 };
             });
-            res.json({ success: true, data: { mailReady: mailer.isMailReady(), templates } });
+            // R25 (D197): the channel status is the P-06 mail status object
+            // (configured / source / userVisible / missing); mailReady now
+            // means "open to users" and lives only on S-01 STATUS.
+            res.json({ success: true, data: { mail: await getMailStatus(appSettings), templates } });
         } catch (error) {
             sendError(res, error, 'GET /api/admin/mail-templates/current');
         }
@@ -722,6 +745,128 @@ export function createAdminRouter({
         }
     });
 
+    // --- Mail service configuration (R25, module P-06-03) --------------------
+    //
+    // Three admin endpoints: read the non-secret view, save the whole record
+    // (password write-only, sealed in an envelope), clear back to the server
+    // default. None is rate limited (D196) and none is gate-exempt; they sit
+    // behind the same requireAuth + requireAdmin as the rest of this router.
+
+    router.get('/mail-settings/current', async (_req, res) => {
+        try {
+            res.json({ success: true, data: await getMailSettingsView(appSettings) });
+        } catch (error) {
+            sendError(res, error, 'GET /api/admin/mail-settings/current', { redact: true });
+        }
+    });
+
+    // Order is fixed (P-06 API §4.4.10): closed key set → each field in turn
+    // → cross rule (blank password only when host and account are unchanged)
+    // → master key → encrypt → whole-document replace → cache invalidation →
+    // audit (only when the admin record actually changed, DA-19) → fresh view.
+    // Any validation failure answers 400 with an optional `field` and writes
+    // neither storage nor audit.
+    router.post('/mail-settings/save', async (req, res) => {
+        try {
+            const existingRecord = appSettings
+                ? await appSettings.findOne({ _id: MAIL_SETTINGS_DOC_ID })
+                : null;
+            const previous = await getMailSettingsView(appSettings);
+            const validated = validateMailSettingsInput(req.body, previous);
+
+            let pass;
+            if (validated.passMode === 'reuse-admin') {
+                // Carry the stored envelope verbatim — no decryption.
+                pass = existingRecord?.pass;
+            } else if (validated.password !== null) {
+                pass = encryptMailPassword(validated.password);
+            }
+            const hasPassword = Boolean(pass);
+            const updatedAt = Date.now();
+            const updatedBy = req.user?.username ?? null;
+            const doc = {
+                _id: MAIL_SETTINGS_DOC_ID,
+                host: validated.host,
+                port: validated.port,
+                security: validated.security,
+                user: validated.user,
+                fromName: validated.fromName,
+                fromAddress: validated.fromAddress,
+                linkBase: validated.linkBase,
+                updatedAt,
+                updatedBy,
+            };
+            if (pass) {
+                doc.pass = pass;
+            }
+
+            await appSettings.replaceOne({ _id: MAIL_SETTINGS_DOC_ID }, doc, { upsert: true });
+            invalidateMailSettingsCache();
+
+            const previousSettings = previous.settings ?? {};
+            const contentChanged = validated.passwordProvided
+                || hasPassword !== previous.hasPassword
+                || ['host', 'port', 'security', 'user', 'fromName', 'fromAddress', 'linkBase']
+                    .some((key) => validated[key] !== previousSettings[key]);
+            // Comparison baseline is the PREVIOUS ADMIN RECORD (DA-19): with
+            // no admin record before, the first save always writes an event.
+            if (previous.source !== 'admin' || contentChanged) {
+                await audit.record({
+                    type: 'mail_settings_updated',
+                    result: 'success',
+                    ...auditContext(req),
+                    subjectUserId: null,
+                    detail: {
+                        host: validated.host,
+                        port: validated.port,
+                        security: validated.security,
+                        fromMasked: maskEmail(validated.fromAddress),
+                        hasPassword,
+                    },
+                });
+            }
+
+            res.json({ success: true, data: await getMailSettingsView(appSettings) });
+        } catch (error) {
+            if (error?.name === 'MailSettingsInputError') {
+                const payload = { success: false, message: error.message };
+                if (error.field) {
+                    payload.field = error.field;
+                }
+                res.status(error.status || 400).json(payload);
+                return;
+            }
+            // No request body in the log: it may carry a password.
+            sendError(res, error, 'POST /api/admin/mail-settings/save', { redact: true });
+        }
+    });
+
+    // Clear is idempotent: no admin record still answers 200 with the env
+    // view and writes no audit event (DA-20). Only `_id='mail_smtp'` is
+    // touched — templates live in a separate document (INV-11).
+    router.post('/mail-settings/clear', async (req, res) => {
+        try {
+            const previous = await getMailSettingsView(appSettings);
+            const hadAdminRecord = previous.source === 'admin';
+            if (appSettings) {
+                await appSettings.deleteOne({ _id: MAIL_SETTINGS_DOC_ID });
+            }
+            invalidateMailSettingsCache();
+            if (hadAdminRecord) {
+                await audit.record({
+                    type: 'mail_settings_cleared',
+                    result: 'success',
+                    ...auditContext(req),
+                    subjectUserId: null,
+                    detail: {},
+                });
+            }
+            res.json({ success: true, data: await getMailSettingsView(appSettings) });
+        } catch (error) {
+            sendError(res, error, 'POST /api/admin/mail-settings/clear', { redact: true });
+        }
+    });
+
     // Sends the fixed test mail and answers with the DELIVERY result (R24
     // add-on D160~D163). Order is fixed: availability (503) → address (400) →
     // per-account rate limit (429) → synchronous SMTP call → audit (success or
@@ -729,9 +874,11 @@ export function createAdminRouter({
     // not an interface error: it answers 200 sent:false with the redacted
     // describeDeliveryError summary — never the raw error, never a key, a
     // password, the full address or the body (§1.5 red lines).
+    // R25 (D197): the 503 precondition is the FIRST level (isMailConfigured);
+    // delivery uses the effective configuration (admin record or env fallback).
     router.post('/mail/test', async (req, res) => {
         try {
-            if (!mailer.isMailReady()) {
+            if (!(await mailer.isMailConfigured(appSettings))) {
                 res.status(503).json({ success: false, message: 'Email features are not available on this server' });
                 return;
             }
@@ -750,7 +897,7 @@ export function createAdminRouter({
             let sent = true;
             let reason = null;
             try {
-                await mailer.sendTestMail(address, req.body?.lng);
+                await mailer.sendTestMail(address, req.body?.lng, { templates: appSettings ?? null });
             } catch (deliveryError) {
                 sent = false;
                 reason = describeDeliveryError(deliveryError);

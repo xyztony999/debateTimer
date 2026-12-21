@@ -15,6 +15,7 @@ import { createAuditRouter } from './audit.js';
 import { createAuthRouter } from './auth.js';
 import { settleDeliveries } from '../lib/mailer.js';
 import * as mailerModule from '../lib/mailer.js';
+import { encryptMailPassword } from '../lib/mailSettings.js';
 
 // End-to-end behaviour of the R23 password-recovery and email-binding
 // endpoints over real HTTP: real auth middleware, real gate middleware and
@@ -225,7 +226,7 @@ const SEEDED_PENDING_TOKEN = 'a1b2c3d4'.repeat(8);
 // ------------------------------------------------------------ STATUS & ME
 
 describe('STATUS mailReady and the ME self-visible fields', () => {
-    test('STATUS exposes mailReady — false without the full configuration, true once all three keys are set (real mailer)', async () => {
+    test('STATUS mailReady is the second level — false even when the server default mail config is complete (R25)', async () => {
         const off = await startWorld({ realMailer: true });
         try {
             const body = await (await off.call('GET', '/api/auth/status')).json();
@@ -240,8 +241,17 @@ describe('STATUS mailReady and the ME self-visible fields', () => {
         try {
             const on = await startWorld({ realMailer: true });
             try {
+                // The channel itself is configured…
+                expect(await mailerModule.isMailConfigured(on.world.appSettings)).toBe(true);
+                // …but the user-facing surface is not open this round (D167).
+                expect(await mailerModule.isMailReady(on.world.appSettings)).toBe(false);
                 const body = await (await on.call('GET', '/api/auth/status')).json();
-                expect(body.data.mailReady).toBe(true);
+                expect(body.data.mailReady).toBe(false);
+                const reset = await on.call('POST', '/api/auth/password/request-reset', {
+                    body: { address: 'own@example.com' },
+                });
+                expect(reset.status).toBe(503);
+                expect((await reset.json()).code).toBe('EMAIL_UNAVAILABLE');
             } finally {
                 on.stop();
             }
@@ -249,6 +259,44 @@ describe('STATUS mailReady and the ME self-visible fields', () => {
             delete process.env.SMTP_HOST;
             delete process.env.SMTP_FROM;
             delete process.env.PUBLIC_ORIGIN;
+        }
+    });
+
+    test('an admin-saved mail config makes configured true but leaves the user surface closed (R25)', async () => {
+        const w = await startWorld({ realMailer: true });
+        try {
+            await w.world.appSettings.insertOne({
+                _id: 'mail_smtp', host: 'smtp.admin.example', port: 465, security: 'ssl',
+                user: 'mailer@example.com', fromName: 'Admin Mail', fromAddress: 'noreply@example.com',
+                linkBase: 'https://admin.example', pass: encryptMailPassword('admin-secret'),
+                updatedAt: Date.now(), updatedBy: 'chief',
+            });
+            expect(await mailerModule.isMailConfigured(w.world.appSettings)).toBe(true);
+            expect(await mailerModule.isMailReady(w.world.appSettings)).toBe(false);
+
+            const status = await (await w.call('GET', '/api/auth/status')).json();
+            expect(status.data.mailReady).toBe(false);
+
+            const reset = await w.call('POST', '/api/auth/password/request-reset', {
+                body: { address: 'own@example.com' },
+            });
+            expect(reset.status).toBe(503);
+            expect((await reset.json()).code).toBe('EMAIL_UNAVAILABLE');
+
+            // Registration with an email is ignored: no candidate, no mail, no event.
+            const registered = await w.call('POST', '/api/auth/register', {
+                body: {
+                    username: 'configured_but_closed', password: PASSWORD, agree: true,
+                    privacyVersion: PRIVACY_NOTICE_VERSION, email: 'ignored@example.com',
+                },
+            });
+            expect(registered.status).toBe(201);
+            await settleDeliveries();
+            const stored = await w.world.users.findOne({ username: 'configured_but_closed' });
+            expect(stored.emailPending).toBeUndefined();
+            expect(await w.world.auditLogs.countDocuments({ type: 'email_bind_requested' })).toBe(0);
+        } finally {
+            w.stop();
         }
     });
 

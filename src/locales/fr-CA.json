@@ -378,33 +378,24 @@
         "resetLinkDone": "Terminer",
         "resetPasswordDone": "Lien de réinitialisation émis pour {{name}}",
         "nav": {
-            "overview": "Aperçu",
             "users": "Utilisateurs",
             "templates": "Modèles",
             "announcements": "Annonces",
             "mail": "Courriel",
             "audit": "Journal d’audit",
-            "settings": "Paramètres du site",
-            "openMenu": "Ouvrir le menu de navigation"
+            "settings": "Paramètres du site"
         },
         "overview": {
             "userCount": "{{count}} au total",
-            "registration": "Paramètre d’inscription",
-            "currentAnnouncement": "Annonce actuelle",
             "newUsers7d": "{{count}} nouveaux ces 7 derniers jours",
             "regChangedBy": "Défini par {{name}} le {{time}}",
             "noAnnouncement": "Aucune annonce pour l’instant",
-            "selfNote": "Compte actuel",
             "recentAudit": "Activité récente",
-            "viewAllAudit": "Tout afficher",
-            "quickLinks": "Accès rapides"
+            "viewAllAudit": "Tout afficher"
         },
         "mail": {
-            "channel": "Canal courriel",
             "channelOn": "Activé",
             "channelOff": "Non activé",
-            "channelOffBanner": "Le courriel n’est pas encore activé : une fois le service configuré sur le serveur, les modèles modifiés ici s’appliqueront automatiquement.",
-            "channelOffHint": "Pour l’activer, configurez le service de courriel en suivant le guide de déploiement.",
             "recoveryTitle": "À propos de la récupération du mot de passe",
             "recoveryBody": "La récupération a deux voies : un administrateur peut émettre un lien de réinitialisation à usage unique depuis la page Utilisateurs, disponible à tout moment ; une fois un courriel vérifié associé au compte, il est aussi possible de demander un courriel de réinitialisation depuis la page de connexion — cette voie nécessite l’activation du courriel.",
             "test": {
@@ -414,7 +405,8 @@
                 "success": "Courriel de test envoyé à {{address}} — vérifiez la boîte de réception.",
                 "failed": "Échec du courriel de test : {{reason}}",
                 "tooMany": "Trop de tentatives — réessayez dans {{minutes}} minutes.",
-                "hint": "Envoie un vrai courriel de test à cette adresse avec la configuration actuelle."
+                "hint": "Envoie un vrai courriel de test à cette adresse avec la configuration actuelle.",
+                "notConfigured": "Le service de courriel n’est pas configuré. Enregistrez d’abord les paramètres ci-dessus."
             },
             "typeReset": "Courriel de réinitialisation",
             "typeVerify": "Courriel de vérification",
@@ -439,11 +431,85 @@
             "unsavedTitle": "Modifications non enregistrées",
             "unsavedBody": "Ce modèle comporte des modifications non enregistrées ; quitter les perdra.",
             "unsavedLeave": "Quitter et abandonner",
-            "unsavedStay": "Rester sur la page"
+            "unsavedStay": "Rester sur la page",
+            "sourceAdminShort": "Selon les paramètres enregistrés ici",
+            "sourceEnvShort": "Selon les paramètres par défaut du serveur",
+            "userVisible": "Les fonctions de courriel sont proposées aux utilisateurs : les champs de courriel à l’inscription et pour la récupération sont visibles.",
+            "userNotVisible": "Les fonctions de courriel ne sont pas encore proposées aux utilisateurs : les champs de courriel à l’inscription et pour la récupération restent masqués jusqu’à la mise à jour de l’avis de confidentialité.",
+            "offNext": "Aucun courriel ne peut partir. Enregistrez les paramètres du service de courriel ci-dessus pour l’activer.",
+            "offMissing": "Il manque : {{missing}}",
+            "offPassword": "Le mot de passe enregistré n’est plus utilisable. Saisissez-le à nouveau ci-dessus et enregistrez.",
+            "settings": {
+                "title": "Service de courriel",
+                "desc": "Les courriels système (réinitialisation du mot de passe, vérification du courriel) partent par ce service. L’enregistrement prend effet immédiatement.",
+                "sourceAdmin": "Les paramètres enregistrés ici par {{name}} le {{time}} sont utilisés.",
+                "sourceEnv": "Les paramètres par défaut du serveur sont utilisés. Enregistrer ici les remplace.",
+                "sourceEmpty": "Le service de courriel n’est pas configuré : aucun courriel ne peut partir. Remplissez ce formulaire et enregistrez pour l’activer.",
+                "sourceEnvPartial": "Les paramètres par défaut du serveur sont incomplets : aucun courriel ne peut partir. Complétez ce formulaire et enregistrez pour l’activer.",
+                "hostLabel": "Serveur SMTP",
+                "hostHelper": "Uniquement l’adresse du serveur, sans https:// ni port.",
+                "hostPlaceholder": "smtp.example.com",
+                "portLabel": "Port",
+                "securityLabel": "Chiffrement",
+                "securityHelper": "Dans le doute, suivez les indications de votre fournisseur de courriel.",
+                "securityStarttls": "STARTTLS (chiffrement après connexion, généralement le port 587)",
+                "securitySsl": "SSL/TLS (chiffré dès la connexion, généralement le port 465)",
+                "userLabel": "Compte",
+                "userHelper": "Uniquement si le service de courriel exige une connexion.",
+                "passwordLabel": "Mot de passe",
+                "passwordSet": "Défini. Laissez vide pour le conserver ; saisissez-en un nouveau pour le remplacer.",
+                "passwordUnset": "Non défini. Laissez vide si le service de courriel n’exige pas de connexion.",
+                "fromNameLabel": "Nom de l’expéditeur",
+                "fromNameHelper": "Le nom vu par les destinataires. Facultatif.",
+                "fromAddressLabel": "Adresse de l’expéditeur",
+                "fromAddressHelper": "L’adresse que les destinataires voient comme expéditeur.",
+                "linkBaseLabel": "Adresse du site",
+                "linkBaseHelper": "Les liens des courriels commencent par elle, p. ex. https://example.com. Uniquement le domaine, sans chemin après.",
+                "linkBasePlaceholder": "https://example.com",
+                "errHostRequired": "Saisissez l’adresse du serveur SMTP.",
+                "errHost": "Le serveur SMTP est une adresse comme smtp.example.com : sans https://, chemin ni port, aucun segment ne commence ni ne finit par un tiret, 253 caractères au plus.",
+                "errPort": "Le port est un nombre entier entre 1 et 65535.",
+                "errSecurity": "Choisissez un mode de chiffrement.",
+                "errUser": "Le compte peut faire 254 caractères au plus et ne doit contenir aucun caractère de contrôle (retour à la ligne, par exemple).",
+                "errPasswordLength": "Mot de passe trop long : 1024 caractères au plus.",
+                "errPasswordRequired": "Le serveur ou le compte a changé. Saisissez à nouveau le mot de passe.",
+                "errFromName": "Le nom de l’expéditeur peut faire 200 caractères au plus et ne doit contenir ni retour à la ligne ni les caractères `<` `>` `,` `;` `\"` `'`.",
+                "errFromAddress": "Saisissez une adresse d’expéditeur valide.",
+                "errLinkBase": "Saisissez l’adresse complète du site, p. ex. https://example.com : commençant par http:// ou https://, uniquement le domaine, sans chemin après.",
+                "saved": "Enregistré. La modification est immédiate. Envoyez un courriel de test pour confirmer que la connexion fonctionne.",
+                "errorNoKey": "Ce serveur ne peut pas encore conserver de mots de passe : des paramètres avec mot de passe ne peuvent pas être enregistrés. Enregistrez sans mot de passe pour l’instant, ou terminez la configuration du serveur et réessayez.",
+                "clearLabel": "Effacer les paramètres",
+                "clearConfirm": "Les paramètres du service de courriel enregistrés ici seront supprimés, y compris le mot de passe enregistré, et les paramètres par défaut du serveur seront utilisés. Si le serveur n’en a pas, aucun courriel ne pourra partir jusqu’au prochain enregistrement. Les modèles de courriel ne sont pas concernés. Effacer ?",
+                "cleared": "Paramètres du service de courriel effacés.",
+                "unsavedBody": "Les paramètres du service de courriel comportent des modifications non enregistrées ; quitter les perdra.",
+                "missingHost": "l’adresse du serveur",
+                "missingFrom": "l’expéditeur",
+                "missingLinkBase": "l’adresse du site"
+            }
         },
         "emailStatusUnbound": "Aucun",
         "emailStatusPending": "En attente de vérification",
-        "emailStatusVerified": "Vérifié"
+        "emailStatusVerified": "Vérifié",
+        "home": {
+            "title": "Tous les paramètres",
+            "backAria": "Retour à tous les paramètres",
+            "templateCount": "{{count}} modèles",
+            "templateCount_one": "{{count}} modèle",
+            "publicTemplateCount": "dont {{count}} publiés dans la galerie",
+            "publicTemplateCount_one": "dont {{count}} publié dans la galerie",
+            "auditTotal": "{{count}} entrées",
+            "auditTotal_one": "{{count}} entrée",
+            "auditLatest": "Dernière : {{time}}",
+            "recentEmpty": "Aucune entrée pour l’instant.",
+            "selfTotpOn": "Vérification en deux étapes activée",
+            "selfTotpOff": "Vérification en deux étapes désactivée",
+            "selfLinkAria": "Compte et sécurité de {{name}}",
+            "mailOnAdmin": "Service de courriel actif, selon les paramètres enregistrés ici",
+            "mailOnEnv": "Service de courriel actif, selon les paramètres par défaut du serveur",
+            "mailOff": "Service de courriel désactivé",
+            "mailMissing": "; il manque : {{missing}}",
+            "mailOffPassword": "Service de courriel désactivé : le mot de passe enregistré n’est plus utilisable"
+        }
     },
     "privacy": {
         "gate": {
@@ -594,7 +660,9 @@
             "email_bind_completed": "Courriel vérifié",
             "mail_template_updated": "Modèle de courriel modifié",
             "mail_template_reset": "Modèle de courriel rétabli par défaut",
-            "mail_test_sent": "Courriel de test envoyé"
+            "mail_test_sent": "Courriel de test envoyé",
+            "mail_settings_updated": "Paramètres du service de courriel enregistrés",
+            "mail_settings_cleared": "Paramètres du service de courriel effacés"
         },
         "eventGroup": {
             "auth": "Connexion et deux étapes",
@@ -627,7 +695,12 @@
             "textLength": "Longueur du texte",
             "hasOfflineAt": "Retrait auto défini",
             "maskedAddress": "Courriel (masqué)",
-            "action": "Action"
+            "action": "Action",
+            "host": "Serveur SMTP",
+            "port": "Port",
+            "security": "Chiffrement",
+            "fromMasked": "Expéditeur (masqué)",
+            "hasPassword": "Mot de passe défini"
         }
     },
     "share": {

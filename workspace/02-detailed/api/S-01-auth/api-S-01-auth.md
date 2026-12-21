@@ -3,17 +3,18 @@
 | 属性 | 值 |
 |------|-----|
 | 模块编码 | S-01（应用域：支撑业务域） |
-| 文档性质 | v1.0 部分为逆向归档：系统已上线，如实反映现有实现（路径、状态码、错误文案均为现网事实）。v1.1 增量部分以【R20】标注、v1.2 增量部分以【R23】标注、v1.3 增量部分以【R24】标注，均属前瞻设计，待代码阶段实现 |
-| 版本 | v1.3 |
-| 状态 | 稳定（v1.0）+ 设计稿（v1.1【R20】已实现未发布；v1.2【R23】待代码阶段实现；v1.3【R24】待代码阶段实现） |
-| 最后更新 | 2026-12-19 |
+| 文档性质 | v1.0 部分为逆向归档：系统已上线，如实反映现有实现（路径、状态码、错误文案均为现网事实）。v1.1 增量部分以【R20】标注、v1.2 增量部分以【R23】标注、v1.3 增量部分以【R24】标注——均已随发版上线，属现网事实；v1.4 增量部分以【R25】标注——已实现（2026-12-21 交付，待发版） |
+| 版本 | v1.4 |
+| 状态 | 稳定（v1.0）+ 已发布（v1.1【R20】，2026-11-24，PR #91；v1.2【R23】，2026-12-19，PR #94，邮件通道待启用；v1.3【R24】，2026-12-20，PR #95）；v1.4【R25】已实现（2026-12-21 交付，待发版） |
+| 最后更新 | 2026-12-21 |
 | 功能类型 | 主数据类（聚合根=账号，被 S-02/S-04/D-01 以 ownerId/userId 引用；生命周期=启用/禁用，无审批流） |
-| 管理模式 | MIXED（账号本体自管：注册/登录驱动；注册开关设置为托管：存储属 D-02 app_settings 单例，本模块每次请求读取，写侧为管理台治理接口）。【R20】隐私说明正文与版本随代码发布，不在运行时写入。【R23】邮件投递托管给 P-06（本模块决定何时发、发什么、什么语言）。【R24】邮件主题与正文改为经 P-06 渲染取值（模板机制属 P-06，发送时机仍属本模块，D140） |
-| 上游依据 | S-01 PRD v1.3（决策 D92~D102 + §5.14【R24】）；BA v1.5 §2.1.1；AA v1.6 §2.2.1 / §2.4.6；FL v1.8 §2.2.1.1 / §2.3.1.1 / §2.4.1.1；R20 安全与合规设计说明；【R23】用户裁定 D83~D87；【R24】用户裁定 D114~D119 与设计决策 D120~D124（AA v1.6 更新记录）、D142~D147（本文 §1.3 D26~D31 为其模块落点） |
+| 管理模式 | MIXED（账号本体自管：注册/登录驱动；注册开关设置为托管：存储属 D-02 app_settings 单例，本模块每次请求读取，写侧为管理台治理接口）。【R20】隐私说明正文与版本随代码发布，不在运行时写入。【R23】邮件投递托管给 P-06（本模块决定何时发、发什么、什么语言）。【R24】邮件主题与正文改为经 P-06 渲染取值（模板机制属 P-06，发送时机仍属本模块，D140）。【R25】邮件通道的配置来源扩展为「后台配置优先、服务器环境变量兜底」——判定与投递仍托管给 P-06，本模块的 HTTP 契约不变 |
+| 上游依据 | S-01 PRD v1.3（决策 D92~D102 + §5.14【R24】）；BA v1.5 §2.1.1；AA v1.6 §2.2.1 / §2.4.6；FL v1.8 §2.2.1.1 / §2.3.1.1 / §2.4.1.1；R20 安全与合规设计说明；【R23】用户裁定 D83~D87；【R24】用户裁定 D114~D119 与设计决策 D120~D124（AA v1.6 更新记录）、D142~D147（本文 §1.3 D26~D31 为其模块落点）；【R25】S-01 PRD v1.4 §5.12（决策 D189）、P-06 PRD v1.2 §5.9.5、P-06 API v1.2 §4.1.8（本文 §1.3 D33 为全局 D198 / D205 的模块落点） |
 | 实现锚点 | `server/routes/auth.js`、`server/routes/admin.js:41-102`（注册开关两接口）、`server/lib/authPolicy.js`、`server/lib/password.js`、`server/lib/session.js`、`server/lib/authMiddleware.js`、`server/lib/rateLimits.js`、`server/index.js:122,131`（挂载） |
 | 【R20】规划落点 | `server/lib/totp.js`、`server/lib/totpCrypto.js`、`server/lib/preloginTickets.js`、`server/lib/authGates.js`、`server/lib/privacyNotices.js`、`server/routes/privacy.js`、`server/scripts/reset-totp.js`；`server/.env.example` |
 | 【R23】规划落点 | `server/lib/mailer.js`（nodemailer 封装与 SMTP 配置探测）、`server/routes/auth.js` 扩展（PASSWORD-RESET-REQUEST、PASSWORD-RESET-COMPLETE、EMAIL-REQUEST-VERIFICATION、EMAIL-VERIFY）、`server/lib/authGates.js` 放行清单 +2、`server/index.js`（users 部分唯一索引、新限流器挂载）、`server/.env.example`（SMTP_* 与新限流 env） |
 | 【R24】规划落点 | `server/routes/auth.js` 扩展（REGISTER 可选 `email` 与占用预检、EMAIL-VERIFY 改令牌单因子）、`server/lib/authGates.js` 放行清单 +1（EMAIL-VERIFY 入 (b) 组）、`server/lib/rateLimits.js` 新增 registerEmail 限流器、`server/index.js` 新增 `emailPending.tokenHash` 部分索引、`server/.env.example`（registerEmail 限流 env）；投递调用点改经 `mailTemplates.renderMailMessage`（P-06 API v1.0 §4.1.4，D140） |
+| 【R25】规划落点 | `server/routes/auth.js` 的四处 `mailer.isMailReady(` 调用点加 `await` 与 `appSettings` 实参（STATUS、REGISTER、PASSWORD-RESET-REQUEST、EMAIL-REQUEST-VERIFICATION——`server/routes/auth.js:217,235,863,1032`）；三处投递调用点不变（已传 `templates: appSettings`）；无新增文件、无新增环境变量、无新增限流器；判定与生效配置的实现在 P-06（`server/lib/mailSettings.js`，P-06 API v1.2 §4.1.8） |
 
 ## 1. 模块设计概述
 
@@ -30,13 +31,14 @@
 - 【R23】忘记口令的账号经两条通道找回：管理员签发一次性重置链接（签发接口在 D-01 A8，完成接口在本模块），或用已验证邮箱自助请求重置邮件；
 - 【R23】登录用户可在设置页绑定并验证邮箱、可更换（一邮箱一账号）；验证邮件与重置邮件经 P-06 投递，未配置 SMTP 时邮件面整体收起。
 - 【R24】邮件功能启用后，注册请求可带邮箱（选填）：填写即写候选子文档并发验证邮件（与设置页绑定同一模板同一路径），验证不依赖登录（任意浏览器点开链接即可）；验证之前账号照常使用、只是不能用邮箱找回；不填时注册的请求与响应和 v1.2 逐字节一致（R24 用户裁定 D118，修订 R23 D86「注册页不动」）。
+- 【R25】STATUS 的 `mailReady` 自 v1.4 起表示「邮件功能已对用户开放」（= 发信服务已配置 **且** 现行隐私说明已覆盖邮箱）。本轮隐私说明不升版，字段恒为 false——用户侧邮件界面与三处邮件入口继续隐藏（用户裁定 D167）；发信服务改由管理员在后台配置（P-06-03），三条发信路径取生效配置（后台配置优先、服务器环境变量兜底），本模块的 HTTP 契约不变。
 
 ### 1.2 边界说明
 
 | 方向 | 内容 |
 |------|------|
 | 做什么 | 注册、登录、退出、当前用户查询、注册状态查询；注册开关的管理侧读/写两接口（本表收录并详设，路由文件属治理面）；【R20】两步验证的登录校验与绑定管理；【R20】隐私说明读取与同意提交；【R20】登录后门控；【R23】忘记密码两接口（邮件自助请求、完成重置）与邮箱绑定两接口（发起验证、完成验证）；【R23】重置链接的签发归 D-01 A8（`POST /api/admin/password-reset/issue`），本模块只承载完成侧与令牌子文档语义；【R24】REGISTER 增可选 `email`（占用预检仅查已验证地址、按邮箱限流）、EMAIL-VERIFY 改令牌单因子（不再要求会话） |
-| 不做什么 | 用户清单/禁用/角色/改密/删除（D-01 `server/routes/admin.js:112-241`）；app_settings 存储模式本身（D-02）；登录/注册端点的限流机制实现（P-02，本模块只挂载）；改密自助、验证码、OAuth、注册审批（PRD §3.2 不做）；【R20】两步验证的管理员重置（D-01 A7）；【R20】审计日志的存储与查询（P-04）；【R20】用户自助导出或删除数据；【R23】SMTP 投递实现与配置探测细节（P-06 `server/lib/mailer.js`，本模块只调用投递并获得成功/异常）；【R23】管理员签发接口（D-01 A8）；【R23】解绑邮箱（PRD §3.2） |
+| 不做什么 | 用户清单/禁用/角色/改密/删除（D-01 `server/routes/admin.js:112-241`）；app_settings 存储模式本身（D-02）；登录/注册端点的限流机制实现（P-02，本模块只挂载）；改密自助、验证码、OAuth、注册审批（PRD §3.2 不做）；【R20】两步验证的管理员重置（D-01 A7）；【R20】审计日志的存储与查询（P-04）；【R20】用户自助导出或删除数据；【R23】SMTP 投递实现与配置探测细节（P-06 `server/lib/mailer.js`，本模块只调用投递并获得成功/异常）；【R25】发信服务的配置界面、两级可用性的判定与缓存（P-06-03，本模块只调用 `isMailReady(appSettings)` 取第二级结果）；【R23】管理员签发接口（D-01 A8）；【R23】解绑邮箱（PRD §3.2） |
 | 边界注记 | `GET/PUT /api/admin/settings/registration` 代码位于 `admin.js`（D-01/D-02 治理面路由文件），因业务语义属 S-01 注册准入控制（FL S-01-03），接口详设归本档；D-01 文档侧只作引用，不重复详设。【R20】隐私说明读取接口挂独立的 `/api/privacy` 前缀，语义属本模块的「隐私告知与同意」子模块（AA 2.2.1.5）。【R23】邮箱绑定两接口与密码两接口都是三段式（api-path-rules.md §2 第 2 条）；邮件的文案与语言属本模块业务规则，投递属 P-06（AA v1.4 §2.4.6，按平台支撑域约定不标注对 P-06 的调用关系） |
 
 ### 1.3 设计决策
@@ -75,6 +77,7 @@
 | 【R24】D30 | users 新增部分索引 `{ 'emailPending.tokenHash': 1 }`（partialFilterExpression 字段存在）——EMAIL-VERIFY 按 tokenHash 单独查号（匿名、不限流），每次尝试必须是索引 seek（R24 D146；镜像 R23 M-6 的 `passwordReset.tokenHash` 先例） | 单因子化后查号不再带 `_id` 前置条件，沿用 M-6 的索引结论 |
 | 【R24】D31 | 审计 `email_bind_requested`/`email_bind_completed` 的 `action` 扩第三值 `register`（EP-IDENT-11；来源注明是注册，不新增事件类型）（R24 D131，全局 D147） | 注册路径沿用既有验证邮件事件，仅扩来源标注 |
 | 【R24】D32 | 两处投递调用点（EMAIL-REQUEST-VERIFICATION 与 PASSWORD-RESET-REQUEST 后台任务）改经 `mailTemplates.renderMailMessage` 取主题与正文（管理员可编辑模板；未编辑用默认=R23 §8.2/§8.3 文案）（P-06 API §4.1.4，全局 D140） | 模板机制属 P-06（D120 边界修订）；对外请求/响应契约与既有错误码不变 |
+| 【R25】D33 | `mailReady` 的判据自 v1.4 起改为 P-06 的第二级判定「邮件功能已对用户开放」= `await mailer.isMailReady(appSettings)` = 发信服务已配置 **且** 现行隐私说明已覆盖邮箱；本轮后一项恒为否（隐私说明仍为 2026.11.1），字段恒为 false。三处用户侧邮件入口（PASSWORD-RESET-REQUEST、EMAIL-REQUEST-VERIFICATION、REGISTER 带 `email`）的 503 条件随之改述为「邮件功能未对用户开放」；HTTP 契约零变更。两条邮件通道的投递入口 `sendResetMail` / `sendVerificationMail` 签名与调用点不变，内部改为取生效配置（后台配置优先、服务器环境变量兜底；来源为后台配置时链接基址取其配置值）（全局 D198 / D202 / D205） | S-01 PRD v1.4 §5.12（D189，修订 R23 D110 / D96 的判据表述）；P-06 PRD v1.2 §5.9.5；`isMailReady()` 改异步后调用点必须加 `await`——漏写会把 Promise 当真值、503 判据失效（`server/routes/auth.js:217,235,863,1032`） |
 
 逆向归档差异注记：S-01 PRD §8 表格中「管理台写开关 400 非布尔」与实现一致；PRD §6「无『清除回落 env』操作」与本档收录的 PUT 语义一致（无删除/清空端点，恢复 env 语义需手工删除 app_settings 文档，见 `server/.env.example` 注释）。
 
@@ -142,11 +145,12 @@
 | 【R20】PRIVACY_RATE_WINDOW_MS / MAX env | 配置 | 默认 60000 / 60 |
 | 【R20】P-02 按键尝试限流器 | 组件 | `createAttemptLimiter`（P-02 API v1.1 §4.4.1 L6），供 TOTP-VERIFY、TOTP-RECOVER、TOTP-CONFIRM 使用（同一账号共用计数） |
 | 【R20】P-04 auditLog | 组件 | `recordAudit`、`consentOf`（P-04 API §4.4.2） |
-| 【R23】nodemailer | 库（新增依赖） | 经 `server/lib/mailer.js` 封装；`SMTP_HOST` + `SMTP_FROM` 齐备**且** `PUBLIC_ORIGIN` 为合法来源即视为已配置（端口默认 587，账号密码可选；【R23 复查修订 M-4】邮件链接基址不信任请求 Host 头）；未配置时 `isMailReady()` 为 false，发送类接口 503 |
+| 【R23】nodemailer | 库（新增依赖） | 经 `server/lib/mailer.js` 封装；`SMTP_HOST` + `SMTP_FROM` 齐备**且** `PUBLIC_ORIGIN` 为合法来源即视为已配置（端口默认 587，账号密码可选；【R23 复查修订 M-4】邮件链接基址不信任请求 Host 头）；未配置时 `isMailReady()` 为 false，发送类接口 503。【R25 修订】自 v1.4 起配置来源为「后台保存的发信服务配置优先、上述环境变量兜底」（P-06-03）；`isMailReady(appSettings)` 表第二级「邮件功能已对用户开放」（异步，调用点加 `await`），本轮恒为 false、发送类接口恒 503 |
 | 【R23】SMTP_HOST / SMTP_PORT / SMTP_USER / SMTP_PASS / SMTP_FROM env | 配置 | HOST 与 FROM 必配、其余可选（无鉴权中继兼容）；键清单入 `server/.env.example` 与部署文档 |
 | 【R23】AUTH_PASSWORD_RESET_RATE_WINDOW_MS / MAX、AUTH_PASSWORD_RESET_EMAIL_RATE_WINDOW_MS / MAX、EMAIL_BIND_RATE_WINDOW_MS / MAX env | 配置 | 默认 3 600 000 ms；MAX 默认 10（per-IP）/ 5（per-邮箱）/ 5（per-账号）；见 §3.4 配置项表 |
 | 【R24】AUTH_REGISTER_EMAIL_RATE_WINDOW_MS / MAX env | 配置 | 默认 3 600 000 ms / 5 次——REGISTER 带 `email` 时按归一化地址的限流键（EP-PROTECT-05 扩行 `registerEmail`；无论地址是否占用都计数，D28） |
 | 【R24】mailTemplates.renderMailMessage | 组件（P-06） | 发信路径取主题与正文：注册验证邮件、设置页绑定验证邮件、邮件自助重置邮件三处共用渲染路径；模板未编辑用默认（R23 §8.2/§8.3 文案）、渲染失败回退默认（P-06 API v1.0 §4.1.4，D32/D140） |
+| 【R25】mailer.isMailReady / sendResetMail / sendVerificationMail | 组件（P-06） | `isMailReady(appSettings)`：第二级判定（发信服务已配置且现行隐私说明已覆盖邮箱），STATUS 与三处用户侧邮件入口调用；两个发信函数签名与调用点不变，内部取生效配置（传输参数、`from`、链接基址——后台配置优先、环境变量兜底；P-06 API v1.2 §4.1.8，D33） |
 | 【R23】PUBLIC_ORIGIN env | 邮件通道必填（A8 签发可选） | 两条邮件通道拼接链接基址的唯一来源（【R23 复查修订 M-4】合法来源：http(s)、主机名非空、除单个斜杠外无路径、无查询串与片段，非法视同未配置——请求 Host 头可被伪造）；A8 管理员签发不依赖它（缺省用请求 Host 头，签发人看到的就是自己请求的地址） |
 
 ### 3.3 权限模型
@@ -198,7 +202,7 @@
 | 【R23】400 | 邮箱地址格式不符 | `Please enter a valid email address` | `EMAIL_FORMAT` | EMAIL-REQUEST-VERIFICATION、PASSWORD-RESET-REQUEST |
 | 【R23】400 | 重置或验证链接无效、过期或已用（不区分具体原因） | `Reset link is invalid or expired, please contact the administrator or request a new email`／`Verification link is invalid or expired, request a new email from settings` | `LINK_INVALID` | PASSWORD-RESET-COMPLETE、EMAIL-VERIFY（两接口 message 各一句、code 共用；D106 就地修订：完成提示两通道合一，见 §6） |
 | 【R23】409 | 邮箱已被其他账号使用（预检或并发兜底） | `This email is already in use by another account` | `EMAIL_TAKEN` | EMAIL-REQUEST-VERIFICATION（预检，候选保留）、EMAIL-VERIFY（部分唯一索引兜底，候选保留可换地址重发） |
-| 【R23】503 | 服务器未配置 SMTP | `Email features are not available on this server` | `EMAIL_UNAVAILABLE` | PASSWORD-RESET-REQUEST、EMAIL-REQUEST-VERIFICATION（PASSWORD-RESET-COMPLETE 与 EMAIL-VERIFY 不发邮件，不受此影响） |
+| 【R23】503 | 服务器未配置 SMTP——【R25 修订】触发条件改述为「邮件功能未对用户开放」（P-06 第二级判定），message 与 code 不变 | `Email features are not available on this server` | `EMAIL_UNAVAILABLE` | PASSWORD-RESET-REQUEST、EMAIL-REQUEST-VERIFICATION（PASSWORD-RESET-COMPLETE 与 EMAIL-VERIFY 不发邮件，不受此影响） |
 | 【R23】400 | 需要密码证明而未提供 | `Password is required to change email settings` | `PASSWORD_REQUIRED` | EMAIL-REQUEST-VERIFICATION（code 复用、message 独立） |
 | 【R23】400 | 密码证明不正确 | `Password is incorrect` | — | EMAIL-REQUEST-VERIFICATION（口令证明先于限流执行，口令错误不消耗该账号的发送限额，见 §4.4 EMAIL-REQUEST-VERIFICATION 第 3 步注） |
 | 【R23】500 | 验证邮件投递失败（SMTP 异常） | `Verification email could not be sent, please try again` | — | EMAIL-REQUEST-VERIFICATION（发送类失败如实报错，不作统一响应；候选已写入可重试，受每账号限流约束） |
@@ -236,14 +240,14 @@
 | TOTP_ATTEMPT_RATE_MAX | 否 | 5 | 用默认值 |
 | PRIVACY_RATE_WINDOW_MS | 否 | 60000 | 用默认值 |
 | PRIVACY_RATE_MAX | 否 | 60 | 用默认值 |
-| 【R23】SMTP_HOST | 邮件功能必填 | 无 | `isMailReady()` 为 false：PASSWORD-RESET-REQUEST、EMAIL-REQUEST-VERIFICATION 返回 503（code `EMAIL_UNAVAILABLE`）；设置页不显示邮箱一栏、绑定引导提示不出现、忘记密码页只显示联系管理员说明；管理员签发链接不受影响 |
+| 【R23】SMTP_HOST | 邮件功能必填 | 无 | `isMailReady()` 为 false：PASSWORD-RESET-REQUEST、EMAIL-REQUEST-VERIFICATION 返回 503（code `EMAIL_UNAVAILABLE`）；设置页不显示邮箱一栏、绑定引导提示不出现、忘记密码页只显示联系管理员说明；管理员签发链接不受影响。【R25 修订】自 v1.4 起本键与下列 `SMTP_*`、`PUBLIC_ORIGIN` 退为兜底——没有后台保存的发信服务配置（P-06-03）时才生效，键名与取值不变；本行的「为 false」指第二级判定 |
 | 【R23】SMTP_FROM | 邮件功能必填 | 无 | 同上（与 HOST、PUBLIC_ORIGIN 三者齐备即视为已配置；缺一视同未配置） |
 | 【R23】SMTP_PORT / SMTP_USER / SMTP_PASS | 否 | 587 / 无 / 无 | 端口用默认；账号密码缺省即无鉴权（内网中继兼容） |
 | 【R23】AUTH_PASSWORD_RESET_RATE_WINDOW_MS / MAX | 否 | 3600000 / 10 | 用默认值（忘记密码请求 per-IP） |
 | 【R23】AUTH_PASSWORD_RESET_EMAIL_RATE_WINDOW_MS / MAX | 否 | 3600000 / 5 | 用默认值（忘记密码请求 per-归一化邮箱；无论地址是否命中账号都计数，避免通过计数差异探测存在性） |
 | 【R23】EMAIL_BIND_RATE_WINDOW_MS / MAX | 否 | 3600000 / 5 | 用默认值（发送验证邮件 per-账号） |
 | 【R24】AUTH_REGISTER_EMAIL_RATE_WINDOW_MS / MAX | 否 | 3600000 / 5 | 用默认值（REGISTER 带 `email` 时按归一化地址计数；无论地址是否被占用都计数，防止同一地址被反复发信——D28） |
-| 【R23】PUBLIC_ORIGIN | 邮件功能必填（A8 可选） | 无 | 两条邮件通道的链接基址，只认此配置不认请求 Host 头（【R23 复查修订 M-4】伪造 Host 可把邮件链接指到别处）；非法格式视同未配置。A8 签发链接缺省用请求 Host 头 |
+| 【R23】PUBLIC_ORIGIN | 邮件功能必填（A8 可选） | 无 | 两条邮件通道的链接基址，只认此配置不认请求 Host 头（【R23 复查修订 M-4】伪造 Host 可把邮件链接指到别处）；非法格式视同未配置。A8 签发链接缺省用请求 Host 头。【R25 修订】自 v1.4 起退为兜底：来源为后台保存的发信服务配置时，两条邮件通道的链接基址取该配置里的站点链接基址（同样不认请求 Host 头）；A8 签发链接的规则不变、不读后台配置 |
 
 主密钥的校验规则：base64 解码后必须恰好 32 字节，否则视同未配置。服务启动时校验一次并缓存结果。
 
@@ -554,7 +558,7 @@ MQ 事件：无。标签重建：无。
 #### STATUS — GET /api/auth/status
 
 - 请求：无参数、无请求体；匿名。
-- 处理：`registrationState()` 一次快照（countDocuments + 单例读取）+【R23】`isMailReady()`（SMTP 配置探测结果，启动时缓存）。
+- 处理：`registrationState()` 一次快照（countDocuments + 单例读取）+【R23】`isMailReady()`（SMTP 配置探测结果，启动时缓存）。【R25 修订】改为 `await mailer.isMailReady(appSettings)`——判定移入 P-06（要读数据库里的后台配置，故由同步改异步），结果经 P-06 进程内缓存。
 - 响应 200：
 
 ```json
@@ -563,11 +567,12 @@ MQ 事件：无。标签重建：无。
 
 - 语义：`hasUsers=false` 时 `registrationOpen` 恒为 true（I6 优先级 1）；前端据此驱动登录页形态与首用户引导。500 仅数据库异常。
 - 【R23】`mailReady`（v1.2 就地修订，决策 D110）：服务器是否已配置邮件面——`SMTP_HOST` 与 `SMTP_FROM` 齐备**且** `PUBLIC_ORIGIN` 是合法来源（【R23 复查修订 M-4】：邮件链接只认配置的基址，不认请求 Host 头——伪造的 Host 会把邮件里的链接指到别处；非法格式视同未配置）。消费方：① 忘记密码页（password-recovery PageSpec §5.1）据此渲染/收起邮件表单——未配置时页面只留管理员通道说明，`POST /api/auth/password/request-reset` 的 503 只是兜底；② 设置页「邮箱」卡（S-01-account PageSpec §5.4）据此整体显隐。选挂载在 STATUS 而非 /me 的理由：忘记密码页是匿名页，而 AuthContext 启动时本就拉取 /status，一个字段同时服务匿名与登录两面。
-- 锚点：`server/routes/auth.js:56-63`。
+- 【R25 修订】（决策 D33，全局 D205；修订 R23 D110 的判据）`mailReady` 自 v1.4 起表示**邮件功能是否已对用户开放** = 发信服务已配置（P-06 第一级：后台保存的配置优先、服务器环境变量兜底；主机、发件人、站点链接基址齐备且密码封套可解）**且**现行隐私说明已覆盖邮箱相关内容。本轮隐私说明不升版（仍为 2026.11.1，不改 `server/lib/privacyNotices.js`），后一项恒为否——**`mailReady` 恒为 false，用户侧邮件界面与三处邮件入口照旧不出现**，与现网表现一致（用户裁定 D167）。响应结构不变（仍是一个布尔字段）、消费方不变、门控放行不变。它**不是**「发信服务是否已配置」——那一个事实只在后台接口里给（P-06 API v1.2 §4.4.12），管理员在后台配好发信服务后本字段仍然是 false，直到新版隐私说明上线。
+- 锚点：`server/routes/auth.js:56-63`（R23 归档时）；现为 `:210-222`（【R25】按现码更正）。
 
 #### REGISTER — POST /api/auth/register
 
-- 请求体：`{ "username": string, "password": string, "agree": boolean, "privacyVersion": string }`。【R20】后两个字段 v1.1 起必填。【R24】可选 `email`（string，邮件功能启用后接受；**不填时请求与响应和 v1.2 逐字节一致**——`mailReady` 为假时该字段被忽略，注册页本就不显示邮箱栏）。【R24】可选 `lng`（EP-I18N-01 三值；只随 `email` 一起携带——验证邮件的语言随注册页界面语言，缺失或非法回退 `en`；不填 `email` 时不带该字段，请求与响应保持逐字节一致）。
+- 请求体：`{ "username": string, "password": string, "agree": boolean, "privacyVersion": string }`。【R20】后两个字段 v1.1 起必填。【R24】可选 `email`（string，邮件功能启用后接受；**不填时请求与响应和 v1.2 逐字节一致**——`mailReady` 为假时该字段被忽略，注册页本就不显示邮箱栏；【R25 修订】`mailReady` 自 v1.4 起表示「邮件功能已对用户开放」，本轮恒为假——注册页照旧不显示邮箱栏、带了 `email` 也被忽略）。【R24】可选 `lng`（EP-I18N-01 三值；只随 `email` 一起携带——验证邮件的语言随注册页界面语言，缺失或非法回退 `en`；不填 `email` 时不带该字段，请求与响应保持逐字节一致）。
 - 处理顺序（每步失败即返回；【R24】次序固化——隐私同意、开关、字段校验的先后不可改坏）：①开关判定（403）→ ②【R20】同意校验 → ③格式校验（400；【R24】含可选 `email` 的地址格式）→ ④查重（409）→ ④a.【R24】邮箱占用预检（仅当带了 `email`）→ ⑤建号（首用户 admin）→ ⑥首用户附带迁移 → ⑦【R20】审计 → ⑧签发会话 → ⑨【R24】后台投递验证邮件（带 `email` 时）。注意限流中间件先于处理器，注册关闭期间请求仍计数（测试锚点 `server/routes/authRoutes.test.js:175`）；【R24】带 `email` 的请求另过 `registerEmail` 按邮箱键限流（与 per-IP 键叠加，任一命中即 429）。
 - 【R20】同意校验（②）：
   - `agree !== true` → 400 `Privacy notice consent is required`，code `PRIVACY_CONSENT_REQUIRED`；
@@ -579,6 +584,7 @@ MQ 事件：无。标签重建：无。
   - 建号时随账号写入 `emailPending: { address, tokenHash, expiresAt, requestedAt }`（无 `email` 子文档；来源记审计 `action:'register'`，不落子文档字段）；
   - 验证邮件在**响应之后**经后台任务投递（沿 R23 M-2 统一响应先行的先例）：注册响应不等邮件发完；投递失败不回滚注册（账号照常创建，用户可在设置页重发验证邮件）；
   - 主题与正文经 `mailTemplates.renderMailMessage('email_verify', lng, link)` 取值（D32/D140；`lng` 随注册请求界面语言，缺失或非法回退 `en`）。
+  - 【R25】后台投递调用 `mailer.sendVerificationMail` 的签名与调用点不变（已传 `templates: appSettings`），内部取生效配置——后台保存的发信服务配置优先、服务器环境变量兜底（D33）。
 - 【R20】建号文档在 v1.0 字段之外增加 `privacy: {version: privacyVersion, consentedAt: new Date()}`。
 - 【R20】审计（⑦）：先写 `registered`（detail `{role}`，consent `consented`），再写 `privacy_consented`（detail `{version, channel:'register'}`，consent `consented`）。【R24】带 `email` 时在投递成功后再写 `email_bind_requested`（actor 与 subject 均为新账号；detail `{ action:'register', maskedAddress }`，consent `consented`——同意发生在同一请求内；投递在后台任务中完成，事件随后台任务写入）。任一前台审计失败则 500（账号已建成但没有会话）；后台任务的审计失败只写脱敏日志、不影响已发出的响应。
 - 响应 201 + Set-Cookie（dt_session）：
@@ -843,13 +849,13 @@ MQ 事件：无。标签重建：无。
 - 鉴权：匿名；门控放行（(b) 组，D23）。限流：per-IP 与 per-归一化邮箱双键（D24），任一命中即 429（带 `Retry-After`）。
 - 请求体：`{ "address": string, "lng"?: string }`。
 - 处理顺序（每步失败即返回）：
-  1. `isMailReady()` 为 false（SMTP 或 `PUBLIC_ORIGIN` 未配置）→ 503 `Email features are not available on this server`（code `EMAIL_UNAVAILABLE`）；
+  1. `isMailReady()` 为 false（SMTP 或 `PUBLIC_ORIGIN` 未配置）→ 503 `Email features are not available on this server`（code `EMAIL_UNAVAILABLE`）——【R25 修订】判据为 P-06 第二级「邮件功能未对用户开放」（`await mailer.isMailReady(appSettings)`；本轮恒为 503），message 与 code 不变；
   2. 地址格式不符 → 400（code `EMAIL_FORMAT`）；归一化（trim + 转小写）；
   3. 双键限流：per-IP 键由中间件在处理器之前计数（400、503 也计数）；per-邮箱键排在 503 判定与格式校验之后、无论地址是否命中账号都计数——这两类响应不进邮箱键（任一命中即 429，带 `Retry-After`）；
   4. **立即返回统一成功响应**（【R23 复查修订 M-2】响应不等任何账号相关处理）：
   5. 响应之后的后台任务（`deliverInBackground`，进程内记录在途任务，失败只交给路由写脱敏日志、不成未处理 rejection）：
      - 按 address 查用户（`email.address` 等值匹配；`emailPending` 的候选地址不参与查找——候选未确认前不属于账号）；**未命中**：后台什么都不写——不写令牌、不产生审计事件（决策 D94/D98；不存在账号无可挂靠）；
-     - **命中**：生成令牌（32 字节 hex）→ `$set: { passwordReset: { tokenHash, channel:'email', expiresAt, requestedAt } }`（覆盖可能存在的旧令牌，旧链接作废）→ 经 `mailer.sendResetMail({to, lng, token})` 投递（`lng` 按 D20 归一：不在 EP-I18N-01 内按 `en`，不报错；链接基址 = `PUBLIC_ORIGIN`，【R23 复查修订 M-4】不认请求 Host 头）→ 投递成功或失败都审计 `password_reset_email_requested`（actor null、subject 该账号、consent `anonymous_attempt`、detail `{ maskedAddress }`）；
+     - **命中**：生成令牌（32 字节 hex）→ `$set: { passwordReset: { tokenHash, channel:'email', expiresAt, requestedAt } }`（覆盖可能存在的旧令牌，旧链接作废）→ 经 `mailer.sendResetMail({to, lng, token})` 投递（`lng` 按 D20 归一：不在 EP-I18N-01 内按 `en`，不报错；链接基址 = `PUBLIC_ORIGIN`，【R23 复查修订 M-4】不认请求 Host 头；【R25】投递入口的签名与调用点不变，内部改为取生效配置——来源为后台保存的发信服务配置时，链接基址、`from` 与传输参数都取自那份配置，同样不认请求 Host 头）→ 投递成功或失败都审计 `password_reset_email_requested`（actor null、subject 该账号、consent `anonymous_attempt`、detail `{ maskedAddress }`）；
      - **投递异常**：捕获并写投递失败日志——只记事件名与脱敏摘要 `describeDeliveryError`，错误对象不进日志：服务商拒信文本常回显收件地址，邮箱全文不入日志，D19；
 - 响应 200（无论命中与否、投递成败，一律此结构，无 data）：
 
@@ -886,13 +892,13 @@ MQ 事件：无。标签重建：无。
 - 鉴权：requireAuth；**受门控**（不入豁免，D23）。限流：per-账号 5 次/3600s（D24）。
 - 请求体：`{ "address": string, "password"?: string, "lng"?: string }`。
 - 处理顺序：
-  1. `isMailReady()` 为 false → 503（code `EMAIL_UNAVAILABLE`）——设置页在未配置时本就不显示邮箱一栏，此 503 兜底直连调用；
+  1. `isMailReady()` 为 false → 503（code `EMAIL_UNAVAILABLE`）——设置页在未配置时本就不显示邮箱一栏，此 503 兜底直连调用。【R25 修订】判据为 P-06 第二级「邮件功能未对用户开放」（`await mailer.isMailReady(appSettings)`；本轮恒为 503）；
   2. 地址格式不符 → 400（code `EMAIL_FORMAT`）；归一化；`lng` 归一（同 D20）；
   3. 口令证明（D22，沿 TOTP-SETUP 第 2 步）：会话创建于 `RECENT_PASSWORD_WINDOW_MS` 内则免输；否则须带 `password`——缺失 400（code `PASSWORD_REQUIRED`），不正确 400 `Password is incorrect`。【R23 复查注（W-3）】本步先于第 4 步的每账号限流执行：口令不正确在第 3 步即返回，不计入该账号的发送限额（限额只对走到第 4 步的请求计数）；
   4. 每账号限流（429 带 `Retry-After`）。【R23 复查修订（M-3，就地）】本步先于第 5 步的唯一性预检执行——注册开放，若 409 预检不计数，任何登录用户可不限次探测某邮箱是否已绑定账号；预检的 409 与投递请求共用同一配额；
   5. 唯一性预检：`users.findOne({ _id: { $ne: 本人 }, $or: [{ 'email.address': address }] })` 命中 → 409（code `EMAIL_TAKEN`）。只对**已验证**地址预检；与他人的在途候选撞车留给完成时的索引兜底（I14）；
   6. 生成令牌 → `$set: { emailPending: { address, tokenHash, expiresAt, requestedAt } }`（覆盖旧的候选，旧验证链接作废）；
-  7. 经 `mailer.sendVerificationMail({to, lng, token})` 投递——【R24 v1.3 修订】主题与正文改经 `mailTemplates.renderMailMessage('email_verify', lng, link)` 取值（管理员可编辑模板，未编辑用默认=R23 §8.3 文案的 HTML 排版版；渲染失败自动回退默认，P-06 API §4.1.4）；链接基址 = `PUBLIC_ORIGIN`（【R23 复查修订 M-4】不认请求 Host 头）；
+  7. 经 `mailer.sendVerificationMail({to, lng, token})` 投递——【R24 v1.3 修订】主题与正文改经 `mailTemplates.renderMailMessage('email_verify', lng, link)` 取值（管理员可编辑模板，未编辑用默认=R23 §8.3 文案的 HTML 排版版；渲染失败自动回退默认，P-06 API §4.1.4）；链接基址 = `PUBLIC_ORIGIN`（【R23 复查修订 M-4】不认请求 Host 头）。【R25】投递入口的签名与调用点不变，内部改为取生效配置（后台配置优先、服务器环境变量兜底；来源为后台配置时链接基址、`from` 与传输参数取自那份配置，不认请求 Host 头的规则不变）；
   8. 投递失败 → 500 `Verification email could not be sent, please try again`（如实报错，D19；候选已在库，重试覆盖即可）；
   9. 投递成功 → 审计 `email_bind_requested`（actor 与 subject 均为本人；detail `{ action, maskedAddress }`；`action` 为 `change` 当账号已有 `email` 子文档、否则 `bind`；consent `consentOf(user)`）。
 - 响应 200：
@@ -1023,6 +1029,8 @@ users.createIndex(
 
 | 版本 | 日期 | 变更类型 | 变更说明 | 目标节 |
 |------|------|---------|---------|--------|
+| v1.4 | 2026-12-20 | rule_changed | 【R25】STATUS `mailReady` 的语义修订（决策 D33，全局 D205 的模块落点；修订 R23 D110 / D96 的判据表述）：自 v1.4 起表示「邮件功能已对用户开放」= 发信服务已配置（P-06 第一级：后台保存的配置优先、服务器环境变量兜底）**且**现行隐私说明已覆盖邮箱；本轮隐私说明不升版，字段恒为 false，用户侧邮件界面继续隐藏。响应结构不变。PASSWORD-RESET-REQUEST / EMAIL-REQUEST-VERIFICATION 第 1 步与 REGISTER 可选邮箱分支的 503 判据随之改述为「邮件功能未对用户开放」，message 与 code 不变 | §1.3、§3.4、§4.4「STATUS」「REGISTER」「PASSWORD-RESET-REQUEST」「EMAIL-REQUEST-VERIFICATION」 |
+| v1.4 | 2026-12-20 | rule_changed | 【R25】两条邮件通道的投递入口 `sendResetMail` / `sendVerificationMail`（含 REGISTER 后台投递）**签名与调用点不变**，内部改为取生效配置：传输参数与 `from` 取自后台保存的发信服务配置、没有时取服务器环境变量；链接基址在来源为后台配置时取其配置值（不认请求 Host 头的规则不变，P-06 D202）。进程内 `isMailReady()` 由同步改异步并带 `appSettings` 实参——四处调用点加 `await`（`server/routes/auth.js:217,235,863,1032`）；HTTP 契约、错误码、限流、门控放行清单零变更；无新增环境变量（既有的 `SMTP_*` 与 `PUBLIC_ORIGIN` 退为兜底） | §1.3、§3.2、§3.4、§4.4 |
 | v1.3 | 2026-12-19 | interface_changed | 【R24】REGISTER 请求体增可选 `email`：带邮箱时走地址校验（`EMAIL_FORMAT`）→ 占用预检（仅查已验证地址，409 `EMAIL_TAKEN`、message `This email is already in use`）→ 建号随写 `emailPending` → 响应后后台投递验证邮件（不回滚注册）；**不填邮箱时请求与响应和 v1.2 逐字节一致**；限流加 per-邮箱键 `registerEmail`（无论占用与否都计数） | §4.4「REGISTER」、§3.2、§3.4、§5.2 |
 | v1.3 | 2026-12-19 | interface_changed | 【R24】EMAIL-VERIFY 改**令牌单因子**（修订 R23 的会话因子，D29/全局 D145）：匿名持有效令牌、入 GATE_EXEMPT (b) 组；按 `emailPending.tokenHash` 定位账号（新增部分索引，D30）；401 与 403 GATE_REQUIRED 不再出现；`action` 响应值扩 `register` | §4.4「EMAIL-VERIFY」、§3.3、§3.5 |
 | v1.3 | 2026-12-19 | rule_added | 【R24】设计决策 D26~D32（全局 D142~D147 落点：D142 占用预检、D143 占用错误、D144 registerEmail 限流、D145 单因子+豁免、D146 部分索引、D147 审计扩值、D140 渲染接入=D32）；邮箱绑定状态图加注册入口边；`emailPending` 来源扩三处 | §1.3、§4.2、§4.3 |
@@ -1059,8 +1067,8 @@ users.createIndex(
 
 | # | 项 | 结果 |
 |---|----|------|
-| M1 | 章节结构完整（1.x/2.x/3.x/4.x/5.x/6.x 🔒 全存在；第 2 章为裁剪标注） | ✅ v1.1 新增 §3.5，其余章节编号未变；v1.2/v1.3 章节号零变化 |
-| M2 | 接口路径三段式 | ⚠️ v1.0 部分如实标注：`/api/auth/register\|login\|logout\|status\|me` 为两段式，路径为已上线事实，逆向归档不改路径；`/api/admin/settings/registration` 为三段式。【R20】新增的 8 个接口全部三段式 ✅。【R23】新增的 4 个接口全部三段式 ✅。【R24】零新增路径（REGISTER/EMAIL-VERIFY 为既有接口的契约修订），三段式口径不变 ✅ |
-| M3 | 枚举引用有定义 | ✅ userRole / registrationSource / accountLifecycle 及【R20】loginStatus / authGate / totpMethod / totpChannel / consentChannel / loginFailureReason / lng 均在 enum-pool.md 定义；【R23】EP-IDENT-10 / EP-IDENT-11 / EP-I18N-01 / EP-AUDIT-01 扩值在 enum-pool.md v1.4 定义；【R24】EP-IDENT-11 扩值 `register` 在 enum-pool.md v1.5 定义 |
+| M1 | 章节结构完整（1.x/2.x/3.x/4.x/5.x/6.x 🔒 全存在；第 2 章为裁剪标注） | ✅ v1.1 新增 §3.5，其余章节编号未变；v1.2/v1.3 章节号零变化；v1.4 零变化（无新增章节） |
+| M2 | 接口路径三段式 | ⚠️ v1.0 部分如实标注：`/api/auth/register\|login\|logout\|status\|me` 为两段式，路径为已上线事实，逆向归档不改路径；`/api/admin/settings/registration` 为三段式。【R20】新增的 8 个接口全部三段式 ✅。【R23】新增的 4 个接口全部三段式 ✅。【R24】零新增路径（REGISTER/EMAIL-VERIFY 为既有接口的契约修订），三段式口径不变 ✅。【R25】零新增路径（STATUS 与三处邮件入口为判据语义修订，HTTP 契约零变更）✅ |
+| M3 | 枚举引用有定义 | ✅ userRole / registrationSource / accountLifecycle 及【R20】loginStatus / authGate / totpMethod / totpChannel / consentChannel / loginFailureReason / lng 均在 enum-pool.md 定义；【R23】EP-IDENT-10 / EP-IDENT-11 / EP-I18N-01 / EP-AUDIT-01 扩值在 enum-pool.md v1.4 定义；【R24】EP-IDENT-11 扩值 `register` 在 enum-pool.md v1.5 定义；【R25】零新增枚举引用（`mailReady` 为布尔；两级判定相关枚举登记在 P-06 / D-01 文档） |
 | M4 | 占位符残留 | ✅ 无 |
-| M5 | 变更记录含本次更新行 | ✅ §6 v1.3 共 6 行（【R24】增量）；v1.2 共 15 行（含复查修订各行）；v1.1 共 9 行（含代码阶段修订 2 行） |
+| M5 | 变更记录含本次更新行 | ✅ §6 v1.4 共 2 行（【R25】增量）；v1.3 共 6 行（【R24】增量）；v1.2 共 15 行（含复查修订各行）；v1.1 共 9 行（含代码阶段修订 2 行） |

@@ -20,11 +20,11 @@ const GatePage = lazy(() => import('./GatePage'));
 const PasswordRecoveryPage = lazy(() => import('./PasswordRecoveryPage'));
 const ResetPasswordPage = lazy(() => import('./ResetPasswordPage'));
 const EmailVerifyPage = lazy(() => import('./EmailVerifyPage'));
-// The admin console is a left-nav shell with seven areas (R24 D151); the
-// layout route keeps the navigation mounted while the areas load their own
-// data — each area pulls only what it needs.
+// The admin console is an AppBar shell with a card home page and six area
+// pages (R25 D206/D207); the layout route keeps the shell mounted while the
+// pages load their own data — the home reads A10, each area only its own.
 const AdminLayout = lazy(() => import('./components/admin/AdminLayout'));
-const AdminOverviewArea = lazy(() => import('./components/admin/OverviewArea'));
+const AdminHome = lazy(() => import('./components/admin/AdminHome'));
 const AdminUsersArea = lazy(() => import('./components/admin/UsersArea'));
 const AdminTemplatesArea = lazy(() => import('./components/admin/TemplatesArea'));
 const AdminAnnouncementsArea = lazy(() => import('./components/admin/AnnouncementsArea'));
@@ -102,8 +102,8 @@ function App() {
                                     </ProtectedRoute>
                                 )}
                             />
-                            {/* /admin is the overview area itself, in place — old
-                                links land there without a redirect (D151). */}
+                            {/* /admin is the card home page itself, in place —
+                                old links land there without a redirect (D206). */}
                             <Route
                                 path="/admin"
                                 element={(
@@ -112,7 +112,7 @@ function App() {
                                     </ProtectedRoute>
                                 )}
                             >
-                                <Route index element={<AdminOverviewArea />} />
+                                <Route index element={<AdminHome />} />
                                 <Route path="users" element={<AdminUsersArea />} />
                                 <Route path="templates" element={<AdminTemplatesArea />} />
                                 <Route path="announcements" element={<AdminAnnouncementsArea />} />

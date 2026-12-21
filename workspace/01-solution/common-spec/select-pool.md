@@ -2,10 +2,10 @@
 
 | 属性 | 值 |
 |------|-----|
-| 版本 | v1.6 |
+| 版本 | v1.8 |
 | 状态 | 稳定 |
-| 最后更新 | 2026-12-20 |
-| 上游 | enum-pool.md v1.6（业务枚举）；本册只登记**下拉/选择器类可选项**（id + 三语标签 + 消费组件） |
+| 最后更新 | 2026-12-21 |
+| 上游 | enum-pool.md v1.7（业务枚举）；本册只登记**下拉/选择器类可选项**（id + 三语标签 + 消费组件） |
 
 ## 1. 文档定位
 
@@ -125,22 +125,35 @@
 
 | 维度 | 内容 |
 |------|------|
-| 选项 id | EP-AUDIT-01 的 31 个取值（【R21】增 3 个公告事件；【R23】增 5 个找回与邮箱事件；【R24】增 2 个邮件模板事件；【R24 追加】增 1 个测试发送事件），外加「全部」（不传 `type`） |
-| 分组 id 与顺序 | `auth`（认证与两步验证）：`registered`、`login_succeeded`、`login_failed`、`totp_succeeded`、`totp_failed`、`recovery_code_used`、`totp_bound`、`totp_unbound`、`totp_reset`；`privacy`（隐私说明）：`privacy_consented`；`account`（账号治理）：`user_created`、`role_changed`、`status_changed`、`password_reset`、`user_deleted`；`content`（设置与内容）：`registration_setting_changed`、`gallery_published`、`gallery_unpublished`、`template_deleted_by_admin`；`announce`（站内公告）【R21】：`announce_published`、`announce_updated`、`announce_withdrawn`；`recovery`（找回与邮箱）【R23】：`password_reset_issued`、`password_reset_email_requested`、`password_reset_completed`、`email_bind_requested`、`email_bind_completed`；`mail`（邮件模板）【R24】：`mail_template_updated`、`mail_template_reset`、【R24 追加】`mail_test_sent`；`audit`（审计）：`audit_scrubbed` |
+| 选项 id | EP-AUDIT-01 的 33 个取值（【R21】增 3 个公告事件；【R23】增 5 个找回与邮箱事件；【R24】增 2 个邮件模板事件；【R24 追加】增 1 个测试发送事件；【R25】增 2 个发信服务配置事件），外加「全部」（不传 `type`） |
+| 分组 id 与顺序 | `auth`（认证与两步验证）：`registered`、`login_succeeded`、`login_failed`、`totp_succeeded`、`totp_failed`、`recovery_code_used`、`totp_bound`、`totp_unbound`、`totp_reset`；`privacy`（隐私说明）：`privacy_consented`；`account`（账号治理）：`user_created`、`role_changed`、`status_changed`、`password_reset`、`user_deleted`；`content`（设置与内容）：`registration_setting_changed`、`gallery_published`、`gallery_unpublished`、`template_deleted_by_admin`；`announce`（站内公告）【R21】：`announce_published`、`announce_updated`、`announce_withdrawn`；`recovery`（找回与邮箱）【R23】：`password_reset_issued`、`password_reset_email_requested`、`password_reset_completed`、`email_bind_requested`、`email_bind_completed`；`mail`（邮件）【R24】：`mail_template_updated`、`mail_template_reset`、【R24 追加】`mail_test_sent`、【R25】`mail_settings_updated`、`mail_settings_cleared`；`audit`（审计）：`audit_scrubbed` |
 | 文案键 | `audit.event.<取值>`、`audit.eventGroup.<分组 id>`（三语，取值见 admin-page PageSpec v2.0 §4.6——【Gate 1 第 2 轮 I-4】版本引用由 v1.1 更正） |
 | 消费组件 | admin-page PageSpec v2.0 §4.6 审计日志卡的「事件类型」下拉（单选）——【Gate 1 第 3 轮 W-4/I-4】版本引用由 v1.1 更正 |
 
 - 选项 id 即 wire 值，文案走 i18n；下拉选项在前端以 EP-AUDIT-01 的常量镜像生成，不在服务端下发字典（本栈无字典接口，见 §3）。
 - 【R24 回填（2026-12-20）】`mail` 分组与三事件的三语标签（取值与分组已登记如上；admin-page v2.0 §4.8 词条表为准）：`audit.event.mail_template_updated` = 修改邮件模板 / Mail template updated / Modèle de courriel modifié；`audit.event.mail_template_reset` = 恢复默认邮件模板 / Mail template restored to default / Modèle de courriel rétabli par défaut；`audit.eventGroup.mail` = 邮件 / Email / Courriel。【R24 追加】`audit.event.mail_test_sent` = 发送测试邮件 / Test email sent / Courriel de test envoyé。中文名与 enum-pool v1.6 §3.7 一致（该处事件中文名「恢复邮件模板默认」与词条动宾短句「恢复默认邮件模板」为同一事实的两种行文，以词条表为准）。
+- 【R25 回填（2026-12-20，设计稿）】`mail` 分组增两个发信服务配置事件，三语标签（取值与分组已登记如上；admin-page PageSpec v3.0 词条表为准，已由 D4 落实、两处逐字一致）：`audit.event.mail_settings_updated` = 保存发信服务配置 / Mail service settings saved / Paramètres du service de courriel enregistrés；`audit.event.mail_settings_cleared` = 清除发信服务配置 / Mail service settings cleared / Paramètres du service de courriel effacés。分组标签沿用 `audit.eventGroup.mail` = 邮件 / Email / Courriel。两事件只有成功一种结果（保存被拒不写事件、清除无记录不写事件）——结果筛选的「失败」档不含它们（见 SP-13）。
 
 ### SP-13 审计结果筛选（【R20】管理员后台「审计日志」卡）
 
 | id | 语义 | 来源 |
 |----|------|------|
 | `success` | 只看成功事件 | EP-AUDIT-02 |
-| `failure` | 只看失败事件（即登录失败与二次验证失败；【R24 追加】测试发送事件 `mail_test_sent` 失败侧也在此档——测试的预期输出） | 同上 |
+| `failure` | 只看失败事件（即登录失败与二次验证失败；【R24 追加】测试发送事件 `mail_test_sent` 失败侧也在此档——测试的预期输出；【R25】发信服务配置两事件恒为成功，不在此档） | 同上 |
 
 - 「全部」为不传 `result`。与 SP-12 一样不单独建字典接口。
+
+### SP-14 发信服务加密方式（【R25】后台「邮件」区域发信服务配置表单）
+
+| id | zh-Hans | en | fr-CA | 来源 |
+|----|---------|----|-------|------|
+| `starttls` | STARTTLS（连上后加密，通常用 587 端口） | STARTTLS (encrypts after connecting, usually port 587) | STARTTLS (chiffrement après connexion, généralement le port 587) | EP-MAIL-02（enum-pool.md v1.7 §3.9）；P-06 API v1.2 §4.4.10 |
+| `ssl` | SSL/TLS（一开始就加密，通常用 465 端口） | SSL/TLS (encrypted from the start, usually port 465) | SSL/TLS (chiffré dès la connexion, généralement le port 465) | 同上 |
+
+- **选项即 wire 值**：id 取 EP-MAIL-02 的取值，直接作为 MAIL-SET-SAVE 的 `security` 字段提交；封闭集合，集合外 400。
+- **消费组件**：后台「邮件」区域第一块「发信服务配置」表单的加密方式下拉（单选、必填）——交互规格见 admin-page PageSpec v3.0 §5.4（字段表「加密方式」行，FX-072）；表单默认值 587 端口对应 `starttls`。
+- **标签已定稿**（v1.8，D4 设计决策 D219）：上表三语与 admin-page PageSpec v3.0 §5.4 词条表逐字一致，词条键 `admin.mail.settings.securityStarttls` / `admin.mail.settings.securitySsl`；只说明「什么时候加密、常配哪个端口」。
+- **取值集合已确认**（P-06 PRD §13 D190；负责人补充裁定 2026-12-21）：两项 `starttls` / `ssl`，**不含「不加密」**——裁定 D166 列两项，澄清摘要的默认处理项不采纳；本表两行即全部选项。
 
 ## 3. 与枚举池的边界
 
@@ -148,12 +161,15 @@
 |----|---------|-----|
 | enum-pool.md | 业务状态/流转/wire 校验枚举 | `stageMode`、`phase`、会话生命周期、限流窗口 |
 | 本册 | UI 可选项目录（id + 文案 + 组件 + 落点） | 铃声方案、图标注册表、调色板、排序项 |
-| 两册重叠 | 选择项的 id 本身也是业务枚举时，双册同编号引用 | SP-04 → EP-TIMER-01；SP-08 → EP-CONFIG-02；SP-07 → EP-CONFIG-04 |
+| 两册重叠 | 选择项的 id 本身也是业务枚举时，双册同编号引用 | SP-04 → EP-TIMER-01；SP-08 → EP-CONFIG-02；SP-07 → EP-CONFIG-04；SP-12 → EP-AUDIT-01；SP-13 → EP-AUDIT-02；【R25】SP-14 → EP-MAIL-02 |
 
 ## 更新记录
 
 | 版本 | 日期 | 更新说明 |
 |------|------|---------|
+| v1.8 | 2026-12-21 | 【D190 已确认（负责人补充裁定 2026-12-21，就地，版本号不变）】SP-14 取值集合确认为两项 `starttls` / `ssl`，**不含「不加密」**；SP-14 注记改为已确认，两行标签与词条键不变、不追加第三行 |
+| v1.8 | 2026-12-21 | D4 定稿（设计稿、未实现）：SP-14 三语标签与 admin-page PageSpec v3.0 §5.4 词条表逐字对齐——`starttls` 中文「常用」改「通常用」、英文改 `encrypts after connecting`；`ssl` 中文「一连上就加密，常用」改「一开始就加密，通常用」；法语不变。词条键 `admin.mail.settings.securityStarttls` / `securitySsl`（D219）。SP-12 的 R25 回填词条已在 admin-page v3.0 落实（文字不变）。取值集合于 2026-12-21 确认为两项（D190，不含「不加密」） |
+| v1.7 | 2026-12-20 | R25（设计稿、未实现）：SP-12 选项随 EP-AUDIT-01 扩值 31 → **33**，`mail` 分组增 `mail_settings_updated`、`mail_settings_cleared`（三语标签设计稿，词条表随 D4 定稿；分组说明由「邮件模板」更正为「邮件」）；SP-13 注记两新事件恒成功、不在失败档；新增 SP-14 发信服务加密方式下拉（EP-MAIL-02 两值的三语标签设计稿；取值集合于 2026-12-21 确认为两项、不含「不加密」，D190）；§3 两册重叠补 SP-12/SP-13/SP-14 三条既有与本轮映射 |
 | v1.6 | 2026-12-20 | R24 追加需求（D160~D163）：SP-12 选项随 EP-AUDIT-01 扩值 30 → **31**，`mail` 分组增 `mail_test_sent`（文案键 `audit.event.mail_test_sent` 三语，标签随 admin-page 词条表） |
 | v1.5 | 2026-12-20 | Gate 1 W-1 回填：SP-12 的 `mail` 分组补三语标签登记（mail_template_updated / mail_template_reset / eventGroup.mail 三键，admin-page v2.0 §4.8 词条表为准；取值与分组 v1.4 已登记，本次只补标签文字与其出处注记） |
 | v1.4 | 2026-12-19 | R24：SP-12 选项随 EP-AUDIT-01 扩值 28 → 30，新增 `mail`（邮件模板）分组（`mail_template_updated`、`mail_template_reset`，文案键沿用 `audit.event.<取值>` 与 `audit.eventGroup.mail` 三语）；其余组未变 |

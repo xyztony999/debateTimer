@@ -605,12 +605,9 @@ async function gatedAdmin(page, { needsPassword = true } = {}) {
         confirmBodies.push(route.request().postDataJSON());
         return route.fulfill({ json: TOTP_CONFIRMED });
     });
-    // Where the administrator is headed afterwards.
-    await page.route('**/api/admin/users', (route) => route.fulfill({ json: { success: true, data: [] } }));
-    await page.route('**/api/admin/configurations', (route) => route.fulfill({ json: { success: true, data: [] } }));
-    await page.route('**/api/admin/settings/registration', (route) =>
-        route.fulfill({ json: { success: true, data: { registrationOpen: false, source: 'env', envDefault: false, updatedAt: null, updatedBy: null } } }));
-
+    // Where the administrator is headed afterwards: /admin is the card home
+    // page (R25), which reads only the overview aggregate — `mockBaseApi`
+    // already carries that default answer.
     await page.goto('/admin');
     await expect(page).toHaveURL(/\/gate\?next=%2Fadmin$/);
     await expect(page.getByRole('heading', { level: 1, name: 'Set up two-step verification' })).toBeVisible();
@@ -657,8 +654,8 @@ test('the administrator binds an authenticator with a password proof, a scanned 
     await page.getByRole('checkbox', { name: 'I’ve saved my recovery codes' }).check();
     await done.click();
 
-    // The account is re-read: nothing owed, on to the admin page — which has
-    // been the read-only overview area since R24 (D151).
+    // The account is re-read: nothing owed, on to the admin home page — the
+    // card page "All settings" since R25 (D207); the count is its user card.
     await expect(page).toHaveURL(/\/admin$/);
     await expect(page.getByText('12 in total', { exact: true })).toBeVisible();
     // Never persisted client-side.

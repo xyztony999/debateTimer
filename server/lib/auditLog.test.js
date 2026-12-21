@@ -8,11 +8,13 @@ import {
     AUDIT_SELF_TYPES,
     AuditShapeError,
     CONSENT,
+    MAIL_SECURITY_VALUES,
     buildAuditEvent,
     clientIp,
     consentOf,
     createAuditRecorder,
     ipFor,
+    isSmtpHost,
     maskIp,
     recordAudit,
     scrubOrphanAuditLogs,
@@ -29,12 +31,13 @@ const admin = new ObjectId();
 const request = (ip) => ({ ip });
 const consentedDoc = { privacy: { version: PRIVACY_NOTICE_VERSION } };
 
-test('the whitelist covers the 31 agreed event types, each mapped to its allowed detail keys', () => {
+test('the whitelist covers the 33 agreed event types, each mapped to its allowed detail keys', () => {
     expect([...AUDIT_EVENT_TYPES].sort()).toEqual([...AUDIT_SELF_TYPES, ...[
         'announce_published', 'announce_updated', 'announce_withdrawn',
         'audit_scrubbed', 'email_bind_requested',
         'gallery_published', 'gallery_unpublished', 'mail_template_reset',
-        'mail_template_updated', 'mail_test_sent', 'password_reset',
+        'mail_template_updated', 'mail_test_sent', 'mail_settings_cleared',
+        'mail_settings_updated', 'password_reset',
         'password_reset_email_requested', 'privacy_consented', 'registered',
         'role_changed', 'status_changed', 'template_deleted_by_admin',
         'totp_bound', 'totp_reset', 'totp_unbound', 'user_created',
@@ -102,6 +105,100 @@ test('the mail template events (R24) record the key and lengths only, and the te
         actorUserId: admin,
         detail: { maskedAddress: 'admin@example.com' },
     })).toThrow(AuditShapeError); // a full address never enters the log
+});
+
+test('the mail settings events (R25) keep a summary only, never a password or account', () => {
+    expect(AUDIT_DETAIL_KEYS.mail_settings_updated).toEqual(['host', 'port', 'security', 'fromMasked', 'hasPassword']);
+    expect(AUDIT_DETAIL_KEYS.mail_settings_cleared).toEqual([]);
+    const event = buildAuditEvent({
+        type: 'mail_settings_updated',
+        result: 'success',
+        consent: CONSENT.CONSENTED,
+        actorUserId: admin,
+        detail: {
+            host: 'smtp.example.com', port: 587, security: 'starttls',
+            fromMasked: 'n***@example.com', hasPassword: true,
+        },
+    });
+    expect(event.detail).toEqual({
+        host: 'smtp.example.com', port: 587, security: 'starttls',
+        fromMasked: 'n***@example.com', hasPassword: true,
+    });
+    for (const bad of [
+        { host: 'smtp://smtp.example.com' },
+        { host: '-bad.example.com' },
+        { host: 'x'.repeat(254) },
+        { port: 0 },
+        { port: 65536 },
+        { port: '587' },
+        { security: 'none' },
+        { fromMasked: 'noreply@example.com' },
+        { hasPassword: 'yes' },
+        { user: 'noreply@example.com' },
+        { password: 'plain' },
+        { passEnc: 'cipher' },
+        { iv: 'iv' },
+        { authTag: 'tag' },
+        { fromName: 'Debate Match Timer' },
+        { linkBase: 'https://example.com' },
+    ]) {
+        expect(() => buildAuditEvent({
+            type: 'mail_settings_updated',
+            result: 'success',
+            consent: CONSENT.CONSENTED,
+            actorUserId: admin,
+            detail: {
+                host: 'smtp.example.com', port: 587, security: 'starttls',
+                fromMasked: 'n***@example.com', hasPassword: true, ...bad,
+            },
+        })).toThrow(AuditShapeError);
+    }
+    // Both events are always success-class.
+    expect(() => buildAuditEvent({
+        type: 'mail_settings_updated',
+        result: 'failure',
+        consent: CONSENT.CONSENTED,
+        actorUserId: admin,
+        detail: { host: 'smtp.example.com', port: 587, security: 'ssl', fromMasked: 'n***@example.com', hasPassword: false },
+    })).toThrow(AuditShapeError);
+    expect(() => buildAuditEvent({
+        type: 'mail_settings_cleared',
+        result: 'failure',
+        consent: CONSENT.CONSENTED,
+        actorUserId: admin,
+    })).toThrow(AuditShapeError);
+    const cleared = buildAuditEvent({
+        type: 'mail_settings_cleared',
+        result: 'success',
+        consent: CONSENT.CONSENTED,
+        actorUserId: admin,
+        detail: {},
+    });
+    expect(cleared.detail).toEqual({});
+    expect(() => buildAuditEvent({
+        type: 'mail_settings_cleared',
+        result: 'success',
+        consent: CONSENT.CONSENTED,
+        actorUserId: admin,
+        detail: { host: 'smtp.example.com' },
+    })).toThrow(AuditShapeError);
+});
+
+test('isSmtpHost and MAIL_SECURITY_VALUES are exported as the single source for save validation and audit', () => {
+    expect(MAIL_SECURITY_VALUES).toEqual(['starttls', 'ssl']);
+    for (const good of [
+        'smtp.example.com', 'localhost', 'a.b.c', '192.168.1.10', 'xn--bcher-kva.example',
+        'smtp-1.example.com', '[2001:db8::1]', '[::1]',
+    ]) {
+        expect(isSmtpHost(good)).toBe(true);
+    }
+    for (const bad of [
+        '', ' ', 'smtp://smtp.example.com', 'smtp.example.com:587', 'smtp.example.com/path',
+        'user@smtp.example.com', '-bad.example.com', 'bad-.example.com', 'bad..example.com',
+        'a'.repeat(254), `${'a'.repeat(64)}.example.com`, '[not-ip]', 'smtp example.com', null, 123,
+    ]) {
+        expect(isSmtpHost(bad)).toBe(false);
+    }
 });
 
 test('the announcement events (R21) keep a summary only — never the text or the link', () => {

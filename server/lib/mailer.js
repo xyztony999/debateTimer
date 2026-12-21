@@ -18,6 +18,15 @@
  * source for the default templates and the derivation test baseline).
  * Delivery never fails because a template did (P-06 B1).
  *
+ * Since R25 the transport, sender and link base come from the effective mail
+ * settings (mailSettings.resolveEffectiveMailSettings): the admin-saved
+ * configuration wins as a whole, the environment variables are the fallback
+ * (D168). "Configured" (isMailConfigured) answers whether the server can send
+ * mail; "ready" (isMailReady) answers whether the user-facing mail surface is
+ * open — configured AND the privacy notice covers email — and stays false
+ * this round (D167). Both are async because the decision reads the database;
+ * callers must await them and pass the app_settings collection.
+ *
  * Mail bodies, links and addresses are never logged: a delivery failure is
  * logged as the event name plus describeDeliveryError(error) — a fixed-shape
  * summary that redacts addresses, URLs and 64-hex tokens out of the message
@@ -30,9 +39,13 @@ import {
     RESET_LINK_PATH,
     VERIFY_LINK_PATH,
     buildTokenLink,
-    publicLinkBase,
 } from './resetTokens.js';
 import { renderMailMessage } from './mailTemplates.js';
+import {
+    decryptMailPassword,
+    getMailStatus,
+    resolveEffectiveMailSettings,
+} from './mailSettings.js';
 
 const SUPPORTED_LANGS = Object.freeze(['en', 'fr-CA', 'zh-Hans']);
 
@@ -112,37 +125,74 @@ export async function settleDeliveries() {
     }
 }
 
-let readinessCache = { key: null, ready: false };
-
 /**
- * SMTP readiness: SMTP_HOST and SMTP_FROM both non-empty AND PUBLIC_ORIGIN a
- * valid link origin (M-4) — without it the emailed links would fall back to
- * the caller-controlled Host header, so the whole mail surface stays down
- * exactly like a missing SMTP key. Cached; the key includes PUBLIC_ORIGIN.
+ * First level (R25, D198): is the mail service configured? Host, sender and a
+ * valid link base are present and, when the admin record carries a password
+ * envelope, the envelope decrypts. Reads the effective configuration through
+ * the mailSettings cache; async because the admin record lives in the
+ * database. Callers must await it.
  */
-export function isMailReady(env = process.env) {
-    const key = `${env.SMTP_HOST ?? ''}|${env.SMTP_FROM ?? ''}|${env.PUBLIC_ORIGIN ?? ''}`;
-    if (readinessCache.key !== key) {
-        readinessCache = {
-            key,
-            ready: Boolean(String(env.SMTP_HOST ?? '').trim())
-                && Boolean(String(env.SMTP_FROM ?? '').trim())
-                && publicLinkBase(env) !== null,
-        };
-    }
-    return readinessCache.ready;
+export async function isMailConfigured(appSettings = null) {
+    return (await getMailStatus(appSettings)).configured;
 }
 
-function createTransport(env = process.env) {
-    const port = Number(env.SMTP_PORT) || 587;
-    return nodemailer.createTransport({
-        host: env.SMTP_HOST,
-        port,
-        // 465 is implicit TLS; 587 (default) speaks STARTTLS on connect.
-        secure: port === 465,
-        // Authentication is optional — an unauthenticated internal relay works.
-        auth: env.SMTP_USER && env.SMTP_PASS ? { user: env.SMTP_USER, pass: env.SMTP_PASS } : undefined,
-    });
+/**
+ * Second level (R25, D198/D205): is the user-facing mail surface open? True
+ * only when the mail service is configured AND the current privacy notice
+ * covers email — this round the latter is the constant MAIL_USER_VISIBLE =
+ * false, so this always resolves to false (D167). STATUS mailReady and the
+ * three user-side entry points key off this; async, so callers must await.
+ */
+export async function isMailReady(appSettings = null) {
+    return (await getMailStatus(appSettings)).userVisible;
+}
+
+/**
+ * Nodemailer transport options for an effective configuration (pure except
+ * for decrypting the admin password envelope at delivery time). The
+ * environment source keeps the pre-R25 shape verbatim: port defaults to 587,
+ * 465 is implicit TLS, auth only when both user and password are set. The
+ * admin source maps `security`: ssl → implicit TLS, starttls → required TLS
+ * upgrade (no plaintext downgrade), and authenticates only when both the
+ * account and the decrypted password are non-empty.
+ */
+export function transportOptionsForEffective(effective, env = process.env) {
+    if (effective.source !== 'admin') {
+        const port = Number(env.SMTP_PORT) || 587;
+        return {
+            host: env.SMTP_HOST,
+            port,
+            // 465 is implicit TLS; 587 (default) speaks STARTTLS on connect.
+            secure: port === 465,
+            // Authentication is optional — an unauthenticated internal relay works.
+            auth: env.SMTP_USER && env.SMTP_PASS ? { user: env.SMTP_USER, pass: env.SMTP_PASS } : undefined,
+        };
+    }
+    let password = null;
+    if (effective.envelope) {
+        password = decryptMailPassword(effective.envelope);
+    }
+    return {
+        host: effective.host,
+        port: effective.port,
+        secure: effective.security === 'ssl',
+        requireTLS: effective.security === 'starttls',
+        auth: effective.user && password ? { user: effective.user, pass: password } : undefined,
+    };
+}
+
+/** Envelope `from` value for an effective configuration. */
+export function senderForEffective(effective, env = process.env) {
+    if (effective.source !== 'admin') {
+        return env.SMTP_FROM;
+    }
+    return effective.fromName
+        ? `${effective.fromName} <${effective.fromAddress}>`
+        : effective.fromAddress;
+}
+
+function createTransportForEffective(effective, env = process.env) {
+    return nodemailer.createTransport(transportOptionsForEffective(effective, env));
 }
 
 function stripTrailingSlash(origin) {
@@ -282,17 +332,25 @@ export function verificationMailMessage(lng, link) {
  * envelope without touching SMTP; `templates` is the app_settings collection
  * (omit it to render straight from the built-in defaults).
  */
-export async function sendResetMail({ to, lng, token, origin }, { transport = createTransport(), env = process.env, templates = null } = {}) {
-    const link = buildMailLink(origin, RESET_LINK_PATH, token);
+export async function sendResetMail({ to, lng, token, origin }, { transport = null, env = process.env, templates = null } = {}) {
+    const effective = await resolveEffectiveMailSettings(templates);
+    // Admin source: the saved link base wins (D202). Env source keeps the
+    // caller-provided origin (publicLinkBase(env), M-4).
+    const base = effective.source === 'admin' ? effective.linkBase : origin;
+    const link = buildMailLink(base, RESET_LINK_PATH, token);
     const { subject, html, text } = await renderMailMessage('password_reset', lng, link, templates);
-    await transport.sendMail({ from: env.SMTP_FROM, to, subject, html, text });
+    const activeTransport = transport ?? createTransportForEffective(effective, env);
+    await activeTransport.sendMail({ from: senderForEffective(effective, env), to, subject, html, text });
 }
 
 /** Sends the verification mail through the editable template (see sendResetMail). */
-export async function sendVerificationMail({ to, lng, token, origin }, { transport = createTransport(), env = process.env, templates = null } = {}) {
-    const link = buildMailLink(origin, VERIFY_LINK_PATH, token);
+export async function sendVerificationMail({ to, lng, token, origin }, { transport = null, env = process.env, templates = null } = {}) {
+    const effective = await resolveEffectiveMailSettings(templates);
+    const base = effective.source === 'admin' ? effective.linkBase : origin;
+    const link = buildMailLink(base, VERIFY_LINK_PATH, token);
     const { subject, html, text } = await renderMailMessage('email_verify', lng, link, templates);
-    await transport.sendMail({ from: env.SMTP_FROM, to, subject, html, text });
+    const activeTransport = transport ?? createTransportForEffective(effective, env);
+    await activeTransport.sendMail({ from: senderForEffective(effective, env), to, subject, html, text });
 }
 
 // --- Test mail (R24 add-on D160~D163) ----------------------------------------
@@ -356,7 +414,12 @@ export function testMailMessage(lng, now = new Date()) {
  * endpoint exists to show it). Throws on delivery failure — the route turns
  * that into `sent:false` plus a describeDeliveryError summary.
  */
-export async function sendTestMail(to, lng, { transport = createTransport(), env = process.env, now = new Date() } = {}) {
+export async function sendTestMail(to, lng, { transport = null, env = process.env, now = new Date(), templates = null } = {}) {
+    // `templates` is the app_settings collection (same option name the two
+    // other senders already receive) so the effective mail settings can be
+    // resolved: admin configuration first, environment fallback.
+    const effective = await resolveEffectiveMailSettings(templates);
     const { subject, text } = testMailMessage(lng, now);
-    await transport.sendMail({ from: env.SMTP_FROM, to, subject, text });
+    const activeTransport = transport ?? createTransportForEffective(effective, env);
+    await activeTransport.sendMail({ from: senderForEffective(effective, env), to, subject, text });
 }

@@ -324,9 +324,10 @@ export function registrationSetting(overrides = {}) {
 }
 
 /**
- * GET /api/admin/overview/summary (D-01 A10): the seven live aggregates the
- * overview area reads in one go. `mailReady: false` matches AUTH_STATUS, so
- * the mail area shows its not-enabled banner unless a spec turns it on.
+ * GET /api/admin/overview/summary (D-01 A10 v1.4): the live aggregates the
+ * card home page reads in one go. `mail` is the P-06 mail status object
+ * (configured / source / userVisible / missing); `templateCount` and
+ * `publicTemplateCount` feed the templates card.
  */
 export function overviewSummary(overrides = {}) {
     return {
@@ -334,9 +335,16 @@ export function overviewSummary(overrides = {}) {
         data: {
             userCount: 12,
             newUsers7d: 2,
+            templateCount: 24,
+            publicTemplateCount: 6,
             registration: registrationSetting({ source: 'env' }),
             announcement: null,
-            mailReady: false,
+            mail: {
+                configured: false,
+                source: 'env',
+                userVisible: false,
+                missing: ['host', 'from', 'link_base'],
+            },
             selfTotp: { enabled: true },
             recentAudit: {
                 items: [
@@ -367,6 +375,95 @@ export const MAIL_TEST_RATE_LIMITED = {
     status: 429,
     json: { success: false, message: 'Too many test emails' },
     headers: { 'Retry-After': '300' },
+};
+
+/** POST /api/admin/mail/test — the service is not configured (R25: 503). */
+export const MAIL_TEST_NOT_CONFIGURED = {
+    status: 503,
+    json: { success: false, message: 'Email features are not available on this server' },
+};
+
+// --- R25: the mail service settings (P-06 MAIL-SET-*) -------------------------
+
+const EMPTY_MAIL_SETTINGS = Object.freeze({
+    host: '',
+    port: 587,
+    security: 'starttls',
+    user: '',
+    fromName: '',
+    fromAddress: '',
+    linkBase: '',
+});
+
+const SAVED_MAIL_SETTINGS = Object.freeze({
+    host: 'smtp.example.com',
+    port: 587,
+    security: 'starttls',
+    user: 'noreply@example.com',
+    fromName: 'Debate Match Timer',
+    fromAddress: 'noreply@example.com',
+    linkBase: 'https://debatetimer.example',
+});
+
+/**
+ * GET /api/admin/mail-settings/current — the read view (P-06 API §4.4.9):
+ * non-secret settings plus the two-level status. The default is the
+ * unconfigured server default: no settings filled in, host / sender / site
+ * address missing.
+ */
+export function mailSettingsCurrent(overrides = {}) {
+    const { settings: settingsOverrides, ...rest } = overrides;
+    const data = {
+        configured: false,
+        source: 'env',
+        userVisible: false,
+        missing: ['host', 'from', 'link_base'],
+        hasPassword: false,
+        settings: { ...EMPTY_MAIL_SETTINGS, ...(settingsOverrides ?? {}) },
+        updatedAt: null,
+        updatedBy: null,
+        ...rest,
+    };
+    // A configured service has no missing categories unless a spec says so.
+    if (overrides.missing === undefined && data.configured) {
+        data.missing = [];
+    }
+    return { success: true, data };
+}
+
+/** MAIL-SET-SAVE 200 — the read view after saving here (source admin). */
+export function mailSettingsSaved(overrides = {}) {
+    const { settings: settingsOverrides, ...rest } = overrides;
+    return {
+        success: true,
+        data: {
+            configured: true,
+            source: 'admin',
+            userVisible: false,
+            missing: [],
+            hasPassword: true,
+            settings: { ...SAVED_MAIL_SETTINGS, ...(settingsOverrides ?? {}) },
+            updatedAt: Date.UTC(2026, 11, 19, 14, 2, 0),
+            updatedBy: 'boss',
+            ...rest,
+        },
+    };
+}
+
+/** MAIL-SET-CLEAR 200 — back to the server's default settings (source env). */
+export function mailSettingsCleared(overrides = {}) {
+    return mailSettingsCurrent(overrides);
+}
+
+/** MAIL-SET-SAVE 400 — one field refused; `field` sits at the envelope top. */
+export function MAIL_SETTINGS_FIELD_ERROR(field, message) {
+    return { status: 400, json: { success: false, message, field } };
+}
+
+/** MAIL-SET-SAVE 400 — passwords cannot be stored on this server (no field). */
+export const MAIL_SETTINGS_NO_KEY = {
+    status: 400,
+    json: { success: false, message: 'Passwords cannot be saved on this server yet' },
 };
 
 // --- R24: the admin mail templates -------------------------------------------
@@ -405,16 +502,23 @@ export function mailTemplate({ type = 'password_reset', language = 'zh-Hans', ed
 
 /**
  * GET /api/admin/mail-templates/current — the six templates, fixed order,
- * with the channel state alongside (the same judgment as STATUS mailReady).
+ * with the `mail` status object alongside (MAIL-TPL-CURRENT v1.2: replaces
+ * the old `mailReady`; the mail area itself no longer reads it).
  */
-export function mailTemplatesCurrent({ mailReady = false, overrides = {} } = {}) {
+export function mailTemplatesCurrent({ mail, overrides = {} } = {}) {
     const templates = [];
     for (const type of ['password_reset', 'email_verify']) {
         for (const language of ['zh-Hans', 'en', 'fr-CA']) {
             templates.push(mailTemplate({ type, language, ...(overrides[`${type}:${language}`] ?? {}) }));
         }
     }
-    return { success: true, data: { mailReady, templates } };
+    return {
+        success: true,
+        data: {
+            mail: mail ?? { configured: false, source: 'env', userVisible: false, missing: ['host', 'from', 'link_base'] },
+            templates,
+        },
+    };
 }
 
 /** POST /api/admin/mail-templates/save — echoes the stored, sanitized copy. */
@@ -564,6 +668,10 @@ export async function mockBaseApi(page) {
     // otherwise — an overriding route registered later takes precedence.
     await page.route('**/api/admin/mail-templates/current', (route) =>
         route.fulfill({ json: mailTemplatesCurrent() }));
+    // The mail service read view (R25): unconfigured server default unless a
+    // spec overrides it.
+    await page.route('**/api/admin/mail-settings/current', (route) =>
+        route.fulfill({ json: mailSettingsCurrent() }));
     // The site announcement (R21): nothing in force unless a spec says
     // otherwise, so the banner stays hidden on every page.
     await page.route('**/api/announce/announcement/current', (route) =>

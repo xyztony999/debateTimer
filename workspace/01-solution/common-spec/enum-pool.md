@@ -2,10 +2,10 @@
 
 | 属性 | 值 |
 |------|-----|
-| 版本 | v1.6 |
+| 版本 | v1.7 |
 | 状态 | 稳定 |
-| 最后更新 | 2026-12-20 |
-| 生成方式 | v1.0 为逆向归档：以现有代码常量为准逐一核对（系统已上线）。v1.2 起新增前瞻设计的枚举，以【R20】标注；v1.3 起以【R21】标注；v1.4 起以【R23】标注，来源为设计文档与规划落点，代码阶段实现后回填代码行号 |
+| 最后更新 | 2026-12-21 |
+| 生成方式 | v1.0 为逆向归档：以现有代码常量为准逐一核对（系统已上线）。v1.2 起新增前瞻设计的枚举，以【R20】标注；v1.3 起以【R21】标注；v1.4 起以【R23】标注，来源为设计文档与规划落点，代码阶段实现后回填代码行号；v1.7 起以【R25】标注（已实现（2026-12-21 交付，待发版），代码行号随发版回填） |
 
 ## 1. 文档定位
 
@@ -67,6 +67,7 @@
 | `admin` | 管理员已写入设置，DB 值胜出 | 写入 `server/routes/admin.js:71-86`；文档 `_id:'registration'`（`authPolicy.js:4`） |
 
 - 消费：D-02 GET /settings/registration 的 `source` 字段、S-01 管理台来源展示；纯派生视图（由文档存在性推导），不落库。
+- 【R25】复用：P-06 发信服务配置的来源 `source`（MAIL-SET-CURRENT / SAVE / CLEAR 响应，以及 D-01 A10 的 `mail.source`）取同一组值——`admin` = 生效配置整份取自后台保存的记录（`app_settings` 单例 `_id='mail_smtp'`），`env` = 没有后台记录时整份取服务器环境变量（`SMTP_*` 与 `PUBLIC_ORIGIN`）。两者是同一种「管理面单例优先、环境变量兜底」的派生视图，按 common-enums §2 规则 2 复用、不另设枚举（P-06 API v1.2 D192）。注意本枚举名中的「注册开关」是 R20 归档时的命名，取值与语义自此跨两处使用。
 
 #### EP-IDENT-05 二次验证方式 `totpMethod`【R20】
 
@@ -479,7 +480,7 @@
 | mailTest【R24 追加】 | 3 600 000 ms（1 小时） | 5 次 | `MAIL_TEST_RATE_WINDOW_MS` / `MAIL_TEST_RATE_MAX` | 账号 id | `POST /api/admin/mail/test`（发送测试邮件）——每次调用都是一次真实 SMTP 外发，账号键防误触连发与滥用；管理面单管理员常态下账号键比 IP 键稳定 | P-06 API v1.1 §4.4.6（R24 追加 D161） |
 
 - 与 EP-PROTECT-01（per-IP）、EP-PROTECT-03（per-账号、只计失败）的区别：passwordResetEmail 按**邮箱地址**计请求（防单一地址被邮件轰炸）、emailBind 按账号计请求（发送类，防验证邮件被滥用为骚扰）、registerEmail 按邮箱地址计注册请求（注册路径的发信面）。
-- PASSWORD-RESET-COMPLETE、EMAIL-VERIFY（【R24】改单因子后仍不限流——令牌高熵单次）、D-01 A8、A10 与 P-06 三端点（CURRENT/SAVE/RESET）不限流：令牌高熵单次无暴力面；A8/A10/P-06 为管理员治理面（S-01 API §4.4 D24、P-06 API §4.4.1）。【R24 追加】P-06 现为四端点，其中仅 MAIL-TEST 限流（上行 mailTest——每次调用是一次真实 SMTP 外发，D161）。
+- PASSWORD-RESET-COMPLETE、EMAIL-VERIFY（【R24】改单因子后仍不限流——令牌高熵单次）、D-01 A8、A10 与 P-06 三端点（CURRENT/SAVE/RESET）不限流：令牌高熵单次无暴力面；A8/A10/P-06 为管理员治理面（S-01 API §4.4 D24、P-06 API §4.4.1）。【R24 追加】P-06 现为四端点，其中仅 MAIL-TEST 限流（上行 mailTest——每次调用是一次真实 SMTP 外发，D161）。【R25】P-06 现为七端点（新增发信服务配置三端点 MAIL-SET-CURRENT / SAVE / CLEAR），其中仍仅 MAIL-TEST 限流：保存是一次单文档写入加一次对称加密、没有外部副作用，清除是一次单文档删除，读取只走缓存——管理面沿 A1~A8 惯例不限流，本表不新增限流器（P-06 API v1.2 D196）。
 - 内存态，进程重启清零（与既有限流一致）。
 
 ### 3.6 多语言（EP-I18N）
@@ -539,6 +540,8 @@
 | `mail_template_updated`【R24】 | 修改邮件模板（P-06 MAIL-TPL-SAVE） | success |
 | `mail_template_reset`【R24】 | 恢复邮件模板默认（P-06 MAIL-TPL-RESET，幂等重放不写） | success |
 | `mail_test_sent`【R24 追加】 | 发送测试邮件（P-06 MAIL-TEST；投递失败是测试的预期输出，result 可为 failure） | success / failure |
+| `mail_settings_updated`【R25】 | 保存发信服务配置（P-06 MAIL-SET-SAVE；内容没有变化的保存不写） | success |
+| `mail_settings_cleared`【R25】 | 清除发信服务配置（P-06 MAIL-SET-CLEAR；没有后台记录时幂等不写） | success |
 
 - 值全小写、下划线分隔，与既有的 `session_taken`、`heartbeat_timeout` 等取值同一风格。
 - 「本人登录记录」返回其中八类（【R23】由五类扩为八类）：`login_succeeded`、`login_failed`、`totp_succeeded`、`totp_failed`、`recovery_code_used`、`password_reset_issued`、`password_reset_completed`、`email_bind_completed`（P-04 PRD §5.5【R23】；`password_reset_email_requested` 与 `email_bind_requested` 为请求类噪声，不进本人视图）。
@@ -546,6 +549,7 @@
 - 【R23】找回与邮箱五事件的 `detail` 白名单：`password_reset_issued` → `channel`（EP-IDENT-10，恒 `admin`）；`password_reset_email_requested` → `maskedAddress`；`password_reset_completed` → `channel`（EP-IDENT-10）；`email_bind_requested`/`email_bind_completed` → `action`（EP-IDENT-11）+ `maskedAddress`。只记脱敏地址不记邮箱全文、不记令牌（明文或哈希）——P-04 PRD §3.2/§3.4 负面清单；失败侧不设事件（R23 D98）。
 - 【R24】邮件模板两事件的 `detail` 白名单：`mail_template_updated` → `type`（EP-MAIL-01）+ `language`（EP-I18N-01）+ `subjectLength` + `bodyLength`；`mail_template_reset` → `type` + `language`。不记主题与 HTML 正文全文（负面清单「用户内容」，沿 P-05 D76 概要先例）——P-06 API §4.4.7；`email_bind_*` 的 `action` 扩第三值 `register`（EP-IDENT-11）。
 - 【R24 追加】`mail_test_sent` 的 `detail` 白名单：`maskedAddress`（复用 R23 既有脱敏格式校验器）；不记 reason（投递失败摘要属接口响应与服务端日志，审计只回答「谁在何时向哪个地址测过、成没成」）、不记邮件正文——P-06 API v1.1 §4.4.7。
+- 【R25】发信服务配置两事件的 `detail` 白名单：`mail_settings_updated` → `host`（SMTP 主机）+ `port` + `security`（EP-MAIL-02）+ `fromMasked`（发件地址的脱敏形式，复用 R23 脱敏格式校验器）+ `hasPassword`（布尔）；`mail_settings_cleared` 无专属字段。均恒为 success 类（校验不过的保存不落库也不写事件；清除无记录是幂等重放）；不记密码（明文、密文、封套）、不记登录账号与发件地址全文（P-04 PRD v1.4 §3.4 负面清单）——P-04 API v1.5 §4.4.7。EP-AUDIT-01 现为 **33** 值。
 
 #### EP-AUDIT-02 审计结果 `auditResult`
 
@@ -594,6 +598,30 @@
 - 消费：P-06 三个管理端点的键校验（封闭集合，未知键 400 `Unknown mail template`）、审计 `mail_template_updated`/`mail_template_reset` 的 `detail.type`、`renderMailMessage(type, language, link)` 的类型参数。
 - 模板的**语言维度不设新枚举**：复用 EP-I18N-01（界面语言三值，同语义——common-enums §2 规则 2 复用优先）；六份固定标识 = 本枚举二值 × EP-I18N-01 三值，封闭集合，不接受新增键（加邮件类型属范围变更回 D1）。
 
+#### EP-MAIL-02 发信服务加密方式 `mailSecurity`【R25】
+
+| 取值 | 含义 | 来源 |
+|------|------|------|
+| `starttls` | 先连接再升级加密（常见于 587 端口）；后台保存的配置取此值时强制升级，对方不支持即发信失败、不降级为明文 | P-06 PRD v1.2 §5.9.1 / §5.9.3；P-06 API v1.2 §4.4.10 |
+| `ssl` | 连接即加密（常见于 465 端口） | 同上 |
+
+- 消费：P-06 MAIL-SET-SAVE 的 `security` 字段（封闭集合，集合外 400 `Unknown encryption method`）、MAIL-SET-CURRENT 响应 `settings.security`、审计 `mail_settings_updated` 的 `detail.security`（P-04 写入器校验器）；界面下拉选项登记见 select-pool.md SP-14。
+- 来源为服务器默认配置（环境变量）时没有这个取值：加密方式按端口推导（465 → `ssl`，其余 → `starttls`，即 `server/lib/mailer.js:142` 现行的 `secure: port === 465`），读取响应里给出推导结果、行为沿用现行（不强制升级）。
+- **取值集合已确认**（P-06 PRD §13 D190；负责人补充裁定 2026-12-21）：两项 `starttls` / `ssl`，**不含「不加密」**——裁定 D166 列两项，需求澄清摘要的默认处理项不采纳；值集合封闭（集合外 400 `Unknown encryption method`）。
+- 与 nodemailer 传输参数的对应（后台保存的配置）：`starttls` → `secure:false` + `requireTLS:true`；`ssl` → `secure:true`。
+
+#### EP-MAIL-03 发信服务未配置原因类别 `mailSettingsIssue`【R25】
+
+| 取值 | 含义 | 来源 |
+|------|------|------|
+| `host` | 缺 SMTP 主机（服务器默认配置未设 `SMTP_HOST`） | P-06 PRD v1.2 §5.9.3；P-06 API v1.2 §4.1.7 |
+| `from` | 缺发件人（服务器默认配置未设 `SMTP_FROM`，或拆不出其中的地址） | 同上 |
+| `link_base` | 缺合法的站点链接基址（服务器默认配置未设 `PUBLIC_ORIGIN` 或格式不合法） | 同上 |
+| `password` | 后台保存的密码封套解不开（主密钥更换或缺失） | 同上（P-06 PRD §5.9.6） |
+
+- 消费：MAIL-SET-CURRENT / SAVE / CLEAR 响应与 D-01 A10 `mail.missing` 的数组元素——「发信服务已配置」为否时说明缺的是哪一类，界面据此给一句可读提示；已配置时恒为空数组。多值可同时出现（如服务器默认配置三项全缺 → `['host','from','link_base']`，顺序固定按上表）。
+- 只读派生，不落库；后台保存的记录三项必填字段齐备，因此 `host` / `from` / `link_base` 只会出现在来源为服务器默认配置时。
+
 ## 4. 附：客户端本地存储键（常量池）
 
 | 键 | 含义 | 来源 |
@@ -616,19 +644,21 @@
 | S-02 赛制模板管理 | EP-CONFIG-01~05 |
 | S-03 模板广场 | EP-CONFIG-06~07、EP-IDENT-01（下架鉴权）；【R20】EP-AUDIT-01（发布与下架事件） |
 | S-04 比赛记录与复盘 | EP-TIMER-01/04/06（记录字段复用）、EP-PROTECT-02（载荷配额） |
-| D-01 权限与用户治理 | EP-IDENT-01/03；【R20】EP-AUDIT-01（治理事件）、EP-IDENT-06（两步验证重置渠道）；【R23】EP-IDENT-10（A8 签发渠道、脚本通道）、EP-AUDIT-01（password_reset_issued）；【R24】EP-IDENT-12（A1 邮箱状态投影）、EP-AUDIT-01（邮件模板事件经 A10 只读展示） |
+| D-01 权限与用户治理 | EP-IDENT-01/03；【R20】EP-AUDIT-01（治理事件）、EP-IDENT-06（两步验证重置渠道）；【R23】EP-IDENT-10（A8 签发渠道、脚本通道）、EP-AUDIT-01（password_reset_issued）；【R24】EP-IDENT-12（A1 邮箱状态投影）、EP-AUDIT-01（邮件模板事件经 A10 只读展示）；【R25】EP-IDENT-04（A10 `mail.source` 只读展示，复用）、EP-MAIL-03（A10 `mail.missing` 只读展示）、EP-AUDIT-01（发信服务配置两事件经 A10 只读展示） |
 | D-02 系统配置 | EP-IDENT-02（app_settings）、EP-CONFIG-05；【R20】EP-AUDIT-01（开关变更事件） |
 | P-01 实时通道 | EP-SESSION-02（SSE 帧）、EP-PROTECT-01（display 窗口） |
 | P-02 接口防护 | EP-PROTECT-01/02；【R20】EP-PROTECT-03；【R23】EP-PROTECT-05（限流器登记） |
 | P-03 离线壳 | 无业务枚举（纯技术，不入池） |
-| P-04 审计日志【R20】 | EP-AUDIT-01~03、EP-PROTECT-04（留存天数与分页上限）；【R23】EP-IDENT-10/11（detail 校验）；【R24】EP-MAIL-01/EP-I18N-01（邮件模板事件 detail 校验）、EP-IDENT-11（扩 register） |
+| P-04 审计日志【R20】 | EP-AUDIT-01~03、EP-PROTECT-04（留存天数与分页上限）；【R23】EP-IDENT-10/11（detail 校验）；【R24】EP-MAIL-01/EP-I18N-01（邮件模板事件 detail 校验）、EP-IDENT-11（扩 register）；【R25】EP-MAIL-02（发信服务配置事件 `detail.security` 校验） |
 | P-05 站内公告【R21】 | EP-ANN-01/02、EP-AUDIT-01（公告发布/修改/撤下三事件） |
-| P-06 邮件发送【R24】 | EP-MAIL-01（模板类型）、EP-I18N-01（模板语言）、EP-AUDIT-01（模板保存与恢复默认两事件；【R24 追加】测试发送事件 `mail_test_sent`，result 可为 failure）、EP-PROTECT-05（【追加】mailTest 限流器） |
+| P-06 邮件发送【R24】 | EP-MAIL-01（模板类型）、EP-I18N-01（模板语言）、EP-AUDIT-01（模板保存与恢复默认两事件；【R24 追加】测试发送事件 `mail_test_sent`，result 可为 failure）、EP-PROTECT-05（【追加】mailTest 限流器）；【R25】EP-MAIL-02（加密方式）、EP-MAIL-03（未配置原因类别）、EP-IDENT-04（配置来源，复用）、EP-AUDIT-01（发信服务配置保存与清除两事件） |
 
 ## 更新记录
 
 | 版本 | 日期 | 更新说明 |
 |------|------|---------|
+| v1.7 | 2026-12-21 | 【D190 已确认（负责人补充裁定 2026-12-21，就地，版本号不变）】EP-MAIL-02 加密方式取值集合确认为两项 `starttls` / `ssl`，**不含「不加密」**（需求澄清摘要的默认处理项不采纳）；§3.9 EP-MAIL-02 的未决注记改为已确认，取值与消费不变；P-06 PRD v1.2 §13 D190 同步改为已确认，select-pool SP-14 两行标签与 admin-page v3.0 不变 |
+| v1.7 | 2026-12-20 | R25 前瞻设计枚举入池（均标注【R25】，设计稿、未实现）：EP-AUDIT-01 由 31 值扩至 **33** 值（P-06 发信服务配置增 `mail_settings_updated`——detail 白名单 `host`/`port`/`security`/`fromMasked`/`hasPassword`、不记密码与账号；`mail_settings_cleared`——无专属字段；均恒 success 类）；新增 EP-MAIL-02（发信服务加密方式 `starttls`/`ssl`——取值集合于 2026-12-21 确认为两项、不含「不加密」，D190）与 EP-MAIL-03（发信服务未配置原因类别 `host`/`from`/`link_base`/`password`）；EP-IDENT-04 登记复用（P-06 配置来源 `source` 跨 D-02/P-06/D-01 三方）；EP-PROTECT-05 注记 P-06 七端点仍仅 MAIL-TEST 限流；§5 覆盖对照更新 D-01/P-04/P-06 三行；§4 本地存储键零变化 |
 | v1.6 | 2026-12-20 | R24 追加需求（D160~D163）枚举入池：EP-AUDIT-01 由 30 值扩至 **31** 值（P-06 MAIL-TEST 增 `mail_test_sent`——result 可为 success/failure，首个可 failure 的治理触发事件；detail 白名单 `maskedAddress` 复用既有校验器）；EP-PROTECT-05 增 mailTest 限流器一行（POST /api/admin/mail/test 按账号 5/h——真实 SMTP 外发防误触连发）；§5 覆盖对照 P-06 行随 EP-AUDIT-01 更新 |
 | v1.5 | 2026-12-19 | R24 前瞻设计枚举入池（均标注【R24】）：EP-IDENT-11（邮箱绑定动作）扩第三值 `register`——注册时填写邮箱沿用 `email_bind_requested/completed` 两事件注明来源（S-01 API v1.3，不新增事件类型）；新增 EP-IDENT-12（邮箱状态 unbound/pending/verified——D-01 A1 读出时派生的投影，语义归属 S-01）；EP-AUDIT-01 由 28 值扩至 30 值（P-06 邮件模板管理增 mail_template_updated、mail_template_reset，detail 白名单 `type`/`language`/`subjectLength`/`bodyLength` 与概要不抄正文注记随行）；EP-PROTECT-05 增 registerEmail 限流器一行（REGISTER 带 email 按归一化地址 5/h，无论占用与否都计数）；新增 §3.9 邮件（EP-MAIL）组与 EP-MAIL-01（邮件模板类型 password_reset/email_verify——模板语言复用 EP-I18N-01 不另设枚举）；§5 覆盖对照更新 S-01/D-01/P-04 三行并新增 P-06 一行；§4 本地存储键零变化（模板编辑在服务端，无新客户端键） |
 | v1.4 | 2026-12-19 | R23 前瞻设计枚举入池（均标注【R23】）：新增 EP-IDENT-10（密码重置通道 admin/email/script——`passwordReset.channel` 子文档只取 admin/email）、EP-IDENT-11（邮箱绑定动作 bind/change）；EP-AUDIT-01 由 23 值扩至 28 值（password_reset_issued、password_reset_email_requested、password_reset_completed、email_bind_requested、email_bind_completed，detail 白名单与负面清单注记随行——只记脱敏地址不记令牌与邮箱全文）；EP-PROTECT-01 增 passwordResetRequest 限流器一行、新增 EP-PROTECT-05（找回与邮箱按键限流：per-邮箱 5/h、per-账号 5/h）；§4 本地存储键增 `email.promptDismissed`（绑定引导提示关闭只记本机）；§5 覆盖对照更新 S-01/D-01/P-02/P-04 四行 |

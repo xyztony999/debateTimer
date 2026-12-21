@@ -209,12 +209,14 @@ export function createAuthRouter({
 
     router.get('/status', async (_req, res) => {
         try {
-            // mailReady (R23 D110): whether SMTP is configured. The anonymous
-            // forgot-password page and the settings page both key off this —
-            // one field serves both, and /status is what AuthContext fetches
-            // on start-up anyway.
+            // mailReady (R25 D189/D205): whether the user-facing mail surface
+            // is open — the SECOND level (configured AND the privacy notice
+            // covers email). This round that stays false even after an admin
+            // saves mail settings (MAIL_USER_VISIBLE = false), so the
+            // anonymous forgot-password page and the settings email card keep
+            // hiding. Async since R25: the decision reads the database.
             const state = await registrationState();
-            res.json({ success: true, data: { ...state, mailReady: mailer.isMailReady() } });
+            res.json({ success: true, data: { ...state, mailReady: await mailer.isMailReady(appSettings) } });
         } catch (error) {
             console.error('GET /api/auth/status', error);
             res.status(500).json({ success: false, message: error.message });
@@ -232,7 +234,7 @@ export function createAuthRouter({
             // BEFORE the toggle and the format check (R24 §9.1): whichever
             // way the request ends, one address cannot be mailed repeatedly.
             let candidate = null;
-            const mailReady = mailer.isMailReady();
+            const mailReady = await mailer.isMailReady(appSettings);
             const requestedEmail = typeof req.body?.email === 'string' ? req.body.email : '';
             if (mailReady && requestedEmail.trim() !== '') {
                 candidate = normalizeAddress(requestedEmail);
@@ -860,7 +862,7 @@ export function createAuthRouter({
 
     router.post('/password/request-reset', passwordResetIpLimit, async (req, res) => {
         try {
-            if (!mailer.isMailReady()) {
+            if (!(await mailer.isMailReady(appSettings))) {
                 fail(res, 503, EMAIL_UNAVAILABLE, { code: 'EMAIL_UNAVAILABLE' });
                 return;
             }
@@ -1029,7 +1031,7 @@ export function createAuthRouter({
                 fail(res, 401, 'Authentication required');
                 return;
             }
-            if (!mailer.isMailReady()) {
+            if (!(await mailer.isMailReady(appSettings))) {
                 fail(res, 503, EMAIL_UNAVAILABLE, { code: 'EMAIL_UNAVAILABLE' });
                 return;
             }

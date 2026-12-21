@@ -1,6 +1,7 @@
 import { COLLECTIONS, docsToNdjson, restoreInto, reviveDeep } from './backup.js';
 import { createFakeCollection } from '../test/fakeCollection.js';
 import { encryptSecret, TOTP_KEY_ENV } from '../lib/totpCrypto.js';
+import { decryptMailPassword, encryptMailPassword } from '../lib/mailSettings.js';
 import { toBase32 } from '../lib/totp.js';
 import { ObjectId } from 'mongodb';
 import { randomBytes } from 'node:crypto';
@@ -212,4 +213,53 @@ test('restoreInto scrubs the audit log of an account deleted before the backup w
         const own = await auditLogs.findOne({ type: 'login_succeeded' });
         expect(own.ip).toBe('203.0.113.7');
     });
+});
+
+test('the mail service record rides in app_settings with its envelope only — no plaintext or master key (R25)', async () => {
+    const savedKey = process.env[TOTP_KEY_ENV];
+    const masterKey = randomBytes(32).toString('base64');
+    process.env[TOTP_KEY_ENV] = masterKey;
+    try {
+        const plainPassword = 'smtp-secret-password';
+        const doc = {
+            _id: 'mail_smtp',
+            host: 'smtp.example.com', port: 587, security: 'starttls',
+            user: 'mailer@example.com', fromName: 'Debate Match Timer',
+            fromAddress: 'noreply@example.com', linkBase: 'https://example.com',
+            pass: encryptMailPassword(plainPassword),
+            updatedAt: 1766131200000, updatedBy: 'chief',
+        };
+        const text = docsToNdjson([doc]);
+        expect(text).toContain('"passEnc"');
+        expect(text).toContain('"authTag"');
+        expect(text).not.toContain(plainPassword);
+        expect(text).not.toContain(masterKey);
+
+        await withBackupDir({ 'app_settings.ndjson': text }, async (dir) => {
+            const appSettings = createFakeCollection();
+            const db = {
+                collection: (name) => ({
+                    app_settings: appSettings,
+                    audit_logs: createFakeCollection(),
+                    users: createFakeCollection(),
+                })[name],
+            };
+            await restoreInto(db, dir);
+            const restored = await appSettings.findOne({ _id: 'mail_smtp' });
+            expect(restored).toEqual(doc);
+            // The string _id survives and the envelope decrypts under the same key.
+            expect(typeof restored._id).toBe('string');
+            expect(decryptMailPassword(restored.pass)).toBe(plainPassword);
+
+            // Under a changed master key the restored envelope is unreadable.
+            process.env[TOTP_KEY_ENV] = randomBytes(32).toString('base64');
+            expect(() => decryptMailPassword(restored.pass)).toThrow();
+        });
+    } finally {
+        if (savedKey === undefined) {
+            delete process.env[TOTP_KEY_ENV];
+        } else {
+            process.env[TOTP_KEY_ENV] = savedKey;
+        }
+    }
 });

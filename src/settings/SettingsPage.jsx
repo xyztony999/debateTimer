@@ -11,6 +11,8 @@ import IconButton from '@mui/material/IconButton';
 import Tab from '@mui/material/Tab';
 import Tabs from '@mui/material/Tabs';
 import Tooltip from '@mui/material/Tooltip';
+import useMediaQuery from '@mui/material/useMediaQuery';
+import { useTheme } from '@mui/material/styles';
 import ArrowBackIcon from '@mui/icons-material/ArrowBack';
 import HelpOutlinedIcon from '@mui/icons-material/HelpOutlined';
 import LightModeOutlinedIcon from '@mui/icons-material/LightModeOutlined';
@@ -44,6 +46,12 @@ const SettingsPage = () => {
     const { darkMode, toggleDarkMode } = useColorMode();
     const { user, logout } = useAuth();
     const { confirm, alert: showAlert } = useFeedback();
+    const theme = useTheme();
+    // Below sm the right-hand controls already wrap to the second row; on
+    // an administrator account the extra Admin entry goes on the title row
+    // (instead of squeezing Sign out or overflowing the viewport). The
+    // control sizes and the ordinary-user layout stay exactly as they are.
+    const isNarrow = useMediaQuery(theme.breakpoints.down('sm'));
 
     // Admin deep links carry ?ownerId=&name=; editing one's OWN templates must
     // behave like a normal visit (no banner, memory kept), and ?name=
@@ -168,13 +176,24 @@ const SettingsPage = () => {
                     >
                         {t('settings.pageTitle')}
                     </Typography>
+                    {isNarrow && user?.role === 'admin' ? (
+                        <Button color="inherit" onClick={() => leaveSettings('/admin')}>
+                            {t('admin.short')}
+                        </Button>
+                    ) : null}
                     <Box
                         role="toolbar"
                         aria-label={t('settings.toolbar')}
-                        sx={{ display: 'flex', alignItems: 'center', gap: 1.5 }}
+                        sx={{
+                            display: 'flex',
+                            alignItems: 'center',
+                            flexWrap: 'wrap',
+                            maxWidth: '100%',
+                            gap: 1.5,
+                        }}
                     >
                         <LanguageSwitcher variant="mui" size="small" />
-                        {user?.role === 'admin' ? (
+                        {!isNarrow && user?.role === 'admin' ? (
                             <Button color="inherit" onClick={() => leaveSettings('/admin')}>
                                 {t('admin.short')}
                             </Button>

@@ -1,19 +1,30 @@
 import { afterEach, beforeEach, describe, expect, test } from 'bun:test';
+import { randomBytes } from 'node:crypto';
 import {
     buildMailLink,
     describeDeliveryError,
+    isMailConfigured,
     isMailReady,
     resetMailMessage,
     resolveMailLang,
     sendResetMail,
     sendTestMail,
     sendVerificationMail,
+    senderForEffective,
     testMailMessage,
+    transportOptionsForEffective,
     verificationMailMessage,
 } from './mailer.js';
+import { createFakeCollection } from '../test/fakeCollection.js';
+import {
+    encryptMailPassword,
+    invalidateMailSettingsCache,
+    resolveEffectiveMailSettings,
+} from './mailSettings.js';
+import { TOTP_KEY_ENV } from './totpCrypto.js';
 
 const SAVED_ENV = {};
-const ENV_KEYS = ['SMTP_HOST', 'SMTP_PORT', 'SMTP_USER', 'SMTP_PASS', 'SMTP_FROM', 'PUBLIC_ORIGIN'];
+const ENV_KEYS = ['SMTP_HOST', 'SMTP_PORT', 'SMTP_USER', 'SMTP_PASS', 'SMTP_FROM', 'PUBLIC_ORIGIN', TOTP_KEY_ENV];
 
 beforeEach(() => {
     for (const key of ENV_KEYS) {
@@ -23,6 +34,7 @@ beforeEach(() => {
 });
 
 afterEach(() => {
+    invalidateMailSettingsCache();
     for (const key of ENV_KEYS) {
         if (SAVED_ENV[key] === undefined) {
             delete process.env[key];
@@ -32,42 +44,129 @@ afterEach(() => {
     }
 });
 
-describe('SMTP readiness — SMTP_HOST and SMTP_FROM together with a valid PUBLIC_ORIGIN, or nothing (M-4)', () => {
-    test('not configured: neither key, or only one of the two', () => {
-        expect(isMailReady({})).toBe(false);
-        expect(isMailReady({ SMTP_HOST: 'smtp.example.com' })).toBe(false);
-        expect(isMailReady({ SMTP_FROM: 'noreply@example.com' })).toBe(false);
-        expect(isMailReady({ SMTP_HOST: '', SMTP_FROM: 'noreply@example.com' })).toBe(false);
+describe('two-level availability — configured (first level) and user-visible (second level, always false this round)', () => {
+    test('env fallback: configured needs host, sender and a valid PUBLIC_ORIGIN (M-4)', async () => {
+        expect(await isMailConfigured()).toBe(false);
+        process.env.SMTP_HOST = 'smtp.example.com';
+        expect(await isMailConfigured()).toBe(false);
+        process.env.SMTP_FROM = 'noreply@example.com';
+        expect(await isMailConfigured()).toBe(false);
+        process.env.PUBLIC_ORIGIN = 'https://x.example';
+        expect(await isMailConfigured()).toBe(true);
     });
 
-    test('configured once both keys and a valid PUBLIC_ORIGIN are present — port/credentials are optional', () => {
-        expect(isMailReady({ SMTP_HOST: 'x', SMTP_FROM: 'y' })).toBe(false); // M-4: no link base, no mail
-        expect(isMailReady({
-            SMTP_HOST: 'smtp.example.com', SMTP_FROM: 'noreply@example.com', PUBLIC_ORIGIN: 'https://x.example',
-        })).toBe(true);
-        expect(isMailReady({
-            SMTP_HOST: 'x', SMTP_FROM: 'y', SMTP_PORT: '465', SMTP_USER: 'u', SMTP_PASS: 'p',
-            PUBLIC_ORIGIN: 'http://192.168.1.10:3001',
-        })).toBe(true);
+    test('the env fallback accepts port/credentials as optional and the http form of the origin', async () => {
+        process.env.SMTP_HOST = 'smtp.example.com';
+        process.env.SMTP_FROM = 'noreply@example.com';
+        process.env.SMTP_PORT = '465';
+        process.env.SMTP_USER = 'u';
+        process.env.SMTP_PASS = 'p';
+        process.env.PUBLIC_ORIGIN = 'http://192.168.1.10:3001';
+        expect(await isMailConfigured()).toBe(true);
     });
 
-    test('a missing or malformed PUBLIC_ORIGIN counts as not configured (M-4)', () => {
+    test('a missing or malformed PUBLIC_ORIGIN counts as not configured (M-4)', async () => {
+        process.env.SMTP_HOST = 'smtp.example.com';
+        process.env.SMTP_FROM = 'noreply@example.com';
         for (const badOrigin of [undefined, '', 'x.example', 'ftp://x.example', 'https://x.example/app', 'https://x.example/?a=b']) {
-            expect(isMailReady({ SMTP_HOST: 'smtp.example.com', SMTP_FROM: 'noreply@example.com', PUBLIC_ORIGIN: badOrigin }))
-                .toBe(false);
+            if (badOrigin === undefined) {
+                delete process.env.PUBLIC_ORIGIN;
+            } else {
+                process.env.PUBLIC_ORIGIN = badOrigin;
+            }
+            expect(await isMailConfigured()).toBe(false);
         }
     });
 
-    test('the probe is cached per environment: flipping any of the three keys re-evaluates', () => {
+    test('the cache follows the environment: flipping any of the keys re-evaluates', async () => {
         process.env.SMTP_HOST = 'smtp.example.com';
         process.env.SMTP_FROM = 'noreply@example.com';
         process.env.PUBLIC_ORIGIN = 'https://x.example';
-        expect(isMailReady()).toBe(true);
+        expect(await isMailConfigured()).toBe(true);
         delete process.env.SMTP_FROM;
-        expect(isMailReady()).toBe(false); // cache invalidated by the env change
+        expect(await isMailConfigured()).toBe(false);
         process.env.SMTP_FROM = 'noreply@example.com';
         process.env.PUBLIC_ORIGIN = 'broken-origin'; // malformed → not configured
-        expect(isMailReady()).toBe(false);
+        expect(await isMailConfigured()).toBe(false);
+    });
+
+    test('isMailReady is the second level and stays false even with a complete configuration (D167)', async () => {
+        process.env.SMTP_HOST = 'smtp.example.com';
+        process.env.SMTP_FROM = 'noreply@example.com';
+        process.env.PUBLIC_ORIGIN = 'https://x.example';
+        expect(await isMailConfigured()).toBe(true);
+        expect(await isMailReady()).toBe(false);
+
+        // An admin-saved configuration with a password is configured too —
+        // and still not visible to users this round.
+        process.env[TOTP_KEY_ENV] = randomBytes(32).toString('base64');
+        const appSettings = createFakeCollection();
+        await appSettings.insertOne({
+            _id: 'mail_smtp', host: 'smtp.admin.example', port: 587, security: 'starttls',
+            user: 'mailer@example.com', fromName: 'Admin', fromAddress: 'noreply@example.com',
+            linkBase: 'https://admin.example', pass: encryptMailPassword('secret'), updatedAt: 1, updatedBy: 'chief',
+        });
+        expect(await isMailConfigured(appSettings)).toBe(true);
+        expect(await isMailReady(appSettings)).toBe(false);
+    });
+});
+
+describe('effective configuration → transport and sender (R25)', () => {
+    test('the environment source keeps the pre-R25 transport shape verbatim', () => {
+        const env = {
+            SMTP_HOST: 'smtp.example.com', SMTP_PORT: '465', SMTP_USER: 'u', SMTP_PASS: 'p', SMTP_FROM: 'Env <e@example.com>',
+        };
+        expect(transportOptionsForEffective({ source: 'env' }, env)).toEqual({
+            host: 'smtp.example.com', port: 465, secure: true, auth: { user: 'u', pass: 'p' },
+        });
+        expect(transportOptionsForEffective({ source: 'env' }, { SMTP_HOST: 'h' })).toEqual({
+            host: 'h', port: 587, secure: false, auth: undefined,
+        });
+        // Auth only when both keys are non-empty (existing behaviour).
+        expect(transportOptionsForEffective({ source: 'env' }, {
+            SMTP_HOST: 'h', SMTP_USER: 'u',
+        }).auth).toBeUndefined();
+        expect(senderForEffective({ source: 'env' }, { SMTP_FROM: 'Env <e@example.com>' })).toBe('Env <e@example.com>');
+    });
+
+    test('the admin source maps security to secure/requireTLS, decrypts the password only here, and formats the sender', async () => {
+        process.env[TOTP_KEY_ENV] = randomBytes(32).toString('base64');
+        const secret = '  pass with spaces  ';
+        const appSettings = createFakeCollection();
+        await appSettings.insertOne({
+            _id: 'mail_smtp', host: 'smtp.admin.example', port: 587, security: 'starttls',
+            user: 'mailer@example.com', fromName: 'Admin Mailer', fromAddress: 'noreply@example.com',
+            linkBase: 'https://admin.example', pass: encryptMailPassword(secret), updatedAt: 1, updatedBy: 'chief',
+        });
+        const effective = await resolveEffectiveMailSettings(appSettings);
+        expect(transportOptionsForEffective(effective, {})).toEqual({
+            host: 'smtp.admin.example', port: 587, secure: false, requireTLS: true,
+            auth: { user: 'mailer@example.com', pass: secret },
+        });
+        expect(senderForEffective(effective, { SMTP_FROM: 'env@example.com' })).toBe('Admin Mailer <noreply@example.com>');
+
+        await appSettings.replaceOne({ _id: 'mail_smtp' }, {
+            _id: 'mail_smtp', host: 'smtp.admin.example', port: 465, security: 'ssl',
+            user: '', fromName: '', fromAddress: 'noreply@example.com',
+            linkBase: 'https://admin.example', pass: encryptMailPassword(secret), updatedAt: 2, updatedBy: 'chief',
+        });
+        invalidateMailSettingsCache();
+        const ssl = await resolveEffectiveMailSettings(appSettings);
+        expect(transportOptionsForEffective(ssl, {})).toEqual({
+            host: 'smtp.admin.example', port: 465, secure: true, requireTLS: false, auth: undefined,
+        });
+        // Empty user: the password is stored but never used for auth; sender
+        // falls back to the bare address.
+        expect(senderForEffective(ssl, {})).toBe('noreply@example.com');
+
+        await appSettings.replaceOne({ _id: 'mail_smtp' }, {
+            _id: 'mail_smtp', host: 'smtp.admin.example', port: 587, security: 'starttls',
+            user: 'mailer@example.com', fromName: '', fromAddress: 'noreply@example.com',
+            linkBase: 'https://admin.example', updatedAt: 3, updatedBy: 'chief',
+        });
+        invalidateMailSettingsCache();
+        const noPass = await resolveEffectiveMailSettings(appSettings);
+        expect(transportOptionsForEffective(noPass, {}).auth).toBeUndefined();
     });
 });
 
@@ -199,6 +298,36 @@ describe('sending — the envelope only; bodies and links never logged', () => {
 
     test('buildMailLink strips a trailing slash from the origin', () => {
         expect(buildMailLink('https://x.example///', '/reset-password', 't')).toBe('https://x.example/reset-password?token=t');
+    });
+
+    test('an admin-saved configuration wins wholesale: link base and sender come from the record (R25)', async () => {
+        process.env[TOTP_KEY_ENV] = randomBytes(32).toString('base64');
+        const appSettings = createFakeCollection();
+        await appSettings.insertOne({
+            _id: 'mail_smtp', host: 'smtp.admin.example', port: 587, security: 'starttls',
+            user: 'mailer@example.com', fromName: 'Admin Mailer', fromAddress: 'noreply@example.com',
+            linkBase: 'https://admin.example', pass: encryptMailPassword('app-password'), updatedAt: 1, updatedBy: 'chief',
+        });
+        const transport = capturingTransport();
+        const token = 'd'.repeat(64);
+        await sendResetMail(
+            { to: 'alice@example.com', lng: 'en', token, origin: 'https://ignored.example' },
+            { transport, templates: appSettings },
+        );
+        const reset = transport.sent[0];
+        expect(reset.from).toBe('Admin Mailer <noreply@example.com>');
+        expect(reset.text).toContain(`https://admin.example/reset-password?token=${token}`);
+        expect(reset.text).not.toContain('ignored.example');
+
+        await sendVerificationMail(
+            { to: 'bob@example.com', lng: 'en', token, origin: 'https://ignored.example' },
+            { transport, templates: appSettings },
+        );
+        expect(transport.sent[1].from).toBe('Admin Mailer <noreply@example.com>');
+        expect(transport.sent[1].text).toContain(`https://admin.example/verify-email?token=${token}`);
+
+        await sendTestMail('chief@example.com', 'en', { transport, templates: appSettings });
+        expect(transport.sent[2].from).toBe('Admin Mailer <noreply@example.com>');
     });
 });
 

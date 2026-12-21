@@ -9,7 +9,8 @@
  * `announce` group with the three notice events of module P-05; R23 added the
  * `recovery` group with the five password-recovery and email events; R24
  * added the `mail` group with the two template events of module P-06 and the
- * test send (EP-AUDIT-01 at 31 values).
+ * test send; R25 appended the two mail service settings events (EP-AUDIT-01
+ * at 33 values).
  */
 export const AUDIT_EVENT_GROUPS = Object.freeze([
     {
@@ -33,7 +34,13 @@ export const AUDIT_EVENT_GROUPS = Object.freeze([
             'email_bind_requested', 'email_bind_completed',
         ],
     },
-    { id: 'mail', types: ['mail_template_updated', 'mail_template_reset', 'mail_test_sent'] },
+    {
+        id: 'mail',
+        types: [
+            'mail_template_updated', 'mail_template_reset', 'mail_test_sent',
+            'mail_settings_updated', 'mail_settings_cleared',
+        ],
+    },
     { id: 'audit', types: ['audit_scrubbed'] },
 ]);
 
@@ -100,12 +107,14 @@ export function buildAuditQuery(filters, page = 1) {
 
 const ROLES = new Set(['admin', 'user']);
 const LIFECYCLE = new Set(['enabled', 'disabled']);
+const MAIL_SECURITY = new Set(['starttls', 'ssl']);
 
 /**
  * How one `detail` value is shown:
  *   role       'admin' / 'user'            → the role wording of the users table
  *   lifecycle  'enabled' / 'disabled'      → the status wording of the users table
  *   switch     true / false (registration) → "Open" / "Closed"
+ *   security   'starttls' / 'ssl'          → the encryption option labels (SP-14)
  *   boolean    any other true / false      → "Yes" / "No"
  *   empty      null                        → a dash
  *   raw        anything else, as it is
@@ -123,6 +132,9 @@ export function detailValueKind(type, key, raw) {
     }
     if (type === 'registration_setting_changed' && isChange) {
         return typeof raw === 'boolean' ? 'switch' : 'raw';
+    }
+    if (key === 'security') {
+        return MAIL_SECURITY.has(raw) ? 'security' : 'raw';
     }
     return typeof raw === 'boolean' ? 'boolean' : 'raw';
 }

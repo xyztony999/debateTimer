@@ -5,7 +5,7 @@
 | 版本 | v1.2 |
 | 日期 | 2026-12-21（v1.2 成文于 2026-12-20；2026-12-21 加 §4.4.12 就地注与 D190 确认注记，版本号不变） |
 | 模块编码 | P-06（平台支撑域；子模块 P-06-01 邮件模板管理、P-06-02 模板渲染与投递、【R25】P-06-03 发信服务配置；文件夹 `P-06-mail`） |
-| 状态 | 已发布（v1.0 与 v1.1【R24 追加需求 D160~D163】，2026-12-20，PR #95）；v1.2【R25】增量已实现（2026-12-21 交付，待发版） |
+| 状态 | 已发布（v1.0 与 v1.1【R24 追加需求 D160~D163】，2026-12-20，PR #95）；v1.2【R25】增量已发布（2026-12-21，PR #96） |
 | 输入 | P-06-mail PRD v1.1（含 D126 净化选型与哨兵往返、D160~D163 追加）+ AA v1.6 §2.4.6 + FL v1.8 §2.3.3.3 + R24 用户裁定 D114 与设计决策 D120/D121/D160~D163（AA v1.6 更新记录）、D125~D133（P-06 PRD §13 与各 PRD 更新记录）；【R25】P-06 PRD v1.2 §5.9~§9 + AA v1.7 §2.4.6（含 2.4.6.3 P-06-03）+ FL v1.9 §2.3.3.3 + R25 用户裁定 D164~D170 与设计决策 D171~D190（AA v1.7 更新记录、P-06 PRD §13、D-01 PRD v1.4 FR-12、P-04 PRD v1.4 §3.3 #29/#30、S-01 PRD v1.4 §5.12） |
 | 功能类型 | 主数据类（单实例六键管理 + 纯机制渲染；无审批、无导出、无列表筛选；承 PRD 第三部分完备性检查）；【R25】增「配置管理（单例）」——发信服务配置为本模块第二个聚合根，同样无审批、无列表、无版本 |
 | 实现索引（规划落点） | `server/lib/mailTemplates.js`（新：读取/保存/恢复/渲染/派生纯文本/缓存）、`server/lib/mailer.js` 扩展（`sendVerificationMail`/`sendResetMail` 改经渲染取主题与正文；【R24 追加】`sendTestMail(to, lng)` 固定内置三语测试文案）、`server/routes/admin.js` 扩展（四个管理端点，MAIL-TEST 接 mailTest 限流器）、`server/lib/auditLog.js`（白名单扩两事件与四校验器；【追加】+1 事件、+1 失败类）、新增依赖 `sanitize-html`（`server/package.json`/`bun.lock`，公告保持 0 条）、客户端后台「邮件」区域（交互规格 D4 细化）；【R25】`server/lib/mailSettings.js`（新：读取视图/校验/加密/生效配置解析/两级判定/缓存）、`server/routes/admin.js` 扩展（新增 MAIL-SET-CURRENT / SAVE / CLEAR 三端点；MAIL-TEST 与 MAIL-TPL-CURRENT 改判据）、`server/lib/mailer.js` 扩展（`isMailReady` 改异步并表第二级、新增 `isMailConfigured`、投递取生效配置）、`server/lib/auditLog.js`（白名单再扩两事件与五校验器）、后台「邮件」区域第一块与首页邮件卡（D4 已细化：admin-page PageSpec v3.0 §4.9 / §4.10 / §5.4）；**不新增任何依赖**（加密用 Node 内置 `node:crypto`） |

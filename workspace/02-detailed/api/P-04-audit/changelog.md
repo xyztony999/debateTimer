@@ -5,14 +5,14 @@
 | 文档 | [api-P-04-audit.md](api-P-04-audit.md) v1.5 |
 | 对比基线 | v1.4（2026-12-20，R24 追加 D162） |
 | 生成日期 | 2026-12-20（v1.5 行与 v1.4 行）；2026-12-19（v1.3 行）；2026-12-21 补登 v1.5 的 D190 就地注一行 |
-| 变更主题 | v1.5【R25】（已实现（2026-12-21 交付，待发版））：事件类型白名单扩值（31→33，发信服务配置保存与清除两事件，均恒 success）与 `FIELD_VALIDATORS` +5（两个查询接口请求与响应结构零变更）；v1.5 就地注（2026-12-21）：§3.4 `mailSecurity` 行注记改为已确认——加密方式两项 STARTTLS / SSL、不含「不加密」（D190）；v1.4【R24 追加 D162】：事件类型白名单扩值（30→31，测试发送事件，首个可 failure 的治理触发事件）；v1.3【R24】：事件类型白名单随邮件模板轮扩值（28→30）、EP-IDENT-11 扩 `register`（两个查询接口请求与响应结构零变更）；v1.2【R23】：事件类型白名单随忘记密码轮扩值（23→28）、本人可见类型扩围与脱敏例外（两个查询接口响应结构零变更） |
+| 变更主题 | v1.5【R25】（已发布（2026-12-21，PR #96））：事件类型白名单扩值（31→33，发信服务配置保存与清除两事件，均恒 success）与 `FIELD_VALIDATORS` +5（两个查询接口请求与响应结构零变更）；v1.5 就地注（2026-12-21）：§3.4 `mailSecurity` 行注记改为已确认——加密方式两项 STARTTLS / SSL、不含「不加密」（D190）；v1.4【R24 追加 D162】：事件类型白名单扩值（30→31，测试发送事件，首个可 failure 的治理触发事件）；v1.3【R24】：事件类型白名单随邮件模板轮扩值（28→30）、EP-IDENT-11 扩 `register`（两个查询接口请求与响应结构零变更）；v1.2【R23】：事件类型白名单随忘记密码轮扩值（23→28）、本人可见类型扩围与脱敏例外（两个查询接口响应结构零变更） |
 
 ## 变更记录（结构化）
 
 | 版本 | 日期 | 变更类型 | 目标节号 | 摘要 |
 |------|------|---------|---------|------|
 | v1.5 | 2026-12-21 | copy_changed | §3.4 | 【D190 已确认（负责人补充裁定 2026-12-21，版本号不变）】§3.4 枚举表 `mailSecurity` 行注记改为「两项、不含『不加密』——D190 已于 2026-12-21 确认」：加密方式两项 STARTTLS / SSL、不含「不加密」；EP-MAIL-02 取值与 `detail.security` 校验器零变更（Gate 1 第 1 轮 W-3 补登） |
-| v1.5 | 2026-12-20 | enum_value_added / rule_changed | §3.4、§1.5、§4.1.6、§4.4.2、§4.4.5 | 【R25】（已实现（2026-12-21 交付，待发版）；决策 D203）EP-AUDIT-01 由 31 值扩至 **33** 值：P-06 发信服务配置增 `mail_settings_updated`（detail 白名单 `host` / `port` / `security` / `fromMasked` / `hasPassword`，内容没有变化的保存不写事件）与 `mail_settings_cleared`（无 detail，没有后台记录时幂等不写事件）——两事件均恒 success 类，`AUDIT_FAILURE_TYPES` 不扩入。`FIELD_VALIDATORS` 增五校验器：`host`（与 P-06 保存校验同一函数 `isSmtpHost`）、`port`（1–65535 整数）、`security`（EP-MAIL-02）、`fromMasked`（复用脱敏格式正则）、`hasPassword`（布尔）；不记密码（明文、密文、封套）与登录账号。AUDIT-LIST 的 `type` 筛选值域随之扩展（SP-12 v1.7 同步）；两个查询接口的请求与响应结构不变；`AUDIT_SELF_TYPES` 八类不变。§1.5 补登 P-06 上下文行（R24 起即存在、此前漏登） |
+| v1.5 | 2026-12-20 | enum_value_added / rule_changed | §3.4、§1.5、§4.1.6、§4.4.2、§4.4.5 | 【R25】（已发布（2026-12-21，PR #96）；决策 D203）EP-AUDIT-01 由 31 值扩至 **33** 值：P-06 发信服务配置增 `mail_settings_updated`（detail 白名单 `host` / `port` / `security` / `fromMasked` / `hasPassword`，内容没有变化的保存不写事件）与 `mail_settings_cleared`（无 detail，没有后台记录时幂等不写事件）——两事件均恒 success 类，`AUDIT_FAILURE_TYPES` 不扩入。`FIELD_VALIDATORS` 增五校验器：`host`（与 P-06 保存校验同一函数 `isSmtpHost`）、`port`（1–65535 整数）、`security`（EP-MAIL-02）、`fromMasked`（复用脱敏格式正则）、`hasPassword`（布尔）；不记密码（明文、密文、封套）与登录账号。AUDIT-LIST 的 `type` 筛选值域随之扩展（SP-12 v1.7 同步）；两个查询接口的请求与响应结构不变；`AUDIT_SELF_TYPES` 八类不变。§1.5 补登 P-06 上下文行（R24 起即存在、此前漏登） |
 | v1.4 | 2026-12-20 | enum_value_added / rule_changed | §3.4、§4.1.6、§4.4.5 | 【R24 追加 D162】EP-AUDIT-01 由 30 值扩至 **31** 值：P-06 MAIL-TEST 增 `mail_test_sent`（result 可为 success/**failure**——首个可 failure 的治理触发事件：投递失败是测试的预期输出而非接口异常，`AUDIT_FAILURE_TYPES` 扩入本事件；detail 只允许 `maskedAddress`，复用既有校验器；不记 reason 与邮件正文——失败摘要在服务端日志）。事件源清单 +1 行（P-06 MAIL-TEST 写入点）；`AUDIT_SELF_TYPES` 八类不变（管理员触发、subject=null，不属账号安全事件本人视图）；两个查询接口的请求与响应结构零变更。决策 D162，接续自 D159 |
 
 | 版本 | 日期 | 变更类型 | 目标节号 | 摘要 |

@@ -5,7 +5,7 @@
 | 文档 | [api-P-06-mail.md](api-P-06-mail.md) v1.2 |
 | 对比基线 | v1.1（2026-12-20，R24 追加需求 D160~D163 与 Gate2 走查 W-1/W-2 回写） |
 | 生成日期 | 2026-12-20（v1.2 行；v1.1 与 v1.0 两行为新建本文件时按主档 §6 补登）；2026-12-21 补登 v1.2 的 D4 就地注一行与 D190 确认一行（Gate 2 W-10 回写并入 D190 行） |
-| 变更主题 | v1.2【R25】（已实现（2026-12-21 交付，待发版））：新增发信服务配置三端点 `/api/admin/mail-settings/<current\|save\|clear>`、两级可用性判定（`isMailReady` 改异步并表第二级、新增 `isMailConfigured`）、MAIL-TPL-CURRENT 的 `mailReady` 由 `mail` 状态对象取代、MAIL-TEST 判据改为第一级并取生效配置、审计两事件（EP-AUDIT-01 31→33）、枚举 EP-MAIL-02/EP-MAIL-03 入池；v1.1【R24 追加】：MAIL-TEST 发送测试邮件（同步等 SMTP 结果、per-账号 5/h、`mail_test_sent`）；v1.0【R24】：三个模板管理端点与进程内渲染入口 |
+| 变更主题 | v1.2【R25】（已发布（2026-12-21，PR #96））：新增发信服务配置三端点 `/api/admin/mail-settings/<current\|save\|clear>`、两级可用性判定（`isMailReady` 改异步并表第二级、新增 `isMailConfigured`）、MAIL-TPL-CURRENT 的 `mailReady` 由 `mail` 状态对象取代、MAIL-TEST 判据改为第一级并取生效配置、审计两事件（EP-AUDIT-01 31→33）、枚举 EP-MAIL-02/EP-MAIL-03 入池；v1.1【R24 追加】：MAIL-TEST 发送测试邮件（同步等 SMTP 结果、per-账号 5/h、`mail_test_sent`）；v1.0【R24】：三个模板管理端点与进程内渲染入口 |
 
 ## 变更记录（结构化）
 

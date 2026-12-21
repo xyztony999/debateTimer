@@ -378,33 +378,24 @@
         "resetLinkDone": "Done",
         "resetPasswordDone": "Reset link issued for {{name}}",
         "nav": {
-            "overview": "Overview",
             "users": "Users",
             "templates": "Templates",
             "announcements": "Announcements",
             "mail": "Email",
             "audit": "Audit log",
-            "settings": "Site settings",
-            "openMenu": "Open navigation menu"
+            "settings": "Site settings"
         },
         "overview": {
             "userCount": "{{count}} in total",
-            "registration": "Registration setting",
-            "currentAnnouncement": "Current announcement",
             "newUsers7d": "{{count}} new in the last 7 days",
             "regChangedBy": "Set by {{name}} at {{time}}",
             "noAnnouncement": "No announcement at the moment",
-            "selfNote": "Current account",
             "recentAudit": "Recent activity",
-            "viewAllAudit": "View all",
-            "quickLinks": "Quick links"
+            "viewAllAudit": "View all"
         },
         "mail": {
-            "channel": "Email channel",
             "channelOn": "Enabled",
             "channelOff": "Not enabled",
-            "channelOffBanner": "Email is not enabled yet: once the mail service is configured on the server, templates edited here take effect automatically.",
-            "channelOffHint": "To enable it, follow the deployment guide to set up the mail service.",
             "recoveryTitle": "About password recovery",
             "recoveryBody": "Password recovery has two paths: an administrator can issue a one-time reset link from the Users page, available anytime; once an account has a verified email, it can also self-request a reset email from the sign-in page — that path needs email enabled.",
             "test": {
@@ -414,7 +405,8 @@
                 "success": "Test email sent to {{address}} — check the inbox.",
                 "failed": "Test email failed: {{reason}}",
                 "tooMany": "Too many attempts — try again in {{minutes}} minutes.",
-                "hint": "Sends a real test email to this address using the current mail configuration."
+                "hint": "Sends a real test email to this address using the current mail configuration.",
+                "notConfigured": "The mail service isn’t set up yet. Save the settings above first."
             },
             "typeReset": "Password reset email",
             "typeVerify": "Email verification message",
@@ -439,11 +431,85 @@
             "unsavedTitle": "Unsaved changes",
             "unsavedBody": "This template has unsaved changes; leaving will discard them.",
             "unsavedLeave": "Leave and discard",
-            "unsavedStay": "Stay on this page"
+            "unsavedStay": "Stay on this page",
+            "sourceAdminShort": "Using the settings saved here",
+            "sourceEnvShort": "Using the server’s default settings",
+            "userVisible": "Email features are available to users: they can see the email fields in sign-up and password recovery.",
+            "userNotVisible": "Email features aren’t available to users yet: the email fields in sign-up and password recovery stay hidden until the privacy notice is updated.",
+            "offNext": "No email can go out. Save the mail service settings above to turn it on.",
+            "offMissing": "Still missing: {{missing}}",
+            "offPassword": "The saved password can no longer be used. Enter it again above and save.",
+            "settings": {
+                "title": "Mail service",
+                "desc": "System email (password reset, email verification) is sent through this service. Saving takes effect immediately.",
+                "sourceAdmin": "Now using the settings saved here by {{name}} at {{time}}.",
+                "sourceEnv": "Now using the server’s default settings. Saving here replaces them.",
+                "sourceEmpty": "The mail service isn’t set up yet, so no email can go out. Fill this in and save to turn it on.",
+                "sourceEnvPartial": "The server’s default settings are incomplete, so no email can go out. Complete this form and save to turn it on.",
+                "hostLabel": "SMTP server",
+                "hostHelper": "The server address only, without https:// or a port.",
+                "hostPlaceholder": "smtp.example.com",
+                "portLabel": "Port",
+                "securityLabel": "Encryption",
+                "securityHelper": "Not sure? Choose what your email provider’s instructions say.",
+                "securityStarttls": "STARTTLS (encrypts after connecting, usually port 587)",
+                "securitySsl": "SSL/TLS (encrypted from the start, usually port 465)",
+                "userLabel": "Account",
+                "userHelper": "Only if the mail service requires signing in.",
+                "passwordLabel": "Password",
+                "passwordSet": "Set. Leave it blank to keep it; type a new one to replace it.",
+                "passwordUnset": "Not set. Leave it blank if the mail service needs no sign-in.",
+                "fromNameLabel": "Sender name",
+                "fromNameHelper": "The name recipients see. Optional.",
+                "fromAddressLabel": "Sender address",
+                "fromAddressHelper": "The address recipients see as the sender.",
+                "linkBaseLabel": "Site address",
+                "linkBaseHelper": "Links in emails start with it, e.g. https://example.com. The domain only, with no path after it.",
+                "linkBasePlaceholder": "https://example.com",
+                "errHostRequired": "Enter the SMTP server address.",
+                "errHost": "The SMTP server is an address like smtp.example.com: no https://, path or port, no part starting or ending with a hyphen, 253 characters at most.",
+                "errPort": "The port is a whole number from 1 to 65535.",
+                "errSecurity": "Choose an encryption method.",
+                "errUser": "The account can be 254 characters at most and can’t contain control characters such as line breaks.",
+                "errPasswordLength": "The password is too long: 1024 characters at most.",
+                "errPasswordRequired": "The server or the account changed. Enter the password again.",
+                "errFromName": "The sender name can be 200 characters at most and can’t contain line breaks or the characters `<` `>` `,` `;` `\"` `'`.",
+                "errFromAddress": "Enter a valid sender address.",
+                "errLinkBase": "Enter the full site address, e.g. https://example.com: starting with http:// or https://, the domain only, no path after it.",
+                "saved": "Saved. It takes effect immediately. Send a test email to confirm the connection works.",
+                "errorNoKey": "This server isn’t ready to store passwords yet, so settings with a password can’t be saved. Save with the password blank for now, or finish the server setup and try again.",
+                "clearLabel": "Clear settings",
+                "clearConfirm": "This deletes the mail service settings saved here, including the saved password, and goes back to the server’s default settings. If the server has none, no email can go out until you save again. Email templates are not affected. Clear?",
+                "cleared": "Mail service settings cleared.",
+                "unsavedBody": "The mail service settings have unsaved changes; leaving will discard them.",
+                "missingHost": "server address",
+                "missingFrom": "sender",
+                "missingLinkBase": "site address"
+            }
         },
         "emailStatusUnbound": "Not set",
         "emailStatusPending": "Pending verification",
-        "emailStatusVerified": "Verified"
+        "emailStatusVerified": "Verified",
+        "home": {
+            "title": "All settings",
+            "backAria": "Back to all settings",
+            "templateCount": "{{count}} templates",
+            "templateCount_one": "{{count}} template",
+            "publicTemplateCount": "{{count}} of them public in the gallery",
+            "publicTemplateCount_one": "{{count}} of them public in the gallery",
+            "auditTotal": "{{count}} entries",
+            "auditTotal_one": "{{count}} entry",
+            "auditLatest": "Latest: {{time}}",
+            "recentEmpty": "No entries yet.",
+            "selfTotpOn": "Two-step verification on",
+            "selfTotpOff": "Two-step verification off",
+            "selfLinkAria": "Account and security for {{name}}",
+            "mailOnAdmin": "Mail service on, using the settings saved here",
+            "mailOnEnv": "Mail service on, using the server’s default settings",
+            "mailOff": "Mail service off",
+            "mailMissing": ", still missing {{missing}}",
+            "mailOffPassword": "Mail service off: the saved password can no longer be used"
+        }
     },
     "privacy": {
         "gate": {
@@ -594,7 +660,9 @@
             "email_bind_completed": "Email verified",
             "mail_template_updated": "Mail template updated",
             "mail_template_reset": "Mail template restored to default",
-            "mail_test_sent": "Test email sent"
+            "mail_test_sent": "Test email sent",
+            "mail_settings_updated": "Mail service settings saved",
+            "mail_settings_cleared": "Mail service settings cleared"
         },
         "eventGroup": {
             "auth": "Sign-in and two-step",
@@ -627,7 +695,12 @@
             "textLength": "Text length",
             "hasOfflineAt": "Auto-offline set",
             "maskedAddress": "Email (masked)",
-            "action": "Action"
+            "action": "Action",
+            "host": "SMTP server",
+            "port": "Port",
+            "security": "Encryption",
+            "fromMasked": "Sender (masked)",
+            "hasPassword": "Password set"
         }
     },
     "share": {

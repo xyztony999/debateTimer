@@ -50,6 +50,10 @@ function detailText(kind, raw, t) {
             return raw === 'disabled' ? t('admin.disabled') : t('admin.active');
         case 'switch':
             return raw === true ? t('admin.stateOpen') : t('admin.stateClosed');
+        case 'security':
+            return raw === 'ssl'
+                ? t('admin.mail.settings.securitySsl')
+                : t('admin.mail.settings.securityStarttls');
         case 'boolean':
             return raw === true ? t('common.yes') : t('common.no');
         case 'empty':

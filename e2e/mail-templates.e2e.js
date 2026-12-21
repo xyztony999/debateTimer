@@ -1,7 +1,6 @@
 import { expect, test } from '@playwright/test';
 import {
     ADMIN_SELF,
-    authStatus,
     mailTemplateReset,
     mailTemplateSaved,
     mailTemplatesCurrent,
@@ -11,7 +10,8 @@ import {
 } from './mocks';
 
 /**
- * R24, the admin mail area's template block (admin-page v2.0 §4.10/§4.11):
+ * R24, the admin mail area's template block (admin-page v2.0 §4.10/§4.11,
+ * unchanged in v3.0):
  *  - the six-row list (type × language × modified mark) opens the editing
  *    view on the same route via ?edit=<type>:<language>;
  *  - the editor holds subject and HTML source, previews the edited text in a
@@ -22,8 +22,9 @@ import {
  *  - restoring the default refills the default text;
  *  - leaving with unsaved changes asks first.
  *
- * The channel is off in every test: editing first, enabling later is a
- * supported path (D114-5). English pinned for exact assertions.
+ * Editing works whether or not the mail service is enabled (FX-42j) — the
+ * templates block reads MAIL-TPL-CURRENT only, not the service status.
+ * English pinned for exact assertions.
  */
 
 async function openMailArea(page, path = '/admin/mail') {
@@ -32,9 +33,6 @@ async function openMailArea(page, path = '/admin/mail') {
     await page.route('**/api/auth/me', (route) => route.fulfill({
         json: meResponse({ id: ADMIN_SELF.id, username: ADMIN_SELF.username, role: 'admin' }),
     }));
-    // Editing works regardless of the channel (FX-42j); STATUS stays off.
-    await page.route('**/api/auth/status', (route) =>
-        route.fulfill({ json: authStatus({ mailReady: false }) }));
     await page.goto(path);
 }
 
@@ -44,6 +42,13 @@ async function openMailArea(page, path = '/admin/mail') {
 const rowButton = (page, type, language) => page.getByRole('button', {
     name: new RegExp(`^${type}\\s+${language}`),
 });
+
+// Since v3.0 the mail area has a settings form whose Save button shares the
+// wording "Save" with the editor's (admin-page §5.4 FX-076): scope the
+// editor's controls to the card that holds the Subject field.
+const editorCard = (page) => page.getByLabel('Subject')
+    .locator('xpath=ancestor::*[contains(@class,"MuiCard-root")][1]');
+const editorSave = (page) => editorCard(page).getByRole('button', { name: 'Save', exact: true });
 
 test('the list shows the six templates and opens the editor through ?edit=', async ({ page }) => {
     await openMailArea(page);
@@ -117,20 +122,20 @@ test('a body without {{link}} is refused in place; an over-long subject cannot b
     await rowButton(page, 'Password reset email', '中文').click();
 
     await page.getByLabel('HTML body').fill('<p>no placeholder anywhere</p>');
-    await page.getByRole('button', { name: 'Save', exact: true }).click();
+    await editorSave(page).click();
     await expect(page.getByText(/The body has no \{\{link\}\} placeholder/)).toBeVisible();
 
     // Typing the token back clears the refusal and enables saving again.
     await page.getByLabel('HTML body').fill('<p>ok</p><a href="{{link}}">go</a>');
     await expect(page.getByText(/The body has no \{\{link\}\} placeholder/)).toHaveCount(0);
-    await expect(page.getByRole('button', { name: 'Save', exact: true })).toBeEnabled();
+    await expect(editorSave(page)).toBeEnabled();
 
     // A subject past 200 trimmed characters disables the save with a red count.
     await page.getByLabel('Subject').fill('x'.repeat(201));
-    await expect(page.getByRole('button', { name: 'Save', exact: true })).toBeDisabled();
+    await expect(editorSave(page)).toBeDisabled();
     await expect(page.getByText('201/200', { exact: true })).toBeVisible();
     await page.getByLabel('Subject').fill('x'.repeat(200));
-    await expect(page.getByRole('button', { name: 'Save', exact: true })).toBeEnabled();
+    await expect(editorSave(page)).toBeEnabled();
 });
 
 test('saving asks MAIL-TPL-SAVE and refills with the sanitized answer, saying so when it changed', async ({ page }) => {
@@ -151,7 +156,7 @@ test('saving asks MAIL-TPL-SAVE and refills with the sanitized answer, saying so
             html: edited.replace('<p>改好的正文</p>', '<p>净化后正文</p>'),
         }) });
     });
-    await page.getByRole('button', { name: 'Save', exact: true }).click();
+    await editorSave(page).click();
 
     await expect.poll(() => bodies).toEqual([{
         type: 'password_reset',
@@ -210,8 +215,9 @@ test('leaving the editor with unsaved changes asks first; staying keeps, leaving
     await rowButton(page, 'Password reset email', '中文').click();
     await page.getByLabel('Subject').fill('未保存的主题');
 
-    // The console's own navigation asks (FX-42i).
-    await page.getByRole('navigation').getByRole('link', { name: 'Overview' }).click();
+    // The console's own way back to the home page asks (FX-42i; the area-level
+    // merged guard of FX-081).
+    await page.getByRole('link', { name: 'Back to all settings' }).click();
     const dialog = page.getByRole('dialog', { name: 'Unsaved changes' });
     await expect(dialog.getByText('This template has unsaved changes; leaving will discard them.')).toBeVisible();
     await dialog.getByRole('button', { name: 'Stay on this page' }).click();
@@ -232,7 +238,7 @@ test('leaving the editor with unsaved changes asks first; staying keeps, leaving
     await page.route('**/api/admin/mail-templates/save', (route) => route.fulfill({
         json: mailTemplateSaved({ type: 'password_reset', language: 'zh-Hans', subject: '已保存的主题', html: '<p>有人请求重置与这个邮箱关联的…</p><a href="{{link}}">设置新密码</a>' }),
     }));
-    await page.getByRole('button', { name: 'Save', exact: true }).click();
+    await editorSave(page).click();
     await expect(page.getByText('Saved. Applies to the next email sent.')).toBeVisible();
     await page.getByRole('button', { name: 'Back to list' }).click();
     await expect(page.getByRole('dialog')).toHaveCount(0);

@@ -45,8 +45,8 @@ async function prepareAnnouncementArea(page) {
 
 async function gotoAnnouncementArea(page) {
     await page.goto('/admin/announcements');
-    // The AppBar title names the current area; the card header repeats the
-    // card's own name.
+    // R25: the area page's h1 is the area name (moved down from the R24
+    // AppBar); the card header repeats the card's own name.
     await expect(page.getByRole('heading', { level: 1, name: 'Announcements', exact: true })).toBeVisible();
 }
 

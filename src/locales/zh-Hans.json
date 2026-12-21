@@ -378,33 +378,24 @@
         "resetLinkDone": "完成",
         "resetPasswordDone": "已为 {{name}} 签发重置链接",
         "nav": {
-            "overview": "总览",
             "users": "用户",
             "templates": "赛制模板",
             "announcements": "公告",
             "mail": "邮件",
             "audit": "审计日志",
-            "settings": "站点设置",
-            "openMenu": "打开导航菜单"
+            "settings": "站点设置"
         },
         "overview": {
             "userCount": "{{count}} 人",
-            "registration": "注册开关",
-            "currentAnnouncement": "当前公告",
             "newUsers7d": "最近 7 天新增 {{count}}",
             "regChangedBy": "由 {{name}} 于 {{time}} 设置",
             "noAnnouncement": "暂无公告",
-            "selfNote": "当前账号",
             "recentAudit": "最近动态",
-            "viewAllAudit": "查看全部",
-            "quickLinks": "常用入口"
+            "viewAllAudit": "查看全部"
         },
         "mail": {
-            "channel": "邮件通道",
             "channelOn": "已启用",
             "channelOff": "未启用",
-            "channelOffBanner": "邮件功能尚未启用：在服务器上配置好邮件发送服务后，这里编辑的模板会自动生效。",
-            "channelOffHint": "要启用它，请按部署说明配置邮件发送服务。",
             "recoveryTitle": "找回密码说明",
             "recoveryBody": "忘记密码有两条途径：管理员在用户页签发一次性重置链接，随时可用；账号绑定了已验证邮箱后，也可以在登录页自助请求重置邮件——这一条需要邮件通道已启用。",
             "test": {
@@ -414,7 +405,8 @@
                 "success": "测试邮件已发送到 {{address}}，请查收。",
                 "failed": "测试邮件发送失败：{{reason}}",
                 "tooMany": "尝试次数过多，请 {{minutes}} 分钟后再试。",
-                "hint": "用当前邮件配置向这个地址真实发一封测试邮件。"
+                "hint": "用当前邮件配置向这个地址真实发一封测试邮件。",
+                "notConfigured": "发信服务还没有配置，先保存上面的配置再发送。"
             },
             "typeReset": "重置密码邮件",
             "typeVerify": "验证邮箱邮件",
@@ -439,11 +431,85 @@
             "unsavedTitle": "有未保存的改动",
             "unsavedBody": "这份模板有未保存的改动，离开将丢失这些改动。",
             "unsavedLeave": "离开并丢弃",
-            "unsavedStay": "留在本页"
+            "unsavedStay": "留在本页",
+            "sourceAdminShort": "使用后台保存的配置",
+            "sourceEnvShort": "使用服务器默认配置",
+            "userVisible": "邮件功能已对用户开放：注册与找回密码时的邮箱入口对用户可见。",
+            "userNotVisible": "邮件功能暂未对用户开放：注册、找回密码时的邮箱入口对用户仍然隐藏，等隐私说明更新后一起开放。",
+            "offNext": "邮件发不出去。在上方保存发信服务配置后即可启用。",
+            "offMissing": "还缺：{{missing}}",
+            "offPassword": "保存的密码无法再用。请在上方重新输入密码并保存。",
+            "settings": {
+                "title": "发信服务",
+                "desc": "系统邮件（找回密码、验证邮箱）从这里发出，保存后立即生效。",
+                "sourceAdmin": "当前使用后台保存的配置，由 {{name}} 于 {{time}} 保存。",
+                "sourceEnv": "当前使用服务器默认配置。在这里保存一份就会改用它。",
+                "sourceEmpty": "还没有配置发信服务，邮件发不出去。填好下面各项并保存即可启用。",
+                "sourceEnvPartial": "服务器默认配置不完整，邮件发不出去。补全下面各项并保存即可启用。",
+                "hostLabel": "SMTP 服务器",
+                "hostHelper": "只要服务器地址，不带 https:// 和端口。",
+                "hostPlaceholder": "smtp.example.com",
+                "portLabel": "端口",
+                "securityLabel": "加密方式",
+                "securityHelper": "不确定时，照邮件服务商给的说明选。",
+                "securityStarttls": "STARTTLS（连上后加密，通常用 587 端口）",
+                "securitySsl": "SSL/TLS（一开始就加密，通常用 465 端口）",
+                "userLabel": "账号",
+                "userHelper": "发信服务需要登录时才填。",
+                "passwordLabel": "密码",
+                "passwordSet": "已设置。留空表示不修改，输入新密码会替换它。",
+                "passwordUnset": "未设置。不需要登录的发信服务可以留空。",
+                "fromNameLabel": "发件人名称",
+                "fromNameHelper": "收件人看到的名字，可以留空。",
+                "fromAddressLabel": "发件人邮箱",
+                "fromAddressHelper": "收件人看到的发件地址。",
+                "linkBaseLabel": "站点地址",
+                "linkBaseHelper": "邮件里的链接以它开头，例如 https://example.com。只填到域名，结尾不要带路径。",
+                "linkBasePlaceholder": "https://example.com",
+                "errHostRequired": "请填写 SMTP 服务器地址。",
+                "errHost": "SMTP 服务器只要地址，例如 smtp.example.com：不带 https://、路径或端口，各段不能用连字符开头或结尾，总长不超过 253 个字符。",
+                "errPort": "端口是 1 到 65535 之间的整数。",
+                "errSecurity": "请选择加密方式。",
+                "errUser": "账号最多 254 个字符，不能含换行等控制字符。",
+                "errPasswordLength": "密码太长了，最多 1024 个字符。",
+                "errPasswordRequired": "服务器或账号变了，请重新输入密码。",
+                "errFromName": "发件人名称最多 200 个字符，不能含换行或 `<` `>` `,` `;` `\"` `'` 这些字符。",
+                "errFromAddress": "请填写正确的发件人邮箱。",
+                "errLinkBase": "请填写完整的站点地址，如 https://example.com：以 http:// 或 https:// 开头，只填到域名，结尾不要带路径。",
+                "saved": "已保存，立即生效。可以发送一封测试邮件确认能连上。",
+                "errorNoKey": "这台服务器还没有完成保存密码的准备，暂时不能保存带密码的配置。可以把密码留空先保存，或在服务器上完成配置后再试。",
+                "clearLabel": "清除配置",
+                "clearConfirm": "将删除在这里保存的发信服务配置（包括保存的密码），改用服务器的默认配置；服务器没有默认配置时，邮件会发不出去，直到重新保存。邮件模板不受影响。确定清除吗？",
+                "cleared": "已清除发信服务配置。",
+                "unsavedBody": "发信服务的配置有未保存的改动，离开将丢失这些改动。",
+                "missingHost": "服务器地址",
+                "missingFrom": "发件人",
+                "missingLinkBase": "站点地址"
+            }
         },
         "emailStatusUnbound": "未绑定",
         "emailStatusPending": "待验证",
-        "emailStatusVerified": "已验证"
+        "emailStatusVerified": "已验证",
+        "home": {
+            "title": "所有设置",
+            "backAria": "返回所有设置",
+            "templateCount": "{{count}} 份赛制模板",
+            "templateCount_one": "{{count}} 份赛制模板",
+            "publicTemplateCount": "{{count}} 份公开在模板广场",
+            "publicTemplateCount_one": "{{count}} 份公开在模板广场",
+            "auditTotal": "共 {{count}} 条记录",
+            "auditTotal_one": "共 {{count}} 条记录",
+            "auditLatest": "最近一条：{{time}}",
+            "recentEmpty": "还没有任何记录。",
+            "selfTotpOn": "两步验证已开启",
+            "selfTotpOff": "两步验证未开启",
+            "selfLinkAria": "{{name}} 的账号与安全",
+            "mailOnAdmin": "发信服务已启用，使用后台保存的配置",
+            "mailOnEnv": "发信服务已启用，使用服务器默认配置",
+            "mailOff": "发信服务未启用",
+            "mailMissing": "，还缺{{missing}}",
+            "mailOffPassword": "发信服务未启用，保存的密码无法再用"
+        }
     },
     "privacy": {
         "gate": {
@@ -594,7 +660,9 @@
             "email_bind_completed": "邮箱验证完成",
             "mail_template_updated": "修改邮件模板",
             "mail_template_reset": "恢复默认邮件模板",
-            "mail_test_sent": "发送测试邮件"
+            "mail_test_sent": "发送测试邮件",
+            "mail_settings_updated": "保存发信服务配置",
+            "mail_settings_cleared": "清除发信服务配置"
         },
         "eventGroup": {
             "auth": "认证与两步验证",
@@ -627,7 +695,12 @@
             "textLength": "正文字数",
             "hasOfflineAt": "设有自动下线",
             "maskedAddress": "邮箱（脱敏）",
-            "action": "动作"
+            "action": "动作",
+            "host": "SMTP 服务器",
+            "port": "端口",
+            "security": "加密方式",
+            "fromMasked": "发件人（脱敏）",
+            "hasPassword": "是否设置密码"
         }
     },
     "share": {

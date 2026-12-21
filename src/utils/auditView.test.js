@@ -11,9 +11,9 @@ import {
 } from './auditView.js';
 
 describe('audit event types', () => {
-    it('lists the thirty-one server event types exactly once each', () => {
-        expect(AUDIT_EVENT_TYPES).toHaveLength(31);
-        expect(new Set(AUDIT_EVENT_TYPES).size).toBe(31);
+    it('lists the thirty-three server event types exactly once each', () => {
+        expect(AUDIT_EVENT_TYPES).toHaveLength(33);
+        expect(new Set(AUDIT_EVENT_TYPES).size).toBe(33);
         for (const group of AUDIT_EVENT_GROUPS) {
             for (const type of group.types) {
                 expect(AUDIT_EVENT_TYPES).toContain(type);
@@ -24,6 +24,14 @@ describe('audit event types', () => {
     it('keeps the eight groups in display order', () => {
         expect(AUDIT_EVENT_GROUPS.map((group) => group.id))
             .toEqual(['auth', 'privacy', 'account', 'content', 'announce', 'recovery', 'mail', 'audit']);
+    });
+
+    it('puts the two mail service settings events in the mail group after the template events', () => {
+        const mail = AUDIT_EVENT_GROUPS.find((group) => group.id === 'mail');
+        expect(mail.types).toEqual([
+            'mail_template_updated', 'mail_template_reset', 'mail_test_sent',
+            'mail_settings_updated', 'mail_settings_cleared',
+        ]);
     });
 });
 
@@ -126,5 +134,23 @@ describe('detailValueKind', () => {
     it('keeps an unknown value raw instead of guessing a meaning', () => {
         expect(detailValueKind('role_changed', 'from', 'owner')).toBe('raw');
         expect(detailValueKind('status_changed', 'to', 'paused')).toBe('raw');
+    });
+
+    it('shows the mail encryption method with its SP-14 wording, never the wire value', () => {
+        expect(detailValueKind('mail_settings_updated', 'security', 'starttls')).toBe('security');
+        expect(detailValueKind('mail_settings_updated', 'security', 'ssl')).toBe('security');
+        expect(detailValueKind('mail_settings_updated', 'security', 'none')).toBe('raw');
+    });
+
+    it('shows the saved-password flag as yes or no through the boolean kind', () => {
+        expect(detailValueKind('mail_settings_updated', 'hasPassword', true)).toBe('boolean');
+        expect(detailValueKind('mail_settings_updated', 'hasPassword', false)).toBe('boolean');
+        expect(detailEntries('mail_settings_updated', {
+            host: 'smtp.example.com',
+            port: 587,
+            security: 'starttls',
+            fromMasked: 'n***@example.com',
+            hasPassword: true,
+        }).map((entry) => entry.kind)).toEqual(['raw', 'raw', 'security', 'raw', 'boolean']);
     });
 });

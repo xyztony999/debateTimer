@@ -7,7 +7,12 @@ import Button from '@mui/material/Button';
 import Card from '@mui/material/Card';
 import CardContent from '@mui/material/CardContent';
 import Chip from '@mui/material/Chip';
+import FormControl from '@mui/material/FormControl';
+import FormHelperText from '@mui/material/FormHelperText';
+import InputLabel from '@mui/material/InputLabel';
 import LinearProgress from '@mui/material/LinearProgress';
+import MenuItem from '@mui/material/MenuItem';
+import Select from '@mui/material/Select';
 import Stack from '@mui/material/Stack';
 import TextField from '@mui/material/TextField';
 import ToggleButton from '@mui/material/ToggleButton';
@@ -16,8 +21,12 @@ import Typography from '@mui/material/Typography';
 import SendOutlinedIcon from '@mui/icons-material/SendOutlined';
 import useMediaQuery from '@mui/material/useMediaQuery';
 import { useTheme } from '@mui/material/styles';
-import { useAuth } from '../../context/AuthContext';
 import { useFeedback } from '../../context/FeedbackContext';
+import {
+    clear as clearMailSettings,
+    getCurrent as getCurrentMailSettings,
+    save as saveMailSettings,
+} from '../../services/mailSettingsService';
 import { getCurrentTemplates, sendTest } from '../../services/mailTemplateService';
 import {
     MAIL_HTML_MAX,
@@ -29,8 +38,20 @@ import {
     mailTemplateKey,
     parseMailTemplateEditParam,
 } from '../../utils/mailTemplates';
+import {
+    MAIL_SECURITY_VALUES,
+    buildMailSettingsPayload,
+    mailSecurityLabelKey,
+    mailSettingsFormValues,
+    mailSettingsHeadState,
+    mailSettingsIsDirty,
+    mailSettingsSaveAvailable,
+    mailSettingsServerErrorKey,
+    validateMailSettingsForm,
+} from '../../utils/mailSettings';
 import { formatDateTime } from '../../utils/dateTime';
 import { noticeLanguage } from '../../utils/authFlow';
+import { mailMissingKeys, mailMissingSeparator } from '../../utils/overview';
 import { useUnsavedGuard } from './unsavedGuard';
 import { useMailTemplateEditor } from './useMailTemplateEditor';
 import AreaHead from './AreaHead';
@@ -38,25 +59,75 @@ import AreaHead from './AreaHead';
 const MONO = { fontFamily: 'Monaco, Consolas, "Courier New", monospace' };
 
 /**
- * The "Email" area (admin-page v2.0 §4.10/§4.11): the channel status block,
- * the mail-template block in its two views — the six-row list, and the
- * editing view the `?edit=<type>:<language>` query opens on the same route —
- * and the password-recovery note. While the mail channel is off, a warning
- * banner sits on top and nothing here is blocked: editing first, enabling
- * later is a supported path (D114-5).
+ * The "Email" area (admin-page v2.0 §4.10/§4.11 → v3.0 §4.10/§5.4): four
+ * blocks in order — the mail service settings form, the mail service
+ * status and test send, the mail-template block in its two views (the
+ * six-row list and the `?edit=<type>:<language>` editing view on the same
+ * route), and the password-recovery note.
+ *
+ * The first two blocks share one MAIL-SET-CURRENT read (D211): the settings
+ * form pre-fills from it and the status block reads its `configured` /
+ * `source` / `userVisible` / `missing`; a save or clear answer is the same
+ * read view and replaces that one result, so both update together.
  */
 export default function MailArea() {
     const { t } = useTranslation();
     const navigate = useNavigate();
-    const { status } = useAuth();
-    // The same readiness the signed-in surfaces use (STATUS `mailReady`,
-    // decision D110); a missing field counts as off.
-    const mailReady = Boolean(status?.mailReady);
+    const guard = useUnsavedGuard();
+
+    // The area-level merged guard (FX-081): the settings form first, then the
+    // template editor; both dirty asks once each, each about its own object.
+    const settingsGuardRef = useRef(null);
+    const templateGuardRef = useRef(null);
+    useEffect(() => {
+        if (!guard) {
+            return undefined;
+        }
+        guard.setGuard(async () => {
+            for (const check of [settingsGuardRef.current, templateGuardRef.current]) {
+                if (typeof check === 'function' && !(await check())) {
+                    return false;
+                }
+            }
+            return true;
+        });
+        return () => guard.setGuard(null);
+    }, [guard]);
 
     // The editing view is the list's route with ?edit=<type>:<language> on it
     // (D156): anything that is not one of the six templates reads as the list.
     const [searchParams] = useSearchParams();
     const target = useMemo(() => parseMailTemplateEditParam(searchParams.get('edit')), [searchParams]);
+
+    // Blocks one and two, one shared read: loading | ready | error. A silent
+    // reload (after a 503 test send) keeps the current view on screen until
+    // the answer arrives, so the status block's own message stays put.
+    const [mailSettings, setMailSettings] = useState(null);
+    const [mailState, setMailState] = useState('loading');
+    const mailRequestSeqRef = useRef(0);
+
+    const loadMailSettings = useCallback(async ({ silent = false } = {}) => {
+        const seq = ++mailRequestSeqRef.current;
+        if (!silent) {
+            setMailState('loading');
+        }
+        const result = await getCurrentMailSettings();
+        if (seq !== mailRequestSeqRef.current) {
+            return;
+        }
+        if (!result.success) {
+            if (!silent) {
+                setMailState('error');
+            }
+            return;
+        }
+        setMailSettings(result.data);
+        setMailState('ready');
+    }, []);
+
+    useEffect(() => {
+        loadMailSettings();
+    }, [loadMailSettings]);
 
     const [templates, setTemplates] = useState(null);
     const [loadState, setLoadState] = useState('loading'); // loading | ready | error
@@ -117,13 +188,51 @@ export default function MailArea() {
     return (
         <Box>
             <AreaHead titleKey="admin.nav.mail" />
-            {!mailReady ? (
-                <Alert severity="warning" variant="outlined" sx={{ mb: 3 }}>
-                    {t('admin.mail.channelOffBanner')}
-                </Alert>
-            ) : null}
 
-            <ChannelStatusCard mailReady={mailReady} />
+            {/* Block one: the mail service settings form. It shares the read
+                with block two (D211); loading and failure stay inside this
+                card, and the status block is not rendered when the read
+                failed (FX-080). On loading both blocks show one bar each. */}
+            <Card>
+                <CardContent>
+                    {mailState === 'loading' ? (
+                        <LinearProgress aria-label={t('admin.nav.mail')} />
+                    ) : null}
+                    {mailState === 'error' ? (
+                        <Stack direction="row" spacing={1} sx={{ alignItems: 'center' }}>
+                            <Alert severity="error">{t('common.loadFailed')}</Alert>
+                            <Button
+                                variant="outlined"
+                                size="small"
+                                onClick={() => loadMailSettings()}
+                            >
+                                {t('common.retry')}
+                            </Button>
+                        </Stack>
+                    ) : null}
+                    {mailState === 'ready' && mailSettings ? (
+                        <MailSettingsForm
+                            settings={mailSettings}
+                            onReplace={setMailSettings}
+                            guardRef={settingsGuardRef}
+                        />
+                    ) : null}
+                </CardContent>
+            </Card>
+
+            {mailState === 'loading' ? (
+                <Card sx={{ mt: 3 }}>
+                    <CardContent>
+                        <LinearProgress aria-label={t('admin.nav.mail')} />
+                    </CardContent>
+                </Card>
+            ) : null}
+            {mailState === 'ready' && mailSettings ? (
+                <ChannelStatusCard
+                    settings={mailSettings}
+                    onReload={() => loadMailSettings({ silent: true })}
+                />
+            ) : null}
 
             {editing && loadState !== 'ready' ? (
                 <Card sx={{ mt: 3 }}>
@@ -138,6 +247,7 @@ export default function MailArea() {
                     row={editedRow}
                     onUpdated={updateTemplate}
                     onBack={closeEdit}
+                    guardRef={templateGuardRef}
                 />
             ) : null}
             {!editing ? (
@@ -165,19 +275,492 @@ export default function MailArea() {
 }
 
 /**
- * Block one, the channel status (FX-41a): one label–value row plus, while
- * the channel is enabled, the test-send form — a real email to a real inbox,
- * answered synchronously so the configuration verdict lands on screen.
+ * Block one, the mail service settings form (admin-page v3.0 §5.4,
+ * FX-070~FX-084; 设计方案 R25 §1.4 ⑦~⑬): eight fields in the server's
+ * validation order, three head-line states (unconfigured / saved here /
+ * server default), the password write-only with its "set / not set" note, a
+ * save that takes effect at once (the answer refills this card and the
+ * status block together), and "Clear settings" only when the record is the
+ * admin's own. Field refusals land under the field with the same wording
+ * as the server's field-level 400; a whole refusal sits above the buttons.
  */
-function ChannelStatusCard({ mailReady }) {
+function MailSettingsForm({ settings, onReplace, guardRef }) {
+    const { t, i18n } = useTranslation();
+    const { notify, confirm } = useFeedback();
+
+    const loadedValues = useMemo(() => mailSettingsFormValues(settings), [settings]);
+    const [values, setValues] = useState(loadedValues);
+    const [baseline, setBaseline] = useState(loadedValues);
+    const [errors, setErrors] = useState({});
+    // { kind: 'noKey' | 'failed' } — a whole-form refusal above the buttons.
+    const [formError, setFormError] = useState(null);
+    const [notice, setNotice] = useState(null); // 'saved'
+    const [saving, setSaving] = useState(false);
+    const [clearing, setClearing] = useState(false);
+    const busy = saving || clearing;
+
+    const saveRef = useRef(null);
+    const alertRef = useRef(null);
+
+    // Any new read view (load, save answer, clear answer, the silent re-read
+    // after a 503 test send) refills the fields from it; the password box
+    // stays empty and errors clear. The "saved" sentence is not touched here
+    // — it lingers until the next edit or leaving the field (FX-077).
+    useEffect(() => {
+        setValues(loadedValues);
+        setBaseline(loadedValues);
+        setErrors({});
+        setFormError(null);
+    }, [loadedValues]);
+
+    const dirty = mailSettingsIsDirty(values, baseline);
+    const head = mailSettingsHeadState(settings);
+    const available = mailSettingsSaveAvailable({
+        state: 'ready',
+        source: settings?.source,
+        dirty,
+        busy,
+    });
+
+    const headText = head.kind === 'admin'
+        ? t('admin.mail.settings.sourceAdmin', {
+            name: settings.updatedBy || '—',
+            time: formatDateTime(settings.updatedAt, i18n.language) ?? '—',
+        })
+        : t(head.headKey);
+
+    const confirmDiscard = useCallback(async () => {
+        if (!dirty) {
+            return true;
+        }
+        return confirm({
+            title: t('admin.mail.unsavedTitle'),
+            message: t('admin.mail.settings.unsavedBody'),
+            confirmLabel: t('admin.mail.unsavedLeave'),
+            cancelLabel: t('admin.mail.unsavedStay'),
+            confirmColor: 'error',
+        });
+    }, [confirm, dirty, t]);
+
+    useEffect(() => {
+        if (!guardRef) {
+            return undefined;
+        }
+        guardRef.current = confirmDiscard;
+        return () => {
+            guardRef.current = null;
+        };
+    }, [confirmDiscard, guardRef]);
+
+    // A refresh or tab close falls to the browser's own dialog (FX-081).
+    const dirtyRef = useRef(dirty);
+    useEffect(() => {
+        dirtyRef.current = dirty;
+    });
+    useEffect(() => {
+        const handler = (event) => {
+            if (dirtyRef.current) {
+                event.preventDefault();
+                event.returnValue = '';
+            }
+        };
+        window.addEventListener('beforeunload', handler);
+        return () => window.removeEventListener('beforeunload', handler);
+    }, []);
+
+    // A whole-form refusal moves focus onto its alert (FX-082). A fresh
+    // object each time lets the same kind of refusal focus again.
+    useEffect(() => {
+        if (formError) {
+            alertRef.current?.focus();
+        }
+    }, [formError]);
+
+    // After a successful save focus stays on the Save button (FX-082); it is
+    // aria-disabled rather than disabled so it can still hold focus.
+    useEffect(() => {
+        if (notice === 'saved') {
+            saveRef.current?.focus();
+        }
+    }, [notice]);
+
+    const handleChange = (field) => (event) => {
+        const next = event.target.value;
+        setValues((prev) => ({ ...prev, [field]: next }));
+        setNotice(null);
+        setErrors((prev) => {
+            if (!prev[field]) {
+                return prev;
+            }
+            const copy = { ...prev };
+            delete copy[field];
+            return copy;
+        });
+    };
+
+    // Fields are found by their ids so the first refusal can take focus
+    // (FX-082); the Select's display button carries its own id.
+    const focusField = (field) => {
+        if (field) {
+            document.getElementById(`mail-settings-${field}`)?.focus();
+        }
+    };
+
+    const handleSave = async (event) => {
+        event.preventDefault();
+        if (!available) {
+            return;
+        }
+        const check = validateMailSettingsForm(values, settings);
+        if (!check.ok) {
+            setErrors(check.errors);
+            setFormError(null);
+            setNotice(null);
+            focusField(check.firstErrorField);
+            return;
+        }
+        setErrors({});
+        setFormError(null);
+        setNotice(null);
+        setSaving(true);
+        const result = await saveMailSettings(buildMailSettingsPayload(values));
+        setSaving(false);
+        if (!result.success) {
+            if (result.status === 400) {
+                if (result.field) {
+                    const key = mailSettingsServerErrorKey(result.field, result.message);
+                    if (key) {
+                        setErrors({ [result.field]: key });
+                        focusField(result.field);
+                        return;
+                    }
+                    setFormError({ kind: 'failed' });
+                    return;
+                }
+                // 400 without a field: this server cannot store passwords yet
+                // (FX-078 ②) — inputs stay, the alert names both ways out.
+                setFormError({ kind: 'noKey' });
+                return;
+            }
+            setFormError({ kind: 'failed' });
+            return;
+        }
+        const nextValues = mailSettingsFormValues(result.data);
+        setValues(nextValues);
+        setBaseline(nextValues);
+        onReplace(result.data);
+        setNotice('saved');
+    };
+
+    const handleClear = async () => {
+        if (busy) {
+            return;
+        }
+        // With unsaved edits, first confirm discarding them — then the clear
+        // confirmation, each about its own object (FX-079, §1.4 ⑪).
+        if (dirty && !(await confirmDiscard())) {
+            return;
+        }
+        const accepted = await confirm({
+            title: t('settings.confirmTitle'),
+            message: t('admin.mail.settings.clearConfirm'),
+            confirmLabel: t('admin.mail.settings.clearLabel'),
+            confirmColor: 'error',
+        });
+        if (!accepted) {
+            return;
+        }
+        setErrors({});
+        setFormError(null);
+        setNotice(null);
+        setClearing(true);
+        const result = await clearMailSettings();
+        setClearing(false);
+        if (!result.success) {
+            setFormError({ kind: 'failed' });
+            return;
+        }
+        const nextValues = mailSettingsFormValues(result.data);
+        setValues(nextValues);
+        setBaseline(nextValues);
+        onReplace(result.data);
+        notify(t('admin.mail.settings.cleared'), { severity: 'success' });
+    };
+
+    return (
+        <Box>
+            <Typography variant="subtitle1" component="h2" sx={{ fontWeight: 500, lineHeight: 1.5 }}>
+                {t('admin.mail.settings.title')}
+            </Typography>
+            <Typography variant="body2" color="text.secondary" sx={{ mt: 0.5 }}>
+                {t('admin.mail.settings.desc')}
+            </Typography>
+            <Typography variant="body2" color="text.secondary" sx={{ mt: 0.5 }}>
+                {headText}
+            </Typography>
+
+            <Box component="form" noValidate onSubmit={handleSave} sx={{ mt: 2 }}>
+                <Box
+                    sx={{
+                        display: 'grid',
+                        gap: 2,
+                        gridTemplateColumns: { xs: '1fr', sm: '2fr 1fr' },
+                    }}
+                >
+                    <TextField
+                        fullWidth
+                        label={t('admin.mail.settings.hostLabel')}
+                        placeholder={t('admin.mail.settings.hostPlaceholder')}
+                        value={values.host}
+                        onChange={handleChange('host')}
+                        error={Boolean(errors.host)}
+                        helperText={errors.host
+                            ? t(errors.host)
+                            : t('admin.mail.settings.hostHelper')}
+                        id="mail-settings-host"
+                        slotProps={{ input: { sx: { ...MONO, fontSize: '0.85rem' } } }}
+                    />
+                    <TextField
+                        fullWidth
+                        label={t('admin.mail.settings.portLabel')}
+                        value={values.port}
+                        onChange={handleChange('port')}
+                        error={Boolean(errors.port)}
+                        helperText={errors.port ? t(errors.port) : undefined}
+                        id="mail-settings-port"
+                        slotProps={{
+                            input: { sx: { ...MONO, fontSize: '0.85rem' } },
+                            htmlInput: { inputMode: 'numeric' },
+                        }}
+                    />
+                </Box>
+
+                <Box
+                    sx={{
+                        display: 'grid',
+                        columnGap: 2,
+                        rowGap: { xs: 2, sm: 0 },
+                        mt: 2,
+                        gridTemplateColumns: { xs: '1fr', sm: 'minmax(0, 1fr) minmax(0, 1fr)' },
+                        gridTemplateRows: { sm: 'auto auto' },
+                    }}
+                >
+                    <FormControl
+                        fullWidth
+                        error={Boolean(errors.security)}
+                        sx={{
+                            display: { sm: 'grid' },
+                            gridTemplateRows: { sm: 'subgrid' },
+                            gridColumn: { sm: 1 },
+                            gridRow: { sm: '1 / span 2' },
+                            '& > .MuiOutlinedInput-root': { gridRow: 1 },
+                            '& > .MuiFormHelperText-root': { gridRow: 2 },
+                        }}
+                    >
+                        <InputLabel id="mail-security-label">
+                            {t('admin.mail.settings.securityLabel')}
+                        </InputLabel>
+                        <Select
+                            labelId="mail-security-label"
+                            label={t('admin.mail.settings.securityLabel')}
+                            value={values.security}
+                            onChange={handleChange('security')}
+                            SelectDisplayProps={{ id: 'mail-settings-security' }}
+                            sx={{
+                                '& .MuiSelect-select.MuiSelect-select': {
+                                    whiteSpace: 'normal',
+                                    overflow: 'visible',
+                                    textOverflow: 'clip',
+                                    lineHeight: 1.4,
+                                },
+                            }}
+                        >
+                            {MAIL_SECURITY_VALUES.map((value) => (
+                                <MenuItem
+                                    key={value}
+                                    value={value}
+                                    sx={{ whiteSpace: 'normal', height: 'auto', alignItems: 'flex-start' }}
+                                >
+                                    {t(mailSecurityLabelKey(value))}
+                                </MenuItem>
+                            ))}
+                        </Select>
+                        <FormHelperText>
+                            {errors.security
+                                ? t(errors.security)
+                                : t('admin.mail.settings.securityHelper')}
+                        </FormHelperText>
+                    </FormControl>
+                    <TextField
+                        fullWidth
+                        label={t('admin.mail.settings.userLabel')}
+                        value={values.user}
+                        onChange={handleChange('user')}
+                        error={Boolean(errors.user)}
+                        helperText={errors.user
+                            ? t(errors.user)
+                            : t('admin.mail.settings.userHelper')}
+                        id="mail-settings-user"
+                        slotProps={{ input: { sx: { ...MONO, fontSize: '0.85rem' } } }}
+                        sx={{
+                            display: { sm: 'grid' },
+                            gridTemplateRows: { sm: 'subgrid' },
+                            gridColumn: { sm: 2 },
+                            gridRow: { sm: '1 / span 2' },
+                            '& > .MuiOutlinedInput-root': { gridRow: 1 },
+                            '& > .MuiFormHelperText-root': { gridRow: 2 },
+                        }}
+                    />
+                </Box>
+
+                <Box sx={{ mt: 2 }}>
+                    <TextField
+                        fullWidth
+                        type="password"
+                        autoComplete="new-password"
+                        label={t('admin.mail.settings.passwordLabel')}
+                        value={values.password}
+                        onChange={handleChange('password')}
+                        error={Boolean(errors.password)}
+                        helperText={errors.password
+                            ? t(errors.password)
+                            : t(settings.hasPassword
+                                ? 'admin.mail.settings.passwordSet'
+                                : 'admin.mail.settings.passwordUnset')}
+                        id="mail-settings-password"
+                    />
+                </Box>
+
+                <Box
+                    sx={{
+                        display: 'grid',
+                        gap: 2,
+                        mt: 2,
+                        gridTemplateColumns: { xs: '1fr', sm: '1fr 1fr' },
+                    }}
+                >
+                    <TextField
+                        fullWidth
+                        label={t('admin.mail.settings.fromNameLabel')}
+                        value={values.fromName}
+                        onChange={handleChange('fromName')}
+                        error={Boolean(errors.fromName)}
+                        helperText={errors.fromName
+                            ? t(errors.fromName)
+                            : t('admin.mail.settings.fromNameHelper')}
+                        id="mail-settings-fromName"
+                    />
+                    <TextField
+                        fullWidth
+                        label={t('admin.mail.settings.fromAddressLabel')}
+                        value={values.fromAddress}
+                        onChange={handleChange('fromAddress')}
+                        error={Boolean(errors.fromAddress)}
+                        helperText={errors.fromAddress
+                            ? t(errors.fromAddress)
+                            : t('admin.mail.settings.fromAddressHelper')}
+                        id="mail-settings-fromAddress"
+                        slotProps={{ input: { sx: { ...MONO, fontSize: '0.85rem' } } }}
+                    />
+                </Box>
+
+                <Box sx={{ mt: 2 }}>
+                    <TextField
+                        fullWidth
+                        label={t('admin.mail.settings.linkBaseLabel')}
+                        placeholder={t('admin.mail.settings.linkBasePlaceholder')}
+                        value={values.linkBase}
+                        onChange={handleChange('linkBase')}
+                        error={Boolean(errors.linkBase)}
+                        helperText={errors.linkBase
+                            ? t(errors.linkBase)
+                            : t('admin.mail.settings.linkBaseHelper')}
+                        id="mail-settings-linkBase"
+                        slotProps={{ input: { sx: { ...MONO, fontSize: '0.85rem' } } }}
+                    />
+                </Box>
+
+                {formError ? (
+                    <Alert
+                        ref={alertRef}
+                        tabIndex={-1}
+                        severity="error"
+                        sx={{ mt: 2, outline: 'none' }}
+                    >
+                        {formError.kind === 'noKey'
+                            ? t('admin.mail.settings.errorNoKey')
+                            : t('common.actionFailed')}
+                    </Alert>
+                ) : null}
+                {notice === 'saved' ? (
+                    <Alert severity="success" sx={{ mt: 2 }}>
+                        {t('admin.mail.settings.saved')}
+                    </Alert>
+                ) : null}
+
+                <Stack
+                    direction={{ xs: 'column', sm: 'row' }}
+                    spacing={1}
+                    sx={{
+                        mt: 2,
+                        alignItems: { xs: 'stretch', sm: 'center' },
+                        justifyContent: { sm: 'flex-end' },
+                    }}
+                >
+                    {head.showClear ? (
+                        <Button
+                            color="error"
+                            onClick={handleClear}
+                            disabled={busy}
+                            sx={{ alignSelf: { xs: 'flex-start', sm: 'auto' } }}
+                        >
+                            {t('admin.mail.settings.clearLabel')}
+                        </Button>
+                    ) : null}
+                    {/* aria-disabled instead of disabled keeps the button
+                        focusable, so focus can stay on it after a save
+                        (FX-082); the submit handler refuses when unavailable. */}
+                    <Button
+                        ref={saveRef}
+                        type="submit"
+                        variant="contained"
+                        aria-disabled={available ? undefined : 'true'}
+                        sx={{
+                            width: { xs: '100%', sm: 'auto' },
+                            '&[aria-disabled="true"]': { opacity: 0.38 },
+                        }}
+                    >
+                        {t('admin.mail.save')}
+                    </Button>
+                </Stack>
+            </Box>
+        </Box>
+    );
+}
+
+/**
+ * Block two, the mail service status (FX-41a as revised in v3.0): the state
+ * and source phrases come from the shared MAIL-SET-CURRENT read view, the
+ * "not open to users yet" fact is said on its own line (two separate
+ * facts, D173/D167), and while the service is configured the test-send form
+ * — a real email to a real inbox, answered synchronously — sits underneath.
+ */
+function ChannelStatusCard({ settings, onReload }) {
     const { t, i18n } = useTranslation();
     const { notify } = useFeedback();
 
     const [address, setAddress] = useState('');
     const [busy, setBusy] = useState(false);
     // The last attempt's outcome, shown in the block until the next one:
-    // { kind: 'success'|'failed'|'invalid'|'tooMany'|'error', ... }
+    // { kind: 'success'|'failed'|'invalid'|'tooMany'|'notConfigured'|'error', ... }
     const [outcome, setOutcome] = useState(null);
+
+    const configured = Boolean(settings?.configured);
+    const source = settings?.source;
+    const missing = Array.isArray(settings?.missing) ? settings.missing : [];
+    const missingText = mailMissingKeys(missing)
+        .map((key) => t(key))
+        .join(mailMissingSeparator(i18n.language));
 
     const submit = async (event) => {
         event.preventDefault();
@@ -196,6 +779,12 @@ function ChannelStatusCard({ mailReady }) {
                 setOutcome({ kind: 'tooMany', minutes: Math.max(1, Math.ceil(seconds / 60)) });
             } else if (result.status === 400) {
                 setOutcome({ kind: 'invalid' });
+            } else if (result.status === 503) {
+                // The service was cleared elsewhere: say so and re-read the
+                // status block, which then turns to "Not enabled" and folds
+                // the test form away.
+                setOutcome({ kind: 'notConfigured' });
+                await onReload?.();
             } else {
                 setOutcome({ kind: 'error', message: result.message });
             }
@@ -212,24 +801,47 @@ function ChannelStatusCard({ mailReady }) {
     };
 
     return (
-        <Card>
+        <Card sx={{ mt: 3 }}>
             <CardContent>
-                <Stack direction="row" spacing={1} sx={{ alignItems: 'center', flexWrap: 'wrap' }}>
+                <Stack direction="row" spacing={1} sx={{ alignItems: 'center', flexWrap: 'wrap', rowGap: 1 }}>
                     <Typography variant="body2" color="text.secondary">
-                        {t('admin.mail.channel')}
+                        {t('admin.mail.settings.title')}
                     </Typography>
                     <Chip
                         size="small"
-                        color={mailReady ? 'success' : 'default'}
-                        label={mailReady ? t('admin.mail.channelOn') : t('admin.mail.channelOff')}
+                        color={configured ? 'success' : 'default'}
+                        label={configured ? t('admin.mail.channelOn') : t('admin.mail.channelOff')}
                     />
-                </Stack>
-                {!mailReady ? (
-                    <Typography variant="body2" color="text.secondary" sx={{ mt: 1 }}>
-                        {t('admin.mail.channelOffHint')}
+                    <Typography variant="body2" color="text.secondary">
+                        {source === 'admin'
+                            ? t('admin.mail.sourceAdminShort')
+                            : t('admin.mail.sourceEnvShort')}
                     </Typography>
+                </Stack>
+                <Typography variant="body2" color="text.secondary" sx={{ mt: 1 }}>
+                    {settings?.userVisible
+                        ? t('admin.mail.userVisible')
+                        : t('admin.mail.userNotVisible')}
+                </Typography>
+                {!configured ? (
+                    missing.includes('password') ? (
+                        <Typography variant="body2" color="text.secondary" sx={{ mt: 1 }}>
+                            {t('admin.mail.offPassword')}
+                        </Typography>
+                    ) : (
+                        <Box sx={{ mt: 1 }}>
+                            <Typography variant="body2" color="text.secondary">
+                                {t('admin.mail.offNext')}
+                            </Typography>
+                            {missingText ? (
+                                <Typography variant="body2" color="text.secondary">
+                                    {t('admin.mail.offMissing', { missing: missingText })}
+                                </Typography>
+                            ) : null}
+                        </Box>
+                    )
                 ) : (
-                    <Box component="form" onSubmit={submit} sx={{ mt: 2 }}>
+                    <Box component="form" noValidate onSubmit={submit} sx={{ mt: 2 }}>
                         <Stack
                             direction={{ xs: 'column', sm: 'row' }}
                             spacing={1}
@@ -283,13 +895,21 @@ function ChannelStatusCard({ mailReady }) {
                         ) : null}
                     </Box>
                 )}
+                {/* The 503 sentence sits at the block level so it stays visible
+                    after the status re-read turns the service off and the
+                    test form folds away. */}
+                {outcome?.kind === 'notConfigured' ? (
+                    <Alert severity="error" sx={{ mt: 2 }}>
+                        {t('admin.mail.test.notConfigured')}
+                    </Alert>
+                ) : null}
             </CardContent>
         </Card>
     );
 }
 
 /**
- * Block two, the list view (FX-41b): six rows, one per type × language, in
+ * Block three, the list view (FX-41b): six rows, one per type × language, in
  * the server's fixed order. A row opens the editing view on the same route;
  * rows are plain focusable buttons so Tab and Enter reach them (FX-41b 键盘).
  */
@@ -339,25 +959,40 @@ function MailTemplateList({ templates, state, onRetry, onOpen, focusKey }) {
                             >
                                 <Stack
                                     direction="row"
-                                    spacing={1.5}
-                                    sx={{ alignItems: 'center', width: '100%', flexWrap: 'wrap' }}
+                                    spacing={1}
+                                    sx={{ alignItems: 'center', width: '100%' }}
                                 >
-                                    <Typography variant="subtitle2" sx={{ fontWeight: 500 }}>
-                                        {row.type === 'email_verify'
-                                            ? t('admin.mail.typeVerify')
-                                            : t('admin.mail.typeReset')}
-                                    </Typography>
-                                    <Typography variant="body2" color="text.secondary">
-                                        {mailLanguageName(row.language)}
-                                    </Typography>
-                                    <Chip
-                                        size="small"
-                                        variant="outlined"
-                                        color={row.edited ? 'primary' : 'default'}
-                                        label={row.edited ? t('admin.mail.edited') : t('admin.mail.unchanged')}
-                                    />
-                                    <Box sx={{ flexGrow: 1 }} />
-                                    <Typography component="span" aria-hidden sx={{ color: 'text.secondary', px: 0.5 }}>
+                                    <Stack
+                                        direction="row"
+                                        spacing={1.5}
+                                        sx={{
+                                            alignItems: 'center',
+                                            flexWrap: 'wrap',
+                                            rowGap: 0.5,
+                                            flexGrow: 1,
+                                            minWidth: 0,
+                                        }}
+                                    >
+                                        <Typography variant="subtitle2" sx={{ fontWeight: 500 }}>
+                                            {row.type === 'email_verify'
+                                                ? t('admin.mail.typeVerify')
+                                                : t('admin.mail.typeReset')}
+                                        </Typography>
+                                        <Typography variant="body2" color="text.secondary">
+                                            {mailLanguageName(row.language)}
+                                        </Typography>
+                                        <Chip
+                                            size="small"
+                                            variant="outlined"
+                                            color={row.edited ? 'primary' : 'default'}
+                                            label={row.edited ? t('admin.mail.edited') : t('admin.mail.unchanged')}
+                                        />
+                                    </Stack>
+                                    <Typography
+                                        component="span"
+                                        aria-hidden
+                                        sx={{ color: 'text.secondary', px: 0.5, flexShrink: 0 }}
+                                    >
                                         ›
                                     </Typography>
                                 </Stack>
@@ -385,26 +1020,31 @@ function MailTemplateList({ templates, state, onRetry, onOpen, focusKey }) {
 }
 
 /**
- * Block two's editing view (FX-42a~42k, D156). Deliberately plain controls:
+ * Block three's editing view (FX-42a~42k, D156). Deliberately plain controls:
  * two text fields and a sandboxed iframe — no highlighting, no line numbers
  * (§1.6-3). Wide layouts show source and preview side by side (source left,
  * preview right, §1.4 ⑥); below that, the preview stacks on top and a
  * Preview/Source toggle switches panes.
  */
-function MailTemplateEditor({ row, onUpdated, onBack }) {
+function MailTemplateEditor({ row, onUpdated, onBack, guardRef }) {
     const { t } = useTranslation();
     const theme = useTheme();
     const isWide = useMediaQuery(theme.breakpoints.up('md'));
-    const guard = useUnsavedGuard();
 
     const editor = useMailTemplateEditor({ row, onUpdated });
 
-    // Every exit the console owns asks first (FX-42i); the layout's nav,
-    // back-to-timer and sign-out run the same guard through the context.
+    // Every exit the console owns asks first (FX-42i): the area registers a
+    // merged guard over this editor and the settings form (FX-081), so the
+    // editor places its own check in the slot instead of replacing the guard.
     useEffect(() => {
-        guard?.setGuard(editor.confirmDiscard);
-        return () => guard?.setGuard(null);
-    }, [guard, editor.confirmDiscard]);
+        if (!guardRef) {
+            return undefined;
+        }
+        guardRef.current = editor.confirmDiscard;
+        return () => {
+            guardRef.current = null;
+        };
+    }, [guardRef, editor.confirmDiscard]);
 
     // A refresh or tab close falls to the browser's own dialog; its text is
     // not translatable — the in-app confirm covers the spoken exits. The
@@ -549,7 +1189,7 @@ function MailTemplateEditor({ row, onUpdated, onBack }) {
                 <PlaceholderHint />
 
                 <Stack direction="row" spacing={1} sx={{ mt: 2, justifyContent: 'flex-end', alignItems: 'center' }}>
-                    <Button color="warning" disabled={editor.busy} onClick={editor.resetToDefault}>
+                    <Button color="error" disabled={editor.busy} onClick={editor.resetToDefault}>
                         {t('admin.mail.reset')}
                     </Button>
                     {/* Over-length disables saving outright (FX-42f); a missing

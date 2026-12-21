@@ -18,9 +18,10 @@ import {
  * R20, the signed-in side (frontend-only, every /api call mocked):
  *  - /settings: "Account and security" — the two-step card and "My sign-in
  *    history";
- *  - /admin: the two-step and "Registered" columns, resetting another
- *    account's two-step verification, the registration switch's provenance,
- *    and the audit log card.
+ *  - /admin/users, /admin/settings, /admin/audit: the two-step and
+ *    "Registered" columns, resetting another account's two-step
+ *    verification, the registration switch's provenance, and the audit log
+ *    card (R25 area pages; the area name is the page's h1).
  *
  * The interface language is pinned to English so assertions can be exact.
  */
@@ -49,10 +50,11 @@ function registrationSetting(overrides = {}) {
     return { registrationOpen: false, source: 'env', envDefault: false, updatedAt: null, updatedBy: null, ...overrides };
 }
 
-// R24: each area is its own page and pulls only its own data (D151), so a
-// spec opens the area it tests; the AppBar title names that area. `mockBaseApi`
-// already carries default answers for every admin endpoint — a spec overrides
-// only the one its assertions need.
+// R25: each area is still its own page and pulls only its own data; the area
+// title is the page's h1, while the AppBar title is fixed on "Administration"
+// (the card home page at /admin is "All settings"). `mockBaseApi` already
+// carries default answers for every admin endpoint — a spec overrides only the
+// one its assertions need.
 const AREA_TITLES = {
     users: 'Users',
     settings: 'Site settings',
@@ -74,7 +76,7 @@ async function openAdmin(page, { area = 'users', users, registration, before } =
     if (before) {
         await before();
     }
-    await page.goto(area === 'overview' ? '/admin' : `/admin/${area}`);
+    await page.goto(`/admin/${area}`);
     await expect(page.getByRole('heading', { level: 1, name: AREA_TITLES[area] ?? area })).toBeVisible();
 }
 

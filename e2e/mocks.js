@@ -248,6 +248,129 @@ export function auditPage(items, { total = items.length, page = 1, pageSize = 20
 // Fixed instants, so assertions on them do not depend on when the suite runs.
 export const AT_1 = Date.UTC(2026, 10, 24, 9, 5, 0);
 
+// --- R26: the anonymous site-branding exit ------------------------------------
+
+/**
+ * GET /api/site/branding/current — the five-field public exit. The suite
+ * default is the uncustomized site (P-08 API DA-18): every brand surface
+ * keeps its built-in value, byte-identical to the pre-R26 app.
+ */
+export function siteBrandingCurrent(overrides = {}) {
+    return {
+        success: true,
+        data: {
+            name: null,
+            color: null,
+            hasLogo: false,
+            logoUrl: null,
+            logoUpdatedAt: null,
+            ...overrides,
+        },
+    };
+}
+
+/** A customized site, as the R26 brand-follow specs use it. */
+export const CUSTOM_BRANDING = Object.freeze({
+    name: '辩论社杯计时器',
+    color: '#7b1fa2',
+    hasLogo: true,
+    logoUrl: '/api/site/branding/logo',
+    logoUpdatedAt: AT_1,
+});
+
+/** GET /api/site/branding/current with the customized site in force. */
+export function customBrandingCurrent(overrides = {}) {
+    return siteBrandingCurrent({ ...CUSTOM_BRANDING, ...overrides });
+}
+
+/** One 1×1 transparent PNG — the Logo bytes the logo endpoint serves. */
+export const LOGO_PNG = Buffer.from(
+    'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==',
+    'base64',
+);
+
+/** Route handler body for the Logo endpoint: PNG bytes, nosniff header. */
+export function fulfillLogo(route) {
+    return route.fulfill({ contentType: 'image/png', body: LOGO_PNG });
+}
+
+// --- R26: the site-branding admin record (P-08 BRANDING-CURRENT/SAVE/CLEAR) ---
+
+/**
+ * GET /api/admin/site-branding/current — the admin read view (P-08 API
+ * §4.4.2). The default is the `default` source: no settings, no Logo, the
+ * landing-page switch available (this process serves its own root).
+ */
+export function siteBrandingAdminCurrent(overrides = {}) {
+    const { settings: settingsOverrides, ...rest } = overrides;
+    return {
+        success: true,
+        data: {
+            source: 'default',
+            settings: {
+                siteName: null,
+                primaryColor: null,
+                publicBaseUrl: null,
+                ...(settingsOverrides ?? {}),
+            },
+            hasLogo: false,
+            logo: null,
+            logoUrl: null,
+            siteMode: 'site',
+            siteModeAvailable: true,
+            updatedAt: null,
+            updatedBy: null,
+            ...rest,
+        },
+    };
+}
+
+/** The read view after saving here (source admin): settings filled, Logo set. */
+export function siteBrandingAdminSaved(overrides = {}) {
+    const { settings: settingsOverrides, ...rest } = overrides;
+    return siteBrandingAdminCurrent({
+        source: 'admin',
+        settings: {
+            siteName: 'Debate Cup Timer',
+            primaryColor: '#2e7d32',
+            publicBaseUrl: 'https://debate.example.org',
+            ...(settingsOverrides ?? {}),
+        },
+        hasLogo: true,
+        logo: { width: 512, height: 512, size: 4096, updatedAt: AT_1 },
+        logoUrl: '/api/site/branding/logo',
+        siteMode: 'site',
+        siteModeAvailable: true,
+        updatedAt: Date.UTC(2026, 11, 21, 15, 40, 0),
+        updatedBy: 'boss',
+        ...rest,
+    });
+}
+
+/** The read view with env fallback values in force (no admin record). */
+export function siteBrandingAdminEnv(overrides = {}) {
+    return siteBrandingAdminCurrent({
+        source: 'env',
+        settings: {
+            siteName: 'Env Site Name',
+            primaryColor: '#4a6fa5',
+            publicBaseUrl: 'https://env.example.org',
+        },
+        ...overrides,
+    });
+}
+
+/** BRANDING-SAVE 400 — one field refused; `field` sits at the envelope top. */
+export function BRANDING_FIELD_ERROR(field, message) {
+    return { status: 400, json: { success: false, message, field } };
+}
+
+/** BRANDING-PUBLIC-LOGO 404 — no Logo is set (the client keeps its built-in). */
+export const LOGO_NOT_FOUND = {
+    status: 404,
+    json: { success: false, message: 'Logo not found' },
+};
+
 /** One administrator audit entry, shaped like server/lib/auditLog.js `toAuditItem`. */
 export function auditItem({ n = 1, ...overrides } = {}) {
     return {
@@ -672,10 +795,24 @@ export async function mockBaseApi(page) {
     // spec overrides it.
     await page.route('**/api/admin/mail-settings/current', (route) =>
         route.fulfill({ json: mailSettingsCurrent() }));
+    // The site-branding admin read view (R26): the uncustomized site unless a
+    // spec overrides it — an overriding route registered later takes
+    // precedence.
+    await page.route('**/api/admin/site-branding/current', (route) =>
+        route.fulfill({ json: siteBrandingAdminCurrent() }));
     // The site announcement (R21): nothing in force unless a spec says
     // otherwise, so the banner stays hidden on every page.
     await page.route('**/api/announce/announcement/current', (route) =>
         route.fulfill({ json: NO_ANNOUNCEMENT }));
     await page.route('**/api/announce/announcement/detail', (route) =>
         route.fulfill({ json: NO_ANNOUNCEMENT }));
+    // The anonymous branding exit (R26): the uncustomized site unless a spec
+    // says otherwise, so the app root's one brand read keeps every page on
+    // its built-in look — an overriding route registered later takes
+    // precedence. The logo endpoint answers 404 like the server does when
+    // no Logo is set.
+    await page.route('**/api/site/branding/current', (route) =>
+        route.fulfill({ json: siteBrandingCurrent() }));
+    await page.route('**/api/site/branding/logo**', (route) =>
+        route.fulfill(LOGO_NOT_FOUND));
 }

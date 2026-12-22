@@ -8,6 +8,7 @@ import TimerBox from './components/TimerBox';
 import useDebateTimer from './timer/useDebateTimer';
 import useTimerKeyboardShortcuts from './timer/useTimerKeyboardShortcuts';
 import { stageDisplayName } from './utils/stageDisplayName';
+import { useSiteBranding } from './context/SiteBrandingContext';
 import './timer/display.css';
 
 /**
@@ -21,6 +22,11 @@ export default function TimerDisplayPage() {
     const { t, i18n } = useTranslation();
     const [soundPanelOpen, setSoundPanelOpen] = useState(false);
     const [fullscreen, setFullscreen] = useState(false);
+    // Site branding (R26, D260): the projector keeps its own tuned `--dt-*`
+    // palette — the only brand surface here is the corner in the top bar,
+    // and it renders only when the site actually customized name or logo.
+    const { branding, logoSrc } = useSiteBranding();
+    const showBrandCorner = branding.name !== null || branding.hasLogo;
 
     const {
         config,
@@ -192,31 +198,42 @@ export default function TimerDisplayPage() {
         <div className="dt-display">
             <header className="dt-bar">
                 <span className={bannerClass} role="status">{bannerText}</span>
-                <div className="dt-actions">
-                    <LanguageSwitcher className="dt-lang" />
-                    {/* FR-C01-04-12 (v1.1): sound settings belong to the
-                        device that owns the runtime. While following, this
-                        screen is silent (BR-C01-14) — the entry stays hidden
-                        so it can never advertise a no-op; standalone
-                        fallback mode plays locally and shows it. */}
-                    {!following ? (
+                <div className="dt-right">
+                    <div className="dt-actions">
+                        <LanguageSwitcher className="dt-lang" />
+                        {/* FR-C01-04-12 (v1.1): sound settings belong to the
+                            device that owns the runtime. While following, this
+                            screen is silent (BR-C01-14) — the entry stays hidden
+                            so it can never advertise a no-op; standalone
+                            fallback mode plays locally and shows it. */}
+                        {!following ? (
+                            <button
+                                type="button"
+                                className="dt-icon-btn"
+                                onClick={() => setSoundPanelOpen((open) => !open)}
+                                title={t('settings.soundTitle')}
+                            >
+                                🔊
+                            </button>
+                        ) : null}
                         <button
                             type="button"
                             className="dt-icon-btn"
-                            onClick={() => setSoundPanelOpen((open) => !open)}
-                            title={t('settings.soundTitle')}
+                            onClick={toggleFullscreen}
+                            title={fullscreen ? t('timer.display.exitFullscreen') : t('timer.display.fullscreen')}
                         >
-                            🔊
+                            {fullscreen ? '⤡' : '⛶'}
                         </button>
+                    </div>
+                    {/* Brand corner (D260): only on a customized site, muted,
+                        after the action group — projector atmosphere, not an
+                        interactive control, so read screens skip it. */}
+                    {showBrandCorner ? (
+                        <div className="dt-brand" aria-hidden="true">
+                            {logoSrc ? <img className="dt-brand-logo" src={logoSrc} alt="" /> : null}
+                            {branding.name ? <span className="dt-brand-name">{branding.name}</span> : null}
+                        </div>
                     ) : null}
-                    <button
-                        type="button"
-                        className="dt-icon-btn"
-                        onClick={toggleFullscreen}
-                        title={fullscreen ? t('timer.display.exitFullscreen') : t('timer.display.fullscreen')}
-                    >
-                        {fullscreen ? '⤡' : '⛶'}
-                    </button>
                 </div>
             </header>
 

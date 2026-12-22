@@ -10,6 +10,7 @@ import {
     mockBaseApi,
     overviewSummary,
     registrationSetting,
+    siteBrandingAdminCurrent,
     useLanguage,
 } from './mocks';
 
@@ -112,6 +113,13 @@ test('each area pulls only its own data and never the home aggregate', async ({ 
         asked.push('registration');
         return route.fulfill({ json: { success: true, data: registrationSetting() } });
     });
+    // The site settings area also reads the branding record (R26 §5.5). The
+    // app root's public branding pull stays outside this list: mockBaseApi
+    // answers it and it is not an admin-area endpoint.
+    await page.route('**/api/admin/site-branding/current', (route) => {
+        asked.push('admin/site-branding');
+        return route.fulfill({ json: siteBrandingAdminCurrent() });
+    });
     await page.route('**/api/admin/overview/summary', (route) => {
         asked.push('overview');
         return route.fulfill({ json: overviewSummary() });
@@ -119,11 +127,14 @@ test('each area pulls only its own data and never the home aggregate', async ({ 
 
     await page.goto('/admin/settings');
     await expect(page.getByRole('switch')).toBeVisible();
-    await expect.poll(() => asked).toEqual(['registration']);
+    // The two area reads fire on mount in either order; compare as a set.
+    await expect.poll(() => [...asked].sort())
+        .toEqual(['admin/site-branding', 'registration']);
 
     await page.goto('/admin/users');
     await expect(page.getByRole('columnheader', { name: 'Username' })).toBeVisible();
-    await expect.poll(() => asked).toEqual(['registration', 'users']);
+    await expect.poll(() => [...asked].sort())
+        .toEqual(['admin/site-branding', 'registration', 'users']);
 });
 
 test('a plain user is sent away from every admin URL', async ({ page }) => {

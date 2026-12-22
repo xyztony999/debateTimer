@@ -1,14 +1,20 @@
 /* TimerBox — shared clock face for the control page and the display page.
    Scoped under .tb- so it never collides with App.css global rules. */
 
+/* --app-primary / --app-primary-hover / --app-primary-ring (custom branding,
+   R26): injected by TimerControlPage on the page root when the site has a
+   brand color — the clock card follows the same primary the MUI surfaces on
+   the page already use. The fallbacks are the built-in primary steps, so an
+   uncustomized site renders byte-identical (DA-18); the display page never
+   injects the variables, keeping the projector palette fixed (D260). */
 .tb-box {
   --tb-fg: #1f2933;
   --tb-muted: #7b8794;
-  --tb-accent: #1e3a5f;
+  --tb-accent: var(--app-primary, #1e3a5f);
   --tb-card: rgba(255, 255, 255, 0.92);
-  --tb-ring: rgba(30, 58, 95, 0.22);
-  --tb-btn: #1e3a5f;
-  --tb-btn-hover: #2c5077;
+  --tb-ring: var(--app-primary-ring, rgba(30, 58, 95, 0.22));
+  --tb-btn: var(--app-primary, #1e3a5f);
+  --tb-btn-hover: var(--app-primary-hover, #2c5077);
   --tb-btn-off: #9aa5b1;
   flex: 1;
   min-width: 0;
@@ -31,11 +37,11 @@
 .dark-mode .tb-box {
   --tb-fg: #f1f5f9;
   --tb-muted: #9aa5b1;
-  --tb-accent: #90caf9;
+  --tb-accent: var(--app-primary, #90caf9);
   --tb-card: rgba(26, 35, 50, 0.92);
-  --tb-ring: rgba(144, 202, 249, 0.25);
-  --tb-btn: #90caf9;
-  --tb-btn-hover: #a9d2fb;
+  --tb-ring: var(--app-primary-ring, rgba(144, 202, 249, 0.25));
+  --tb-btn: var(--app-primary, #90caf9);
+  --tb-btn-hover: var(--app-primary-hover, #a9d2fb);
   --tb-btn-off: #5b6673;
 }
 

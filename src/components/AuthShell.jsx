@@ -11,6 +11,8 @@ import { useTranslation } from 'react-i18next';
 import LanguageSwitcher from './LanguageSwitcher';
 import BrandMark from './BrandMark';
 import { useColorMode } from '../context/ColorModeContext';
+import { useSiteBranding } from '../context/SiteBrandingContext';
+import { brandPalette, withAlpha } from '../utils/brandColor';
 
 /**
  * Shared atmosphere + card for login and status pages.
@@ -19,6 +21,16 @@ import { useColorMode } from '../context/ColorModeContext';
 export default function AuthShell({ children, maxWidth = 440 }) {
     const { t } = useTranslation();
     const { darkMode, toggleDarkMode } = useColorMode();
+    // Site branding (R26, site-branding PageSpec §4): the brand row and the
+    // two glow gradients follow the anonymous branding exit. The default
+    // view (no name / color / logo) keeps the built-in values byte-identical
+    // to the pre-branding shell (DA-18).
+    const { branding, logoSrc } = useSiteBranding();
+    const brandGlow = branding.color
+        ? brandPalette(branding.color, darkMode ? 'dark' : 'light')
+        : null;
+    const brandName = branding.name;
+    const showBrandText = brandName !== null || !logoSrc;
 
     useEffect(() => {
         document.body.classList.add('settings-body');
@@ -39,9 +51,15 @@ export default function AuthShell({ children, maxWidth = 440 }) {
                 px: { xs: 2, sm: 3 },
                 py: { xs: 3, sm: 5 },
                 bgcolor: darkMode ? '#0c1218' : '#e8eef4',
-                backgroundImage: darkMode
-                    ? 'radial-gradient(ellipse 90% 55% at 8% -8%, rgba(66, 165, 245, 0.22), transparent 52%), radial-gradient(ellipse 55% 45% at 108% 108%, rgba(30, 58, 95, 0.7), transparent 48%)'
-                    : 'radial-gradient(ellipse 90% 55% at 0% 0%, rgba(30, 58, 95, 0.12), transparent 55%), radial-gradient(ellipse 50% 40% at 100% 100%, rgba(74, 111, 165, 0.16), transparent 50%)',
+                // Same two glows, same alpha stops (D259); with a brand color
+                // the base blues become the brand's main / light variant.
+                backgroundImage: brandGlow
+                    ? darkMode
+                        ? `radial-gradient(ellipse 90% 55% at 8% -8%, ${withAlpha(brandGlow.light, 0.22)}, transparent 52%), radial-gradient(ellipse 55% 45% at 108% 108%, ${withAlpha(brandGlow.main, 0.7)}, transparent 48%)`
+                        : `radial-gradient(ellipse 90% 55% at 0% 0%, ${withAlpha(brandGlow.main, 0.12)}, transparent 55%), radial-gradient(ellipse 50% 40% at 100% 100%, ${withAlpha(brandGlow.light, 0.16)}, transparent 50%)`
+                    : darkMode
+                        ? 'radial-gradient(ellipse 90% 55% at 8% -8%, rgba(66, 165, 245, 0.22), transparent 52%), radial-gradient(ellipse 55% 45% at 108% 108%, rgba(30, 58, 95, 0.7), transparent 48%)'
+                        : 'radial-gradient(ellipse 90% 55% at 0% 0%, rgba(30, 58, 95, 0.12), transparent 55%), radial-gradient(ellipse 50% 40% at 100% 100%, rgba(74, 111, 165, 0.16), transparent 50%)',
             }}
         >
             <Box
@@ -101,15 +119,35 @@ export default function AuthShell({ children, maxWidth = 440 }) {
                             gap: 1,
                         }}
                     >
-                        <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
-                            <BrandMark size={20} />
-                            <Typography
-                                variant="subtitle2"
-                                color="text.secondary"
-                                sx={{ fontWeight: 500, letterSpacing: '0.02em' }}
-                            >
-                                {t('timer.title')}
-                            </Typography>
+                        <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, minWidth: 0 }}>
+                            {logoSrc ? (
+                                <Box
+                                    component="img"
+                                    src={logoSrc}
+                                    // PageSpec §5: with the name shown beside it the
+                                    // logo is decoration (alt=""); a logo-only row has
+                                    // no site name to read out either.
+                                    alt=""
+                                    sx={{
+                                        height: 24,
+                                        width: 'auto',
+                                        maxWidth: 96,
+                                        objectFit: 'contain',
+                                        display: 'block',
+                                    }}
+                                />
+                            ) : (
+                                <BrandMark size={20} />
+                            )}
+                            {showBrandText ? (
+                                <Typography
+                                    variant="subtitle2"
+                                    color="text.secondary"
+                                    sx={{ fontWeight: 500, letterSpacing: '0.02em', minWidth: 0 }}
+                                >
+                                    {brandName ?? t('timer.title')}
+                                </Typography>
+                            ) : null}
                         </Box>
                         <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.5, flexShrink: 0 }}>
                             <LanguageSwitcher variant="mui" size="small" tone="onPaper" />

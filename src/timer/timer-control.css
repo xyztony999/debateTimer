@@ -8,8 +8,13 @@
    and mode-change stations take the MTR interchange capsule shape. */
 /* Anchor wrapper around the line: carries the theme variables so both the
    timeline and the arrival display row (.st-announce) share them. */
+/* --app-primary (custom branding, R26): TimerControlPage injects the active
+   palette primary on the page root when the site has a brand color; the
+   fallbacks below are the built-in primaries, so an uncustomized site renders
+   byte-identical to before (DA-18). The projector page never injects the
+   variable — its palette stays fixed (D260). */
 .st-anchor {
-  --st-route: #1e3a5f;
+  --st-route: var(--app-primary, #1e3a5f);
   --st-core: #ffffff;
   --st-pass-ring: #90a4ae;
   --st-pass-fg: #90a4ae;
@@ -22,7 +27,7 @@
 }
 
 .dark-mode .st-anchor {
-  --st-route: #90caf9;
+  --st-route: var(--app-primary, #90caf9);
   --st-core: #1a2332;
   --st-pass-ring: #5b6673;
   --st-pass-fg: #5b6673;
@@ -345,11 +350,11 @@
 }
 
 .rm-clock--live {
-  border-color: #1e3a5f;
+  border-color: var(--app-primary, #1e3a5f);
 }
 
 .dark-mode .rm-clock--live {
-  border-color: #90caf9;
+  border-color: var(--app-primary, #90caf9);
 }
 
 .rm-clock-name {
@@ -378,13 +383,13 @@
   padding: 0.05em 0.35em;
   border-radius: 6px;
   font-size: 0.72rem;
-  background: #1e3a5f;
+  background: var(--app-primary, #1e3a5f);
   color: #fff;
   flex: 0 0 auto;
 }
 
 .dark-mode .rm-badge {
-  background: #90caf9;
+  background: var(--app-primary, #90caf9);
   color: #0f1419;
 }
 
@@ -439,7 +444,7 @@
 /* 双大钮对切 / 双侧钮 */
 .rm-big-btn {
   --rmb-fg: #fff;
-  --rmb-bg: #1e3a5f;
+  --rmb-bg: var(--app-primary, #1e3a5f);
   --rmb-live-bg: #2e7d32;
   flex: 1;
   min-width: 0;
@@ -465,7 +470,7 @@
 
 .dark-mode .rm-big-btn {
   --rmb-fg: #0f1419;
-  --rmb-bg: #90caf9;
+  --rmb-bg: var(--app-primary, #90caf9);
   --rmb-live-bg: #81c784;
 }
 

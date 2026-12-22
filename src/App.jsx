@@ -1,6 +1,7 @@
 import React, { Suspense, lazy } from 'react';
 import { BrowserRouter as Router, Routes, Route } from 'react-router-dom';
 import { AuthProvider } from './context/AuthContext';
+import { SiteBrandingProvider } from './context/SiteBrandingContext';
 import ProtectedRoute from './components/ProtectedRoute';
 import './styles/App.css';
 import { OfflineBanner } from './components/PwaBits';
@@ -41,6 +42,9 @@ function App() {
     return (
         <AuthProvider>
             <Router basename={import.meta.env.BASE_URL}>
+                {/* Site branding (R26): one anonymous read at the app root,
+                    its nested theme provider is the one the whole tree sees. */}
+                <SiteBrandingProvider>
                 <div className="App">
                     <OfflineBanner />
                     <AnnouncementBanner />
@@ -124,6 +128,7 @@ function App() {
                         </Routes>
                     </Suspense>
                 </div>
+                </SiteBrandingProvider>
             </Router>
         </AuthProvider>
     );

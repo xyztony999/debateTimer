@@ -1,4 +1,5 @@
 import { createTheme } from '@mui/material/styles';
+import { brandPalette } from './utils/brandColor';
 
 const FONT_FAMILY = [
     'Roboto',
@@ -45,28 +46,43 @@ const shared = {
 /**
  * Build light or dark Material theme for DebateTimer.
  * Deep blue-grey primary — avoids default purple / cream looks.
+ *
+ * `primaryColor` (R26 site branding, D242): a valid '#RRGGBB' brand color
+ * replaces the primary family in BOTH modes — one site-level value, the
+ * derived light / dark / contrastText steps come from utils/brandColor.js.
+ * Null or invalid keeps the built-in tokens below, byte-identical to the
+ * pre-branding theme (DA-18: 默认行为与现网逐字节一致).
  * @param {'light' | 'dark'} mode
+ * @param {string | null | undefined} primaryColor
  */
-export function createAppTheme(mode = 'light') {
+export function createAppTheme(mode = 'light', primaryColor = null) {
     const isDark = mode === 'dark';
+    const brand = brandPalette(primaryColor, mode);
 
     return createTheme({
         ...shared,
         palette: {
             mode,
-            primary: isDark
+            primary: brand
                 ? {
-                    main: '#90caf9',
-                    light: '#e3f2fd',
-                    dark: '#42a5f5',
-                    contrastText: '#0d1b2a',
+                    main: brand.main,
+                    light: brand.light,
+                    dark: brand.dark,
+                    contrastText: brand.contrastText,
                 }
-                : {
-                    main: '#1e3a5f',
-                    light: '#3d5a80',
-                    dark: '#0f2744',
-                    contrastText: '#ffffff',
-                },
+                : isDark
+                    ? {
+                        main: '#90caf9',
+                        light: '#e3f2fd',
+                        dark: '#42a5f5',
+                        contrastText: '#0d1b2a',
+                    }
+                    : {
+                        main: '#1e3a5f',
+                        light: '#3d5a80',
+                        dark: '#0f2744',
+                        contrastText: '#ffffff',
+                    },
             secondary: isDark
                 ? {
                     main: '#81a4c9',

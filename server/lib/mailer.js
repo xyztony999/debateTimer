@@ -21,8 +21,12 @@
  * Since R25 the transport, sender and link base come from the effective mail
  * settings (mailSettings.resolveEffectiveMailSettings): the admin-saved
  * configuration wins as a whole, the environment variables are the fallback
- * (D168). "Configured" (isMailConfigured) answers whether the server can send
- * mail; "ready" (isMailReady) answers whether the user-facing mail surface is
+ * (D168). Since R26 (D253) the server-default source's link base is the
+ * effective site public address (SITE_PUBLIC_URL → PUBLIC_ORIGIN chain,
+ * resolved inside the mail settings), and the brand word in the built-in
+ * copies follows the effective site name (D238). "Configured"
+ * (isMailConfigured) answers whether the server can send mail; "ready"
+ * (isMailReady) answers whether the user-facing mail surface is
  * open — configured AND the privacy notice covers email — and stays false
  * this round (D167). Both are async because the decision reads the database;
  * callers must await them and pass the app_settings collection.
@@ -40,12 +44,13 @@ import {
     VERIFY_LINK_PATH,
     buildTokenLink,
 } from './resetTokens.js';
-import { renderMailMessage } from './mailTemplates.js';
+import { BRAND_NAME, renderMailMessage } from './mailTemplates.js';
 import {
     decryptMailPassword,
     getMailStatus,
     resolveEffectiveMailSettings,
 } from './mailSettings.js';
+import { resolveSiteBranding } from './siteBranding.js';
 
 const SUPPORTED_LANGS = Object.freeze(['en', 'fr-CA', 'zh-Hans']);
 
@@ -205,7 +210,8 @@ export function buildMailLink(origin, path, token) {
 
 /** Message for the reset mail (R23 §8.2) in `lng`, with the link in place. Keep
  * in sync with the default password_reset templates in mailTemplates.js — the
- * derived plain text of those templates must equal this output word for word. */
+ * derived plain text of those templates must equal this output word for word
+ * (with the same brand word; a configured site name replaces it in both). */
 export function resetMailMessage(lng, link) {
     const lang = resolveMailLang(lng);
     if (lang === 'zh-Hans') {
@@ -331,13 +337,17 @@ export function verificationMailMessage(lng, link) {
  * nothing is logged here. The optional `transport` lets tests capture the
  * envelope without touching SMTP; `templates` is the app_settings collection
  * (omit it to render straight from the built-in defaults).
+ *
+ * Since R26 (D253) the link base is `effective.linkBase` for both sources:
+ * the admin-saved record wins wholesale (R25 D202/D174 unchanged), and the
+ * server-default source follows the effective site public address
+ * (SITE_PUBLIC_URL → PUBLIC_ORIGIN chain, resolved inside the mail settings).
+ * The `origin` argument stays in the signature for the callers but no longer
+ * decides — an unvalidated Host must never steer an emailed link (M-4).
  */
 export async function sendResetMail({ to, lng, token, origin }, { transport = null, env = process.env, templates = null } = {}) {
     const effective = await resolveEffectiveMailSettings(templates);
-    // Admin source: the saved link base wins (D202). Env source keeps the
-    // caller-provided origin (publicLinkBase(env), M-4).
-    const base = effective.source === 'admin' ? effective.linkBase : origin;
-    const link = buildMailLink(base, RESET_LINK_PATH, token);
+    const link = buildMailLink(effective.linkBase, RESET_LINK_PATH, token);
     const { subject, html, text } = await renderMailMessage('password_reset', lng, link, templates);
     const activeTransport = transport ?? createTransportForEffective(effective, env);
     await activeTransport.sendMail({ from: senderForEffective(effective, env), to, subject, html, text });
@@ -346,8 +356,7 @@ export async function sendResetMail({ to, lng, token, origin }, { transport = nu
 /** Sends the verification mail through the editable template (see sendResetMail). */
 export async function sendVerificationMail({ to, lng, token, origin }, { transport = null, env = process.env, templates = null } = {}) {
     const effective = await resolveEffectiveMailSettings(templates);
-    const base = effective.source === 'admin' ? effective.linkBase : origin;
-    const link = buildMailLink(base, VERIFY_LINK_PATH, token);
+    const link = buildMailLink(effective.linkBase, VERIFY_LINK_PATH, token);
     const { subject, html, text } = await renderMailMessage('email_verify', lng, link, templates);
     const activeTransport = transport ?? createTransportForEffective(effective, env);
     await activeTransport.sendMail({ from: senderForEffective(effective, env), to, subject, html, text });
@@ -361,7 +370,22 @@ export async function sendVerificationMail({ to, lng, token, origin }, { transpo
 // only — layout is what the admin preview is for. The body carries the send
 // time and nothing else: no keys, no configuration values, no tokens.
 
-export function testMailMessage(lng, now = new Date()) {
+export function testMailMessage(lng, now = new Date(), siteName = null) {
+    const copy = testMailCopy(lng, now);
+    // R26 (D238): the fixed copy's brand word follows the effective site
+    // name (plain text — a mail header and body text, no escaping needed).
+    // Unset keeps the built-in brand verbatim.
+    const name = typeof siteName === 'string' && siteName !== '' ? siteName : BRAND_NAME;
+    if (name === BRAND_NAME) {
+        return copy;
+    }
+    return {
+        subject: copy.subject.split(BRAND_NAME).join(name),
+        text: copy.text.split(BRAND_NAME).join(name),
+    };
+}
+
+function testMailCopy(lng, now = new Date()) {
     const lang = resolveMailLang(lng);
     const time = new Intl.DateTimeFormat(lang === 'zh-Hans' ? 'zh-Hans' : lang === 'fr-CA' ? 'fr-CA' : 'en', {
         dateStyle: 'medium',
@@ -419,7 +443,21 @@ export async function sendTestMail(to, lng, { transport = null, env = process.en
     // other senders already receive) so the effective mail settings can be
     // resolved: admin configuration first, environment fallback.
     const effective = await resolveEffectiveMailSettings(templates);
-    const { subject, text } = testMailMessage(lng, now);
+    const { subject, text } = testMailMessage(lng, now, await siteBrandName(templates));
     const activeTransport = transport ?? createTransportForEffective(effective, env);
     await activeTransport.sendMail({ from: senderForEffective(effective, env), to, subject, text });
+}
+
+/**
+ * The effective site name for the mail copy (R26 D238): resolved once from
+ * the P-08 layer (its own process cache), built-in brand when none is
+ * configured or the read fails — a mail must never fail because branding
+ * could not be resolved.
+ */
+async function siteBrandName(appSettings) {
+    try {
+        return (await resolveSiteBranding(appSettings)).settings.siteName ?? BRAND_NAME;
+    } catch {
+        return BRAND_NAME;
+    }
 }

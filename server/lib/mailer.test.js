@@ -24,7 +24,9 @@ import {
 import { TOTP_KEY_ENV } from './totpCrypto.js';
 
 const SAVED_ENV = {};
-const ENV_KEYS = ['SMTP_HOST', 'SMTP_PORT', 'SMTP_USER', 'SMTP_PASS', 'SMTP_FROM', 'PUBLIC_ORIGIN', TOTP_KEY_ENV];
+// SITE_PUBLIC_URL joined in R26 (D253): it is the first position of the
+// server-default link-base chain, so the suite must isolate it like the rest.
+const ENV_KEYS = ['SMTP_HOST', 'SMTP_PORT', 'SMTP_USER', 'SMTP_PASS', 'SMTP_FROM', 'PUBLIC_ORIGIN', 'SITE_PUBLIC_URL', TOTP_KEY_ENV];
 
 beforeEach(() => {
     for (const key of ENV_KEYS) {
@@ -250,6 +252,10 @@ describe('sending — the envelope only; bodies and links never logged', () => {
 
     beforeEach(() => {
         process.env.SMTP_FROM = 'Debate Match Timer <noreply@debatetimer.tonyxyz.com>';
+        // R26 (D253): on the server-default source the link base is the
+        // effective site public address — the env chain, not the caller's
+        // `origin` argument (the routes pass it, the mailer ignores it).
+        process.env.PUBLIC_ORIGIN = 'https://debatetimer.tonyxyz.com';
     });
 
     test('sendResetMail hands the transport the HTML-plus-text envelope of the default template', async () => {
@@ -277,6 +283,7 @@ describe('sending — the envelope only; bodies and links never logged', () => {
 
     test('sendVerificationMail points at /verify-email and honours the language fallback', async () => {
         const transport = capturingTransport();
+        process.env.PUBLIC_ORIGIN = 'http://192.168.1.10:3001';
         await sendVerificationMail(
             { to: 'bob@example.com', lng: 'de', token: 'b'.repeat(64), origin: 'http://192.168.1.10:3001/' },
             { transport },
@@ -286,6 +293,19 @@ describe('sending — the envelope only; bodies and links never logged', () => {
         const link = `http://192.168.1.10:3001/verify-email?token=${'b'.repeat(64)}`;
         expect(message.text).toBe(verificationMailMessage('en', link).text);
         expect(message.html).toContain(`href="${link}"`);
+    });
+
+    test('the link base follows the site address chain: SITE_PUBLIC_URL wins, the origin argument is ignored (R26 D253)', async () => {
+        process.env.SITE_PUBLIC_URL = 'https://site.example';
+        const transport = capturingTransport();
+        const token = 'e'.repeat(64);
+        await sendResetMail(
+            { to: 'alice@example.com', lng: 'en', token, origin: 'https://attacker.example' },
+            { transport },
+        );
+        expect(transport.sent[0].text).toContain(`https://site.example/reset-password?token=${token}`);
+        expect(transport.sent[0].text).not.toContain('debatetimer.tonyxyz.com');
+        expect(transport.sent[0].text).not.toContain('attacker.example');
     });
 
     test('a failing transport propagates — the caller decides what the response says', async () => {
@@ -382,6 +402,40 @@ describe('testMailMessage / sendTestMail — the fixed admin test send (R24 D160
         const failing = { async sendMail() { throw new Error('connect ECONNREFUSED'); } };
         await expect(sendTestMail('chief@example.com', 'en', { transport: failing }))
             .rejects.toThrow('connect ECONNREFUSED');
+    });
+
+    test('the brand word follows the effective site name (R26 D238), plain text in headers and body', async () => {
+        const at = new Date('2026-12-20T06:02:00Z');
+        // Unset → built-in brand, byte for byte.
+        expect(testMailMessage('zh-Hans', at).subject).toBe('Debate Match Timer 测试邮件');
+        // Direct unit parameter.
+        const named = testMailMessage('en', at, '社团杯计时器');
+        expect(named.subject).toBe('社团杯计时器 test email');
+        expect(named.text).toContain('Sent at: ');
+        expect(named.text.endsWith('—— 社团杯计时器')).toBe(true);
+        expect(named.text).not.toContain('Debate Match Timer');
+        // A stored branding record flows through sendTestMail; a broken read
+        // keeps the built-in brand.
+        const transport = capturingTransport();
+        const appSettings = createFakeCollection([{
+            _id: 'site_branding', siteName: '社团杯计时器', primaryColor: '#1e3a5f',
+            publicBaseUrl: 'https://x.example', siteMode: 'site', updatedAt: 1, updatedBy: 'chief',
+        }]);
+        await sendTestMail('chief@example.com', 'zh-Hans', { transport, now: at, templates: appSettings });
+        expect(transport.sent[0].subject).toBe('社团杯计时器 测试邮件');
+        expect(transport.sent[0].text).toContain('—— 社团杯计时器');
+        // A broken BRANDING read keeps the built-in brand (the mail-settings
+        // read beside it answers normally).
+        const brandingBroken = {
+            findOne(query) {
+                if (query._id === 'site_branding') {
+                    throw new Error('db down');
+                }
+                return null;
+            },
+        };
+        await sendTestMail('chief@example.com', 'zh-Hans', { transport, now: at, templates: brandingBroken });
+        expect(transport.sent[1].subject).toBe('Debate Match Timer 测试邮件');
     });
 });
 

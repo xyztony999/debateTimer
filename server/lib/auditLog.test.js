@@ -31,7 +31,7 @@ const admin = new ObjectId();
 const request = (ip) => ({ ip });
 const consentedDoc = { privacy: { version: PRIVACY_NOTICE_VERSION } };
 
-test('the whitelist covers the 33 agreed event types, each mapped to its allowed detail keys', () => {
+test('the whitelist covers the 35 agreed event types, each mapped to its allowed detail keys', () => {
     expect([...AUDIT_EVENT_TYPES].sort()).toEqual([...AUDIT_SELF_TYPES, ...[
         'announce_published', 'announce_updated', 'announce_withdrawn',
         'audit_scrubbed', 'email_bind_requested',
@@ -39,7 +39,8 @@ test('the whitelist covers the 33 agreed event types, each mapped to its allowed
         'mail_template_updated', 'mail_test_sent', 'mail_settings_cleared',
         'mail_settings_updated', 'password_reset',
         'password_reset_email_requested', 'privacy_consented', 'registered',
-        'role_changed', 'status_changed', 'template_deleted_by_admin',
+        'role_changed', 'site_branding_cleared', 'site_branding_updated',
+        'status_changed', 'template_deleted_by_admin',
         'totp_bound', 'totp_reset', 'totp_unbound', 'user_created',
         'user_deleted', 'registration_setting_changed',
     ]].sort());

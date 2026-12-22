@@ -9,7 +9,7 @@ import { createCorsMiddleware, createUnsafeOriginGuard, parseAllowedOrigins } fr
 import { createStaticSite } from './lib/staticSite.js';
 import { createSseHub } from './lib/sseHub.js';
 import { createTimerSessionRegistry } from './lib/timerSessions.js';
-import { createDisplayRateLimiter, createGalleryRateLimiter, createPrivacyRateLimiter } from './lib/rateLimits.js';
+import { createDisplayRateLimiter, createGalleryRateLimiter, createPrivacyRateLimiter, createSiteBrandingRateLimiter } from './lib/rateLimits.js';
 import { createAdminRouter } from './routes/admin.js';
 import { createAnnouncementsRouter } from './routes/announcements.js';
 import { createAuditRouter } from './routes/audit.js';
@@ -18,6 +18,7 @@ import { createConfigurationsRouter } from './routes/configurations.js';
 import { createIntentRouter } from './routes/intent.js';
 import { createPairingRouter } from './routes/pairing.js';
 import { createPrivacyRouter } from './routes/privacy.js';
+import { createSiteBrandingRouter } from './routes/siteBranding.js';
 import { createDisplayRouter } from './routes/display.js';
 import { createMatchLogsRouter } from './routes/matchLogs.js';
 import { createGalleryRouter } from './routes/gallery.js';
@@ -217,6 +218,11 @@ async function start() {
         auditLogs,
         users,
     }));
+
+    // Site brand public surface (R26, module P-08): two anonymous reads under
+    // one per-IP limiter, mounted like the other public surfaces; the three
+    // admin endpoints live on /api/admin above (requireAuth + requireAdmin).
+    app.use('/api/site', createSiteBrandingRateLimiter(), createSiteBrandingRouter({ appSettings }));
 
     // All-stack self-hosted mode: after every API route, serve the frontend
     // build with an SPA fallback. Unknown /api paths stay JSON 404s.

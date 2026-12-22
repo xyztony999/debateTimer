@@ -22,6 +22,7 @@
 import { isIPv6 } from 'node:net';
 import { PRIVACY_NOTICE_VERSION } from './privacyNotices.js';
 import { parseObjectId } from './ids.js';
+import { isValidPublicOrigin } from './resetTokens.js';
 
 export const AUDIT_RETENTION_DAYS = 184;
 const DAY_MS = 24 * 60 * 60 * 1000;
@@ -59,6 +60,13 @@ const ANNOUNCE_LEVEL_SET = new Set(ANNOUNCE_LEVEL_VALUES);
 // (P-06 API §4.4.7). Two encrypted options only — no plaintext option.
 export const MAIL_SECURITY_VALUES = Object.freeze(['starttls', 'ssl']);
 const MAIL_SECURITY_SET = new Set(MAIL_SECURITY_VALUES);
+// Official-site switch values (EP-BRAND-02, module P-08, round R26): the
+// `mode` summary of the site_branding_updated event and the same closed set
+// the branding save validation accepts. Defined here so the audit whitelist
+// and the save validation share one vocabulary.
+export const SITE_MODE_VALUES = Object.freeze(['site', 'app']);
+const SITE_MODE_SET = new Set(SITE_MODE_VALUES);
+const SITE_BRANDING_COLOR_RE = /^#[0-9a-f]{6}$/;
 const SMTP_HOST_MAX_LENGTH = 253;
 const SMTP_HOST_LABEL_RE = /^[A-Za-z0-9](?:[A-Za-z0-9-]{0,61}[A-Za-z0-9])?$/;
 
@@ -144,6 +152,15 @@ const FIELD_VALIDATORS = {
             ? typeof v === 'boolean'
             : ROLE_VALUES.has(v) || LIFECYCLE_VALUES.has(v)
     ),
+    // Site branding summaries (R26, P-08, DA-11): the trimmed length of the
+    // site name, whether a logo is set, the public color, the public site
+    // address and the mode. The name itself and the logo bytes never enter —
+    // P-04 PRD §3.4 negative list.
+    nameLength: isCount,
+    hasLogo: (v) => typeof v === 'boolean',
+    color: (v) => typeof v === 'string' && SITE_BRANDING_COLOR_RE.test(v),
+    publicBase: (v) => isValidPublicOrigin(v),
+    mode: (v) => SITE_MODE_SET.has(v),
 };
 
 /** event type -> the only `detail` keys it may carry. */
@@ -197,6 +214,13 @@ export const AUDIT_DETAIL_KEYS = Object.freeze({
     // whether a password is set; never the password, envelope or account.
     mail_settings_updated: ['host', 'port', 'security', 'fromMasked', 'hasPassword'],
     mail_settings_cleared: [],
+    // Site branding management (R26, module P-08, DA-11). Both are always
+    // success-class: a rejected save writes no storage or event and a clear
+    // without a stored record is an idempotent replay. Detail is a summary
+    // only — name length, logo presence, the public color and site address,
+    // the mode; never the logo bytes or the site name itself.
+    site_branding_updated: ['nameLength', 'hasLogo', 'color', 'publicBase', 'mode'],
+    site_branding_cleared: [],
 });
 
 export const AUDIT_EVENT_TYPES = Object.freeze(Object.keys(AUDIT_DETAIL_KEYS));

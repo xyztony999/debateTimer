@@ -1,5 +1,6 @@
-import { beforeEach, describe, expect, test } from 'bun:test';
+import { afterEach, beforeEach, describe, expect, test } from 'bun:test';
 import {
+    BRAND_NAME,
     defaultTemplate,
     derivePlainText,
     getTemplateSet,
@@ -13,6 +14,7 @@ import {
     SENTINEL_LINK,
     validateTemplateInput,
 } from './mailTemplates.js';
+import { invalidateSiteBrandingCache } from './siteBranding.js';
 import { resetMailMessage, verificationMailMessage } from './mailer.js';
 import { createFakeCollection } from '../test/fakeCollection.js';
 
@@ -393,5 +395,80 @@ describe('derivePlainText — the derivation rules on sanitised output', () => {
 
     test('img alt text stands in for the image', () => {
         expect(derivePlainText('<p>logo:</p><img src="https://x/a.png" alt="logo">')).toBe('logo:\n\nlogo');
+    });
+});
+
+describe('brand replacement in the built-in copies (R26, D238/DA-24)', () => {
+    const SAVED = { SITE_NAME: process.env.SITE_NAME, SITE_PRIMARY_COLOR: process.env.SITE_PRIMARY_COLOR };
+    beforeEach(() => {
+        delete process.env.SITE_NAME;
+        delete process.env.SITE_PRIMARY_COLOR;
+        invalidateSiteBrandingCache();
+        invalidateTemplateCache();
+    });
+    afterEach(() => {
+        if (SAVED.SITE_NAME === undefined) {
+            delete process.env.SITE_NAME;
+        } else {
+            process.env.SITE_NAME = SAVED.SITE_NAME;
+        }
+        if (SAVED.SITE_PRIMARY_COLOR === undefined) {
+            delete process.env.SITE_PRIMARY_COLOR;
+        } else {
+            process.env.SITE_PRIMARY_COLOR = SAVED.SITE_PRIMARY_COLOR;
+        }
+        invalidateSiteBrandingCache();
+        invalidateTemplateCache();
+    });
+
+    test('unset site name: byte-for-byte today behavior (every language, subject and text)', async () => {
+        for (const language of ['zh-Hans', 'en', 'fr-CA']) {
+            const rendered = await renderMailMessage('password_reset', language, LINK, createFakeCollection());
+            expect(rendered.subject).toBe(resetMailMessage(language, LINK).subject);
+            expect(rendered.text).toBe(resetMailMessage(language, LINK).text);
+            expect(rendered.html).toContain(`${BRAND_NAME}</p>`);
+            expect(rendered.html).toContain(`—— ${BRAND_NAME}</p>`);
+        }
+    });
+
+    test('a configured site name replaces the brand word in the subject and the whole body, all six copies', async () => {
+        process.env.SITE_NAME = '社团杯计时器';
+        for (const key of MAIL_TPL_KEYS) {
+            const [type, language] = key.split(':');
+            const rendered = await renderMailMessage(type, language, LINK, createFakeCollection());
+            const registered = (type === 'password_reset' ? resetMailMessage : verificationMailMessage)(language, LINK);
+            expect(rendered.subject).toBe(registered.subject.split(BRAND_NAME).join('社团杯计时器'));
+            expect(rendered.text).toBe(registered.text.split(BRAND_NAME).join('社团杯计时器'));
+            expect(rendered.html).not.toContain(BRAND_NAME);
+            expect(rendered.html).toContain('>社团杯计时器</p>'); // masthead (skipped in the text)
+            expect(rendered.html).toContain(`—— 社团杯计时器</p>`); // signature stays
+        }
+    });
+
+    test('the replacement value is escaped after sanitisation — a markup-looking name stays literal text', async () => {
+        process.env.SITE_NAME = '<b>社团</b>';
+        const rendered = await renderMailMessage('email_verify', 'en', LINK, createFakeCollection());
+        expect(rendered.subject).toBe('Confirm your <b>社团</b> email'); // plain header: direct
+        expect(rendered.html).toContain('&lt;b&gt;社团&lt;/b&gt;');
+        expect(rendered.html).not.toContain('<b>社团</b>');
+        // The derived plain text folds the entities back into the literal.
+        expect(rendered.text).toBe(verificationMailMessage('en', LINK).text.split(BRAND_NAME).join('<b>社团</b>'));
+    });
+
+    test('a custom template renders as stored — the site name does not rewrite saved copies', async () => {
+        process.env.SITE_NAME = '社团杯计时器';
+        const appSettings = createFakeCollection([{
+            _id: 'mail_templates',
+            templates: {
+                'email_verify:zh-Hans': {
+                    subject: 'Debate Match Timer 自定义主题',
+                    html: '<p>Debate Match Timer 自定义正文</p><a href="{{link}}">打开</a>',
+                },
+            },
+        }]);
+        const rendered = await renderMailMessage('email_verify', 'zh-Hans', LINK, appSettings);
+        expect(rendered.subject).toBe('Debate Match Timer 自定义主题');
+        expect(rendered.text).toContain('Debate Match Timer 自定义正文');
+        expect(rendered.html).toContain('Debate Match Timer 自定义正文');
     });
 });

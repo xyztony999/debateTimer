@@ -2,10 +2,10 @@
 
 | 属性 | 值 |
 |------|-----|
-| 版本 | v1.7 |
+| 版本 | v1.8 |
 | 状态 | 稳定 |
 | 最后更新 | 2026-12-21 |
-| 生成方式 | v1.0 为逆向归档：以现有代码常量为准逐一核对（系统已上线）。v1.2 起新增前瞻设计的枚举，以【R20】标注；v1.3 起以【R21】标注；v1.4 起以【R23】标注，来源为设计文档与规划落点，代码阶段实现后回填代码行号；v1.7 起以【R25】标注（已发布（2026-12-21，PR #96），代码行号随发版回填） |
+| 生成方式 | v1.0 为逆向归档：以现有代码常量为准逐一核对（系统已上线）。v1.2 起新增前瞻设计的枚举，以【R20】标注；v1.3 起以【R21】标注；v1.4 起以【R23】标注，来源为设计文档与规划落点，代码阶段实现后回填代码行号；v1.7 起以【R25】标注（已发布（2026-12-21，PR #96），代码行号随发版回填）；v1.8 起以【R26】标注（已实现（2026-12-22 交付，待发版），代码行号随发版回填） |
 
 ## 1. 文档定位
 
@@ -478,8 +478,9 @@
 | emailBind | 3 600 000 ms（1 小时） | 5 次 | `EMAIL_BIND_RATE_WINDOW_MS` / `EMAIL_BIND_RATE_MAX` | 账号 id | `POST /api/auth/email/request-verification`（发送验证邮件） | 同上 |
 | registerEmail【R24】 | 3 600 000 ms（1 小时） | 5 次 | `AUTH_REGISTER_EMAIL_RATE_WINDOW_MS` / `AUTH_REGISTER_EMAIL_RATE_MAX` | 归一化邮箱地址 | `POST /api/auth/register` 带 `email` 时另计（与既有 per-IP register 键叠加，任一命中即 429）——无论地址是否被占用都计数，防止同一地址被反复发信 | S-01 API v1.3 REGISTER（R24 D144） |
 | mailTest【R24 追加】 | 3 600 000 ms（1 小时） | 5 次 | `MAIL_TEST_RATE_WINDOW_MS` / `MAIL_TEST_RATE_MAX` | 账号 id | `POST /api/admin/mail/test`（发送测试邮件）——每次调用都是一次真实 SMTP 外发，账号键防误触连发与滥用；管理面单管理员常态下账号键比 IP 键稳定 | P-06 API v1.1 §4.4.6（R24 追加 D161） |
+| siteBranding【R26】 | 60 000 ms（1 分钟） | 120 次 | `BRANDING_RATE_WINDOW_MS` / `BRANDING_RATE_MAX` | 来源 IP | `GET /api/site/branding/current` 与 `GET /api/site/branding/logo`（匿名品牌出口，两端点共用同一限流器）——匿名公开面沿 display/gallery/privacy 先例，每个未登录页面加载都要取一次品牌；Logo 单次可达数百 KB 亦属应节流载荷；429 + `Retry-After` | P-08 API v1.0 §3.1/§4.4.1（D246） |
 
-- 与 EP-PROTECT-01（per-IP）、EP-PROTECT-03（per-账号、只计失败）的区别：passwordResetEmail 按**邮箱地址**计请求（防单一地址被邮件轰炸）、emailBind 按账号计请求（发送类，防验证邮件被滥用为骚扰）、registerEmail 按邮箱地址计注册请求（注册路径的发信面）。
+- 与 EP-PROTECT-01（per-IP）、EP-PROTECT-03（per-账号、只计失败）的区别：passwordResetEmail 按**邮箱地址**计请求（防单一地址被邮件轰炸）、emailBind 按账号计请求（发送类，防验证邮件被滥用为骚扰）、registerEmail 按邮箱地址计注册请求（注册路径的发信面）；【R26】siteBranding 按 **IP** 计匿名公开读请求（匿名面无人可归账号，沿 display/gallery/privacy 的 per-IP 先例）。
 - PASSWORD-RESET-COMPLETE、EMAIL-VERIFY（【R24】改单因子后仍不限流——令牌高熵单次）、D-01 A8、A10 与 P-06 三端点（CURRENT/SAVE/RESET）不限流：令牌高熵单次无暴力面；A8/A10/P-06 为管理员治理面（S-01 API §4.4 D24、P-06 API §4.4.1）。【R24 追加】P-06 现为四端点，其中仅 MAIL-TEST 限流（上行 mailTest——每次调用是一次真实 SMTP 外发，D161）。【R25】P-06 现为七端点（新增发信服务配置三端点 MAIL-SET-CURRENT / SAVE / CLEAR），其中仍仅 MAIL-TEST 限流：保存是一次单文档写入加一次对称加密、没有外部副作用，清除是一次单文档删除，读取只走缓存——管理面沿 A1~A8 惯例不限流，本表不新增限流器（P-06 API v1.2 D196）。
 - 内存态，进程重启清零（与既有限流一致）。
 
@@ -542,6 +543,8 @@
 | `mail_test_sent`【R24 追加】 | 发送测试邮件（P-06 MAIL-TEST；投递失败是测试的预期输出，result 可为 failure） | success / failure |
 | `mail_settings_updated`【R25】 | 保存发信服务配置（P-06 MAIL-SET-SAVE；内容没有变化的保存不写） | success |
 | `mail_settings_cleared`【R25】 | 清除发信服务配置（P-06 MAIL-SET-CLEAR；没有后台记录时幂等不写） | success |
+| `site_branding_updated`【R26】 | 保存站点品牌配置（P-08 BRANDING-SAVE；内容没有变化的保存不写，比较基准为保存前的后台记录） | success |
+| `site_branding_cleared`【R26】 | 恢复站点品牌默认（P-08 BRANDING-CLEAR；没有后台记录时幂等不写） | success |
 
 - 值全小写、下划线分隔，与既有的 `session_taken`、`heartbeat_timeout` 等取值同一风格。
 - 「本人登录记录」返回其中八类（【R23】由五类扩为八类）：`login_succeeded`、`login_failed`、`totp_succeeded`、`totp_failed`、`recovery_code_used`、`password_reset_issued`、`password_reset_completed`、`email_bind_completed`（P-04 PRD §5.5【R23】；`password_reset_email_requested` 与 `email_bind_requested` 为请求类噪声，不进本人视图）。
@@ -550,6 +553,7 @@
 - 【R24】邮件模板两事件的 `detail` 白名单：`mail_template_updated` → `type`（EP-MAIL-01）+ `language`（EP-I18N-01）+ `subjectLength` + `bodyLength`；`mail_template_reset` → `type` + `language`。不记主题与 HTML 正文全文（负面清单「用户内容」，沿 P-05 D76 概要先例）——P-06 API §4.4.7；`email_bind_*` 的 `action` 扩第三值 `register`（EP-IDENT-11）。
 - 【R24 追加】`mail_test_sent` 的 `detail` 白名单：`maskedAddress`（复用 R23 既有脱敏格式校验器）；不记 reason（投递失败摘要属接口响应与服务端日志，审计只回答「谁在何时向哪个地址测过、成没成」）、不记邮件正文——P-06 API v1.1 §4.4.7。
 - 【R25】发信服务配置两事件的 `detail` 白名单：`mail_settings_updated` → `host`（SMTP 主机）+ `port` + `security`（EP-MAIL-02）+ `fromMasked`（发件地址的脱敏形式，复用 R23 脱敏格式校验器）+ `hasPassword`（布尔）；`mail_settings_cleared` 无专属字段。均恒为 success 类（校验不过的保存不落库也不写事件；清除无记录是幂等重放）；不记密码（明文、密文、封套）、不记登录账号与发件地址全文（P-04 PRD v1.4 §3.4 负面清单）——P-04 API v1.5 §4.4.7。EP-AUDIT-01 现为 **33** 值。
+- 【R26】站点品牌两事件的 `detail` 白名单：`site_branding_updated` → `nameLength`（站点名称 trim 后长度）+ `hasLogo`（布尔）+ `color`（生效主色，严格 `#rrggbb` 小写）+ `publicBase`（生效对外地址 origin，复用对外地址来源校验）+ `mode`（EP-BRAND-02）；`site_branding_cleared` 无专属字段。均恒为 success 类（校验不过的保存不落库也不写事件；恢复默认无记录是幂等重放）；不记 Logo 图片数据（base64 一律不进审计）与站点名称全文（P-04 PRD v1.5 §3.4 负面清单）——P-04 API v1.6 §4.4.7、P-08 API v1.0 §4.4.7。EP-AUDIT-01 现为 **35** 值。
 
 #### EP-AUDIT-02 审计结果 `auditResult`
 
@@ -616,11 +620,34 @@
 |------|------|------|
 | `host` | 缺 SMTP 主机（服务器默认配置未设 `SMTP_HOST`） | P-06 PRD v1.2 §5.9.3；P-06 API v1.2 §4.1.7 |
 | `from` | 缺发件人（服务器默认配置未设 `SMTP_FROM`，或拆不出其中的地址） | 同上 |
-| `link_base` | 缺合法的站点链接基址（服务器默认配置未设 `PUBLIC_ORIGIN` 或格式不合法） | 同上 |
+| `link_base` | 缺合法的站点链接基址（【R26】服务器默认配置的兜底链 `SITE_PUBLIC_URL` → `PUBLIC_ORIGIN` 上无合法值——未设新键的既有部署按 `PUBLIC_ORIGIN` 判定，行为不变） | 同上（P-06 PRD v1.3 / P-06 API v1.3 §4.1.8，D253） |
 | `password` | 后台保存的密码封套解不开（主密钥更换或缺失） | 同上（P-06 PRD §5.9.6） |
 
 - 消费：MAIL-SET-CURRENT / SAVE / CLEAR 响应与 D-01 A10 `mail.missing` 的数组元素——「发信服务已配置」为否时说明缺的是哪一类，界面据此给一句可读提示；已配置时恒为空数组。多值可同时出现（如服务器默认配置三项全缺 → `['host','from','link_base']`，顺序固定按上表）。
 - 只读派生，不落库；后台保存的记录三项必填字段齐备，因此 `host` / `from` / `link_base` 只会出现在来源为服务器默认配置时。
+
+### 3.10 站点品牌（EP-BRAND）【R26】
+
+#### EP-BRAND-01 站点品牌配置来源 `siteBrandingSource`
+
+| 取值 | 含义 | 来源 |
+|------|------|------|
+| `admin` | 生效品牌配置整份取自后台保存的记录（`app_settings` 单例 `_id='site_branding'`） | P-08 PRD v1.0 §5.3；P-08 API v1.0 §4.1.4 |
+| `env` | 没有后台记录，生效值整份取服务器环境变量（`SITE_NAME` / `SITE_PRIMARY_COLOR` / `SITE_PUBLIC_URL`，任一有值即为 env——来源是整份属性） | 同上（对外地址另有既有键 `PUBLIC_ORIGIN` 作次级兜底，D231） |
+| `default` | 没有后台记录且 env 无值——生效字段为 `null`，各呈现面维持内置现状（标签页标题「辩论赛计时器」、主题令牌、内置品牌 Logo；默认行为与现网逐字节一致） | 同上（DA-18，D247） |
+
+- 消费：P-08 BRANDING-CURRENT / SAVE / CLEAR 响应的 `source` 字段与后台「站点设置」区域的来源显示。**不与 EP-IDENT-04 复用**（common-enums §2 规则 3——差异即新枚举：注册开关与发信服务的来源是两值，品牌来源需要第三值「站点默认」，语义不同构）；且本枚举仅 P-08 单模块消费，不入 common-enums 跨模块清单（D247）。
+- 只读派生，不落库。
+
+#### EP-BRAND-02 官网形态开关取值 `siteMode`
+
+| 取值 | 含义 | 来源 |
+|------|------|------|
+| `site` | 域名根路径是官网（默认值——与我们线上及自部署现状一致） | P-08 PRD v1.0 §5.6；P-07 PRD v1.0 §5（D237/D250） |
+| `app` | 域名根路径直接是应用 | 同上 |
+
+- 消费：P-08 品牌配置单例的 `siteMode` 字段存储与保存校验（BRANDING-SAVE；静态托管形态下不可变更——能力判定 `siteModeAvailable` 由服务端 `STATIC_DIR` 探测，DA-15）；P-07 形态判定（本进程托管页面时根路径是官网还是应用——取值的作用语义归 P-07，D227）。跨 P-08 / P-07 两模块，入 common-enums v1.7 §3。
+- 无环境变量兜底：默认值 `site` 是部署形态的内置事实，不是可配项（P-07 PRD §3.2）。
 
 ## 4. 附：客户端本地存储键（常量池）
 
@@ -649,14 +676,18 @@
 | P-01 实时通道 | EP-SESSION-02（SSE 帧）、EP-PROTECT-01（display 窗口） |
 | P-02 接口防护 | EP-PROTECT-01/02；【R20】EP-PROTECT-03；【R23】EP-PROTECT-05（限流器登记） |
 | P-03 离线壳 | 无业务枚举（纯技术，不入池） |
-| P-04 审计日志【R20】 | EP-AUDIT-01~03、EP-PROTECT-04（留存天数与分页上限）；【R23】EP-IDENT-10/11（detail 校验）；【R24】EP-MAIL-01/EP-I18N-01（邮件模板事件 detail 校验）、EP-IDENT-11（扩 register）；【R25】EP-MAIL-02（发信服务配置事件 `detail.security` 校验） |
+| P-04 审计日志【R20】 | EP-AUDIT-01~03、EP-PROTECT-04（留存天数与分页上限）；【R23】EP-IDENT-10/11（detail 校验）；【R24】EP-MAIL-01/EP-I18N-01（邮件模板事件 detail 校验）、EP-IDENT-11（扩 register）；【R25】EP-MAIL-02（发信服务配置事件 `detail.security` 校验）；【R26】EP-BRAND-02（站点品牌事件 `detail.mode` 校验） |
 | P-05 站内公告【R21】 | EP-ANN-01/02、EP-AUDIT-01（公告发布/修改/撤下三事件） |
-| P-06 邮件发送【R24】 | EP-MAIL-01（模板类型）、EP-I18N-01（模板语言）、EP-AUDIT-01（模板保存与恢复默认两事件；【R24 追加】测试发送事件 `mail_test_sent`，result 可为 failure）、EP-PROTECT-05（【追加】mailTest 限流器）；【R25】EP-MAIL-02（加密方式）、EP-MAIL-03（未配置原因类别）、EP-IDENT-04（配置来源，复用）、EP-AUDIT-01（发信服务配置保存与清除两事件） |
+| P-06 邮件发送【R24】 | EP-MAIL-01（模板类型）、EP-I18N-01（模板语言）、EP-AUDIT-01（模板保存与恢复默认两事件；【R24 追加】测试发送事件 `mail_test_sent`，result 可为 failure）、EP-PROTECT-05（【追加】mailTest 限流器）；【R25】EP-MAIL-02（加密方式）、EP-MAIL-03（未配置原因类别）、EP-IDENT-04（配置来源，复用）、EP-AUDIT-01（发信服务配置保存与清除两事件）；【R26】EP-AUDIT-01 不扩值（站点品牌两事件写入点在 P-08） |
+| P-07 官网【R26】 | EP-BRAND-02（siteMode 生效值消费——形态判定；取值的存储与校验在 P-08） |
+| P-08 站点品牌【R26】 | EP-BRAND-01（配置来源三值）、EP-BRAND-02（siteMode 存储与校验）、EP-AUDIT-01（站点品牌保存与恢复默认两事件）、EP-PROTECT-05（siteBranding 匿名公开面限流器） |
 
 ## 更新记录
 
 | 版本 | 日期 | 更新说明 |
 |------|------|---------|
+| v1.8 | 2026-12-21 | 【W-1 就地修订（Gate 意见，版本号不变）】EP-PROTECT-05 表 mailTest【R24 追加】行补回丢失的「来源」列（P-06 API v1.1 §4.4.6，R24 追加 D161），siteBranding【R26】行去掉被并进的多余列——两行恢复各 7 列、与表头一致；取值、窗口、阈值、env 键、键与作用点零变更 |
+| v1.8 | 2026-12-21 | 【R26】前瞻设计枚举入池（均标注【R26】，设计稿、未实现）：EP-AUDIT-01 由 33 值扩至 **35** 值（P-08 站点品牌增 `site_branding_updated`——detail 白名单 `nameLength`/`hasLogo`/`color`/`publicBase`/`mode`、不记 Logo 图片数据与名称全文；`site_branding_cleared`——无专属字段；均恒 success 类）；新增组 §3.10 站点品牌（EP-BRAND）——EP-BRAND-01（配置来源三值 `admin`/`env`/`default`，仅 P-08 单模块消费、不入 common-enums；与 EP-IDENT-04 两值不同构不复用，D247）与 EP-BRAND-02（官网形态开关取值 `site`/`app`，跨 P-08/P-07、入 common-enums v1.7 §3）；EP-PROTECT-05 增 `siteBranding` 行（匿名品牌出口 per-IP 120/min，两端点共用）；EP-MAIL-03 `link_base` 行注记随发信链接基址兜底链改述（`SITE_PUBLIC_URL` → `PUBLIC_ORIGIN`，D253）；§5 覆盖对照更新 P-04/P-06 两行并新增 P-07/P-08 两行；§4 本地存储键零变化 |
 | v1.7 | 2026-12-21 | 【D190 已确认（负责人补充裁定 2026-12-21，就地，版本号不变）】EP-MAIL-02 加密方式取值集合确认为两项 `starttls` / `ssl`，**不含「不加密」**（需求澄清摘要的默认处理项不采纳）；§3.9 EP-MAIL-02 的未决注记改为已确认，取值与消费不变；P-06 PRD v1.2 §13 D190 同步改为已确认，select-pool SP-14 两行标签与 admin-page v3.0 不变 |
 | v1.7 | 2026-12-20 | R25 前瞻设计枚举入池（均标注【R25】，设计稿、未实现）：EP-AUDIT-01 由 31 值扩至 **33** 值（P-06 发信服务配置增 `mail_settings_updated`——detail 白名单 `host`/`port`/`security`/`fromMasked`/`hasPassword`、不记密码与账号；`mail_settings_cleared`——无专属字段；均恒 success 类）；新增 EP-MAIL-02（发信服务加密方式 `starttls`/`ssl`——取值集合于 2026-12-21 确认为两项、不含「不加密」，D190）与 EP-MAIL-03（发信服务未配置原因类别 `host`/`from`/`link_base`/`password`）；EP-IDENT-04 登记复用（P-06 配置来源 `source` 跨 D-02/P-06/D-01 三方）；EP-PROTECT-05 注记 P-06 七端点仍仅 MAIL-TEST 限流；§5 覆盖对照更新 D-01/P-04/P-06 三行；§4 本地存储键零变化 |
 | v1.6 | 2026-12-20 | R24 追加需求（D160~D163）枚举入池：EP-AUDIT-01 由 30 值扩至 **31** 值（P-06 MAIL-TEST 增 `mail_test_sent`——result 可为 success/failure，首个可 failure 的治理触发事件；detail 白名单 `maskedAddress` 复用既有校验器）；EP-PROTECT-05 增 mailTest 限流器一行（POST /api/admin/mail/test 按账号 5/h——真实 SMTP 外发防误触连发）；§5 覆盖对照 P-06 行随 EP-AUDIT-01 更新 |

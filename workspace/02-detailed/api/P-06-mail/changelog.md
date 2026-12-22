@@ -2,15 +2,16 @@
 
 | 属性 | 值 |
 |------|-----|
-| 文档 | [api-P-06-mail.md](api-P-06-mail.md) v1.2 |
-| 对比基线 | v1.1（2026-12-20，R24 追加需求 D160~D163 与 Gate2 走查 W-1/W-2 回写） |
-| 生成日期 | 2026-12-20（v1.2 行；v1.1 与 v1.0 两行为新建本文件时按主档 §6 补登）；2026-12-21 补登 v1.2 的 D4 就地注一行与 D190 确认一行（Gate 2 W-10 回写并入 D190 行） |
-| 变更主题 | v1.2【R25】（已发布（2026-12-21，PR #96））：新增发信服务配置三端点 `/api/admin/mail-settings/<current\|save\|clear>`、两级可用性判定（`isMailReady` 改异步并表第二级、新增 `isMailConfigured`）、MAIL-TPL-CURRENT 的 `mailReady` 由 `mail` 状态对象取代、MAIL-TEST 判据改为第一级并取生效配置、审计两事件（EP-AUDIT-01 31→33）、枚举 EP-MAIL-02/EP-MAIL-03 入池；v1.1【R24 追加】：MAIL-TEST 发送测试邮件（同步等 SMTP 结果、per-账号 5/h、`mail_test_sent`）；v1.0【R24】：三个模板管理端点与进程内渲染入口 |
+| 文档 | [api-P-06-mail.md](api-P-06-mail.md) v1.3 |
+| 对比基线 | v1.2（2026-12-20，R25） |
+| 生成日期 | 2026-12-21（v1.3 行）；2026-12-20（v1.2 行；v1.1 与 v1.0 两行为新建本文件时按主档 §6 补登）；2026-12-21 补登 v1.2 的 D4 就地注一行与 D190 确认一行（Gate 2 W-10 回写并入 D190 行） |
+| 变更主题 | v1.3【R26】（已实现（2026-12-22 交付，待发版）；契约零变更）：渲染新增品牌字样替换（默认模板与内置测试文案的品牌字样以生效站点名称填充——正文替换值先 HTML 转义、已保存自定义模板不替换、未配置维持内置品牌）与发信链接基址兜底链（服务器默认路径改取生效站点对外地址：`SITE_PUBLIC_URL` → `PUBLIC_ORIGIN`）；v1.2【R25】（已发布（2026-12-21，PR #96））：新增发信服务配置三端点 `/api/admin/mail-settings/<current\|save\|clear>`、两级可用性判定（`isMailReady` 改异步并表第二级、新增 `isMailConfigured`）、MAIL-TPL-CURRENT 的 `mailReady` 由 `mail` 状态对象取代、MAIL-TEST 判据改为第一级并取生效配置、审计两事件（EP-AUDIT-01 31→33）、枚举 EP-MAIL-02/EP-MAIL-03 入池；v1.1【R24 追加】：MAIL-TEST 发送测试邮件（同步等 SMTP 结果、per-账号 5/h、`mail_test_sent`）；v1.0【R24】：三个模板管理端点与进程内渲染入口 |
 
 ## 变更记录（结构化）
 
 | 版本 | 日期 | 变更类型 | 目标节号 | 摘要 |
 |------|------|---------|---------|------|
+| v1.3 | 2026-12-21 | rule_changed | §1.3、§4.1.4、§4.1.8 | 【R26】（设计稿、未实现；决策 D238/D253，接续自 D242）契约零变更的两处行为注记：① 渲染步骤新增第 4½ 步——默认模板与内置测试文案的品牌字样以生效站点名称填充（DA-24：正文替换值先 HTML 转义、替换发生在净化之后；主题纯文本直接替换；未配置时维持内置品牌「Debate Match Timer」；**已保存的自定义模板不做品牌替换**、按存入文本原样渲染；派生纯文本的表头跳过逻辑由字面量比对参数化为比对生效名称；名称取自 P-08 `resolveSiteBranding()` 进程内缓存，不给发信路径增加数据库读取）；② 发信链接基址兜底链（D202【R26 修订】/D253）：来源为服务器默认配置时 `settings.linkBase` 改取**生效站点对外地址**（P-08 解析结果，兜底链 `SITE_PUBLIC_URL` → `PUBLIC_ORIGIN`——未设新键的既有部署行为逐字节不变）；后台发信记录 `linkBase` 整份语义不变（来源 admin 时整份取自记录）；`missing` 的 `link_base` 判定随兜底链。接口路径、请求、响应结构、错误 message、限流、领域模型零变更；P-04 审计不扩值（站点品牌两事件的写入点在 P-08，见 P-04 API v1.6） |
 | v1.2 | 2026-12-21 | copy_changed | §1.3、§3.4、§4.1.8 | 【D190 已确认（负责人补充裁定 2026-12-21，版本号不变）】EP-MAIL-02 加密方式确认为两项 `starttls` / `ssl`，不含「不加密」；D193 行与枚举定义表待确认注记改为已确认，取值集合与校验规则零变更；同轮 Gate 2 第 2 轮复查 W-10 回写（就地，版本号不变）：§4.1.8 服务器默认配置映射表 host 去首尾空白并转小写、user 去首尾空白，并补交叉规则比较前同口径规范化说明（与实现 `server/lib/mailSettings.js:174-182,442-443` 一致）——接口契约与行为零变更 |
 | v1.2 | 2026-12-20 | interface_added | §3.1~§3.4、§4.4.1、§4.4.9~§4.4.11 | 【R25】新增三个三段式管理端点（D191~D196）：MAIL-SET-CURRENT `GET /api/admin/mail-settings/current`——读取视图 `{configured, source, userVisible, missing, hasPassword, settings{host, port, security, user, fromName, fromAddress, linkBase}, updatedAt, updatedBy}`，密码与封套永不返回；MAIL-SET-SAVE `POST /api/admin/mail-settings/save`——封闭八键、固定校验次序（键集 → 主机 → 端口 → 加密方式 → 账号 → 密码 → 显示名 → 发件地址 → 链接基址 → 读保存前生效配置 → 密码留空的交叉规则 → 主密钥 → 加密 → 整份覆盖），字段级 400 带可选 `field`，内容相对保存前的后台记录没变且密码留空则不写事件；MAIL-SET-CLEAR `POST /api/admin/mail-settings/clear`——删除后台记录、幂等、只动发信服务配置。三端点均 requireAuth + requireAdmin、不入 `GATE_EXEMPT`、不限流 |
 | v1.2 | 2026-12-21 | copy_changed | §4.4.12 | 【R25 D4 就地注，版本号不变】后台邮件区域发信服务状态块的数据来源由 MAIL-TPL-CURRENT 的 `mail` 更正为 MAIL-SET-CURRENT 的读取视图——状态块与配置表单共用一次读取，保存 / 清除的响应直接回填两处（admin-page PageSpec v3.0 §4.10，设计决策 D211）；MAIL-TPL-CURRENT 响应里的 `mail` 契约不变、本轮界面不读；末条补注三语文案与字段级提示落位已细化（admin-page v3.0 §5.4）、测试发送是保存之后的独立动作。接口路径、请求、响应结构、错误 message 零变更 |

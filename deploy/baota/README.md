@@ -161,6 +161,18 @@ SMTP_FROM="Debate Match Timer <noreply@example.com>"
 - 配好后的验证方法：在后台「邮件」区域点「发送测试邮件」，成功即投递链路通，失败会显示脱敏后的原因；收不到时先查服务商的发件日志与域名的 SPF/DKIM 配置。用户侧邮件功能开放后，也可在设置页绑定邮箱用验证邮件确认。
 - 服务器上的 `node scripts/reset-password.js --username <用户名>` 是管理员本人忘记口令时的自救通道（后台不能对自己签发链接）：按提示交互输入新口令（不回显、不进命令行参数），执行后该账号在所有设备上下线。自动化用法：加 `--yes` 并从标准输入管道喂两行（第一行新口令、第二行再输一遍），例如 `printf '%s\n%s\n' "$NEW_PASS" "$NEW_PASS" | node scripts/reset-password.js --username <用户名> --yes`——退出码为 0 才表示口令已重置；账号不存在、两次输入不一致、口令不合要求、确认没通过或输入行数不够，都以非零退出码结束且不做任何修改。
 
+### 站点品牌（可选，全部可不配）
+
+站点名称 / Logo / 品牌主色 / 站点对外地址在后台「站点设置」区域定制：保存即生效、随时恢复默认，浏览器标签页 / 应用内品牌区 / PWA 安装名 / 邮件文案与页头 Logo 会跟随。服务器默认配置兜底键（后台没有保存配置时才用）：
+
+```ini
+SITE_NAME=你的站点名称              # 1–100 字符
+SITE_PRIMARY_COLOR=#7B1FA2          # 品牌主色（#RRGGBB）
+SITE_PUBLIC_URL=https://your.domain # 站点对外地址（未配回落 PUBLIC_ORIGIN）
+```
+
+三个键都不配置时保持内置品牌；Logo 与根路径占据形态没有环境变量兜底（Logo 只能在后台上传；当前版本根路径形态开关只完成保存与展示，布局切换是后续版本功能）。
+
 ### api 域名保持「仅 DNS」
 
 审计日志记录的来源 IP，以及按 IP 的限流，都依赖请求直接到达这台服务器。`api.debatetimer.tonyxyz.com` 在 Cloudflare 里要保持灰云（仅 DNS）。如果改成橙云（代理），要同时在 Nginx 里配置 Cloudflare 的 realip，否则记录到的会是 Cloudflare 的地址。

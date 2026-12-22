@@ -55,6 +55,18 @@ export function createPrivacyRateLimiter(env = process.env) {
 }
 
 /**
+ * /api/site/branding — anonymous brand reads (R26, P-08): every unsigned page
+ * load takes the brand JSON (and often the logo bytes with it), so both
+ * endpoints share one per-IP bucket at the gallery order of magnitude (DA-8).
+ */
+export function createSiteBrandingRateLimiter(env = process.env) {
+    return createRateLimiter({
+        windowMs: positiveNumber(env.BRANDING_RATE_WINDOW_MS, 60_000),
+        max: positiveNumber(env.BRANDING_RATE_MAX, 120),
+    });
+}
+
+/**
  * Second-factor attempts, keyed per ACCOUNT (not per IP): 5 failures per
  * 15 minutes. TOTP codes and recovery codes share one counter so neither is
  * a parallel guessing channel (R20 D56).

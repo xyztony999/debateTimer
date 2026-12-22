@@ -24,12 +24,17 @@
  * key identity and lengths only (P-06 DA-12).
  */
 import sanitizeHtml from 'sanitize-html';
+import { resolveSiteBranding } from './siteBranding.js';
 
 export const MAIL_TEMPLATES_DOC_ID = 'mail_templates';
 export const MAIL_TPL_TYPES = Object.freeze(['password_reset', 'email_verify']);
 export const MAIL_TPL_LANGUAGES = Object.freeze(['zh-Hans', 'en', 'fr-CA']);
 export const MAIL_TPL_SUBJECT_MAX = 200;
 export const MAIL_TPL_HTML_MAX = 65_536;
+// The built-in brand word the defaults and the fixed test copy carry. Since
+// R26 (D238) a configured site name replaces it — in the built-in copies
+// only; a saved custom template renders as stored.
+export const BRAND_NAME = 'Debate Match Timer';
 // Sentinel for the sanitisation round trip (DA-4): a legal https URL, held by
 // this server, never sent anywhere — the stored template carries the literal
 // `{{link}}` and the outgoing mail carries the real link.
@@ -250,6 +255,24 @@ const PARAGRAPH_TAGS = new Set(['p', 'div', 'h1', 'h2', 'h3', 'h4', 'h5', 'h6', 
     'blockquote', 'li', 'td', 'th', 'caption', 'center']);
 const TRANSPARENT_TAGS = new Set(['table', 'thead', 'tbody', 'tfoot', 'tr', 'ul', 'ol']);
 
+// HTML escaping for the brand value (D238/A6): the site name enters the
+// already-sanitised body ONLY in escaped form, so a name like `<b>x</b>`
+// shows up as literal text and never as markup. The entity set matches what
+// decodeTextEntities unfolds when the plain text is derived.
+function escapeBrandValue(name) {
+    return String(name)
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#39;');
+}
+
+/** Replaces the built-in brand word with `name` (already escaped or plain). */
+function withBrand(text, name) {
+    return name && name !== BRAND_NAME ? text.split(BRAND_NAME).join(name) : text;
+}
+
 function decodeTextEntities(text) {
     return text
         .replace(/&amp;/g, '&')
@@ -274,7 +297,7 @@ const TAG_RE = /<\/?([a-zA-Z][a-zA-Z0-9]*)((?:"[^"]*"|'[^']*'|[^"'>])*)>/g;
 // a `<br>` must survive as "\n" while folded source indentation collapses.
 const BREAK_MARK = '\x00';
 
-export function derivePlainText(html) {
+export function derivePlainText(html, brandName = BRAND_NAME) {
     const source = String(html ?? '');
     const paragraphs = [];
     let current = '';
@@ -290,7 +313,11 @@ export function derivePlainText(html) {
             .replace(/[ \t\r\n\f]*\x00[ \t\r\n\f]*/g, '\n')
             .trim();
         current = '';
-        if (text === '' || text === 'Debate Match Timer') {
+        // The masthead is a paragraph that is nothing but the brand name —
+        // the signature footer already carries it. Since R26 the name to
+        // compare against is the effective site name (or the built-in brand
+        // when none is configured — D238).
+        if (text === '' || text === brandName) {
             return;
         }
         paragraphs.push(text);
@@ -417,53 +444,75 @@ export function invalidateTemplateCache() {
 
 // --- Rendering with fallback (P-06 API §4.1.4; R24 §8) -----------------------
 
-async function renderRecord(record, defaultMail, link) {
+async function renderRecord(record, defaultMail, link, siteName) {
     // An absent, empty or garbage record IS the "no custom template" case:
     // the built-in default carries both the subject and the body.
+    const brand = typeof siteName === 'string' && siteName !== '' ? siteName : null;
+    // The masthead skip compares against the brand the mail now carries —
+    // the effective site name, or the built-in brand when none is set (D238).
+    const skipName = brand ?? BRAND_NAME;
     const customSubject = typeof record?.subject === 'string' ? record.subject.trim() : '';
     const customHtml = typeof record?.html === 'string' && record.html.trim() !== ''
         ? record.html
-        : defaultMail.html;
+        : null;
     // INV-3 says a stored record always carries the placeholder (SAVE enforces
     // it). A record that does not — a hand-edited or restored document — is a
     // template problem, and the promise is that the mail still goes out with
     // its link: throwing abandons this record for the built-in default below.
-    if (!customHtml.includes('{{link}}')) {
+    if (customHtml !== null && !customHtml.includes('{{link}}')) {
         throw new Error('Mail template record has no {{link}} placeholder');
     }
-    // 2. sentinel for every {{link}} → 3. re-sanitise → 4. real link → 5. derive text
-    const withSentinel = customHtml.split('{{link}}').join(SENTINEL_LINK);
+    const sourceHtml = customHtml ?? defaultMail.html;
+    // 2. sentinel for every {{link}} → 3. re-sanitise
+    // 4½ (R26 DA-24): the BUILT-IN copy's brand word follows the effective
+    //     site name — the body only in escaped form, AFTER sanitisation (so
+    //     it can never become markup); a custom record renders as stored.
+    // 4. real link → 5. derive text
+    const withSentinel = sourceHtml.split('{{link}}').join(SENTINEL_LINK);
     const cleaned = sanitizeHtml(withSentinel, SANITIZE_OPTIONS);
-    const html = cleaned.split(SENTINEL_LINK).join(link);
+    const branded = customHtml ? cleaned : withBrand(cleaned, brand && escapeBrandValue(brand));
+    const html = branded.split(SENTINEL_LINK).join(link);
     return {
-        subject: customSubject !== '' ? customSubject : defaultMail.subject,
+        // The subject is a plain-text mail header: the brand is replaced
+        // directly, without escaping.
+        subject: customSubject !== '' ? customSubject : withBrand(defaultMail.subject, brand),
         html,
-        text: derivePlainText(html),
+        text: derivePlainText(html, skipName),
     };
 }
 
 /**
  * Renders one mail: {subject, html, text}. `link` is assembled by the caller
- * from PUBLIC_ORIGIN (the token exists only inside this call — never in the
- * template store, never in a log). Any failure while rendering the CUSTOM
- * copy — DB error, garbage record, sanitiser throw, derivation throw —
- * abandons it and re-renders from the built-in default; the default render
- * failing is theoretical (code-built and test-verified) and propagates to
- * the caller's delivery semantics. Fallback writes no audit event (R24 §8).
+ * from the effective link base (the token exists only inside this call —
+ * never in the template store, never in a log). Any failure while rendering
+ * the CUSTOM copy — DB error, garbage record, sanitiser throw, derivation
+ * throw — abandons it and re-renders from the built-in default; the default
+ * render failing is theoretical (code-built and test-verified) and propagates
+ * to the caller's delivery semantics. A branding read failure renders with
+ * the built-in brand for the same reason (R26 DA-24). Fallback writes no
+ * audit event (R24 §8).
  */
 export async function renderMailMessage(type, language, link, appSettings = null) {
     const defaultMail = defaultTemplate(type, language); // throws for an unknown type
     const lang = MAIL_TPL_LANGUAGE_SET.has(language) ? language : 'en';
+    // One P-08 resolution per mail (cached in-process); the mail path never
+    // fails because the brand read did.
+    let siteName = null;
+    try {
+        siteName = (await resolveSiteBranding(appSettings)).settings.siteName;
+    } catch {
+        siteName = null;
+    }
     try {
         const set = await getTemplateSet(appSettings);
         const record = set?.templates?.[templateKey(type, lang)];
         if (record) {
-            return await renderRecord(record, defaultMail, link);
+            return await renderRecord(record, defaultMail, link, siteName);
         }
     } catch {
         // B1: fall through to the default template.
     }
-    return renderRecord(null, defaultMail, link);
+    return renderRecord(null, defaultMail, link, siteName);
 }
 
 /** The fixed six keys in the order MAIL-TPL-CURRENT returns them. */

@@ -1,4 +1,5 @@
 import {
+    createSiteBrandingRateLimiter,
     createDisplayRateLimiter,
     createGalleryRateLimiter,
     createLoginRateLimiter,
@@ -58,6 +59,18 @@ test('gallery limiter defaults to 120 hits per minute', () => {
     const limit = createGalleryRateLimiter({});
     expect(run(limit, 120).replies).toHaveLength(0);
     expect(run(limit, 1).replies[0]).toBe(429);
+});
+
+test('branding limiter defaults to 120 hits per minute (R26 DA-8)', () => {
+    const limit = createSiteBrandingRateLimiter({});
+    expect(run(limit, 120).replies).toHaveLength(0);
+    expect(run(limit, 1).replies[0]).toBe(429);
+    const overridden = createSiteBrandingRateLimiter({
+        BRANDING_RATE_MAX: '3',
+        BRANDING_RATE_WINDOW_MS: '60000',
+    });
+    expect(run(overridden, 3).replies).toHaveLength(0);
+    expect(run(overridden, 1).replies[0]).toBe(429);
 });
 
 test('env overrides change the thresholds (DISPLAY_RATE_MAX=2)', () => {

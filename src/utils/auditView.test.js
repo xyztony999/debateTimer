@@ -11,9 +11,9 @@ import {
 } from './auditView.js';
 
 describe('audit event types', () => {
-    it('lists the thirty-three server event types exactly once each', () => {
-        expect(AUDIT_EVENT_TYPES).toHaveLength(33);
-        expect(new Set(AUDIT_EVENT_TYPES).size).toBe(33);
+    it('lists the thirty-five server event types exactly once each', () => {
+        expect(AUDIT_EVENT_TYPES).toHaveLength(35);
+        expect(new Set(AUDIT_EVENT_TYPES).size).toBe(35);
         for (const group of AUDIT_EVENT_GROUPS) {
             for (const type of group.types) {
                 expect(AUDIT_EVENT_TYPES).toContain(type);
@@ -21,9 +21,14 @@ describe('audit event types', () => {
         }
     });
 
-    it('keeps the eight groups in display order', () => {
+    it('keeps the nine groups in display order', () => {
         expect(AUDIT_EVENT_GROUPS.map((group) => group.id))
-            .toEqual(['auth', 'privacy', 'account', 'content', 'announce', 'recovery', 'mail', 'audit']);
+            .toEqual(['auth', 'privacy', 'account', 'content', 'announce', 'recovery', 'mail', 'brand', 'audit']);
+    });
+
+    it('puts the two site-branding events in the brand group between mail and audit (R26)', () => {
+        const brand = AUDIT_EVENT_GROUPS.find((group) => group.id === 'brand');
+        expect(brand.types).toEqual(['site_branding_updated', 'site_branding_cleared']);
     });
 
     it('puts the two mail service settings events in the mail group after the template events', () => {

@@ -2,13 +2,13 @@
 
 | 属性 | 值 |
 |------|-----|
-| 文档性质 | v1.0 部分为逆向归档：如实反映现有实现（组件、文案、交互均为现网事实）。v1.1 增量以【R20】标注，v1.2 增量以【R21】标注，v1.3 增量以【R23】标注，v1.4 增量以【R21-W3】标注（Gate 2 W3 用户裁定，已随代码实现）；v2.0 增量以【R24】标注（后台分区重构，已随 R24 上线——2026-12-20，PR #95）；v3.0 增量以【R25】标注（后台卡片首页与区域页、发信服务配置表单——已实现（2026-12-21 交付，待发版）） |
-| 版本 | v3.0 |
-| 状态 | 稳定（v1.0）+ 已发布（v1.1【R20】2026-11-24 PR #91；v1.2【R21】、v1.4【R21-W3】2026-12-19 PR #93；v1.3【R23】2026-12-19 PR #94，邮件通道待启用；v2.0【R24】2026-12-20 PR #95；v3.0【R25】已实现（2026-12-21 交付，待发版）） |
+| 文档性质 | v1.0 部分为逆向归档：如实反映现有实现（组件、文案、交互均为现网事实）。v1.1 增量以【R20】标注，v1.2 增量以【R21】标注，v1.3 增量以【R23】标注，v1.4 增量以【R21-W3】标注（Gate 2 W3 用户裁定，已随代码实现）；v2.0 增量以【R24】标注（后台分区重构，已随 R24 上线——2026-12-20，PR #95）；v3.0 增量以【R25】标注（后台卡片首页与区域页、发信服务配置表单——已发布（2026-12-21，PR #96））；v4.0 增量以【R26】标注（站点设置区域的品牌定制块——已实现（2026-12-22 交付，待发版）） |
+| 版本 | v4.0 |
+| 状态 | 稳定（v1.0）+ 已发布（v1.1【R20】2026-11-24 PR #91；v1.2【R21】、v1.4【R21-W3】2026-12-19 PR #93；v1.3【R23】2026-12-19 PR #94，邮件通道待启用；v2.0【R24】2026-12-20 PR #95；v3.0【R25】已发布（2026-12-21，PR #96））+ v4.0【R26】已实现（2026-12-22 交付，待发版） |
 | 最后更新 | 2026-12-21 |
 | 用户类型 | 管理员（唯一可见/可操作角色；页面级双守卫，见 §7） |
 | 覆盖页面 | 【R25 v3.0】后台两级：`/admin` 是卡片首页「所有设置」，六个区域页各自独立网址——`/admin/users` 用户、`/admin/templates` 赛制模板、`/admin/announcements` 公告、`/admin/mail` 邮件（含模板编辑视图；【R25】第一块改为发信服务配置表单）、`/admin/audit` 审计日志、`/admin/settings` 站点设置；外壳、卡片首页与区域页骨架见 §4.0（R24 的左侧导航七区域由 v3.0 取代，区域内容原样保留）；页面顶部另有全局公告横幅，规格在 announcement-banner PageSpec（七个网址的白名单以 announcement-banner 册为准）；【R23】用户表「邮箱」列与「重置密码」行操作、签发后的链接弹窗（§4.8）；【R24】用户表「邮箱状态」（§4.1） |
-| 上游依据 | FL v1.8 §2.3（后台左侧导航七区域与「后台总览」「邮件」两新菜单）；AA v1.6 §2.3.1（D-01 后台分区与只读总览）/ §2.4.6（P-06-01 邮件模板管理）；【R24】设计方案 R24-分区与邮件设计说明.md §1（视觉基线 D150、导航与路由模型 D151）、用户裁定 D116/D117、设计决策 D148/D149（A10/A1 增量）；api-D-01-admin.md v1.3（A1 含 `emailStatus`/`emailPendingMasked`、A10 总览聚合）、api-D-02-settings.md v1.2、api-S-03-gallery.md v1.1（GAL-UNPUBLISH）、api-S-01-auth.md v1.3（LOGOUT、TOTP-STATUS）、api-P-04-audit.md v1.4（AUDIT-LIST，EP-AUDIT-01 31 值）、api-P-05-announcement.md v1.1（ANN-DETAIL 含 `lastAction`、ANN-PUBLISH、ANN-UPDATE、ANN-WITHDRAW）、api-P-06-mail.md v1.1（MAIL-TPL-CURRENT/SAVE/RESET、MAIL-TEST【R24 追加】）；【R25】FL v1.9（管理员「所有设置」与「邮件」两行）、AA v1.7 §2.3.1（D-01 卡片首页 + 区域页）、设计方案 [R25-后台重设计与发信服务设计说明.md](../../../prd/R25-后台重设计与发信服务设计说明.md) §1（决策 D206~D219）、D-01 PRD v1.4 FR-10 修订注 / FR-11 / FR-12、P-06 PRD v1.2 §5.9；api-D-01-admin.md v1.4（A10 的 `mail` 状态对象与 `templateCount` / `publicTemplateCount`）、api-P-06-mail.md v1.2（MAIL-SET-CURRENT/SAVE/CLEAR、MAIL-TPL-CURRENT 的 `mail` 取代 `mailReady`、§4.4.12）、api-P-04-audit.md v1.5（EP-AUDIT-01 33 值、五个校验器）、select-pool v1.8（SP-14 标签定稿） |
+| 上游依据 | FL v1.8 §2.3（后台左侧导航七区域与「后台总览」「邮件」两新菜单）；AA v1.6 §2.3.1（D-01 后台分区与只读总览）/ §2.4.6（P-06-01 邮件模板管理）；【R24】设计方案 R24-分区与邮件设计说明.md §1（视觉基线 D150、导航与路由模型 D151）、用户裁定 D116/D117、设计决策 D148/D149（A10/A1 增量）；api-D-01-admin.md v1.3（A1 含 `emailStatus`/`emailPendingMasked`、A10 总览聚合）、api-D-02-settings.md v1.2、api-S-03-gallery.md v1.1（GAL-UNPUBLISH）、api-S-01-auth.md v1.3（LOGOUT、TOTP-STATUS）、api-P-04-audit.md v1.4（AUDIT-LIST，EP-AUDIT-01 31 值）、api-P-05-announcement.md v1.1（ANN-DETAIL 含 `lastAction`、ANN-PUBLISH、ANN-UPDATE、ANN-WITHDRAW）、api-P-06-mail.md v1.1（MAIL-TPL-CURRENT/SAVE/RESET、MAIL-TEST【R24 追加】）；【R25】FL v1.9（管理员「所有设置」与「邮件」两行）、AA v1.7 §2.3.1（D-01 卡片首页 + 区域页）、设计方案 [R25-后台重设计与发信服务设计说明.md](../../../prd/R25-后台重设计与发信服务设计说明.md) §1（决策 D206~D219）、D-01 PRD v1.4 FR-10 修订注 / FR-11 / FR-12、P-06 PRD v1.2 §5.9；api-D-01-admin.md v1.4（A10 的 `mail` 状态对象与 `templateCount` / `publicTemplateCount`）、api-P-06-mail.md v1.2（MAIL-SET-CURRENT/SAVE/CLEAR、MAIL-TPL-CURRENT 的 `mail` 取代 `mailReady`、§4.4.12）、api-P-04-audit.md v1.5（EP-AUDIT-01 33 值、五个校验器）、select-pool v1.8（SP-14 标签定稿）；【R26】FL v1.10 §2.3.3.4「站点品牌」行、AA v1.8 §2.4.8（P-08-01，D224）与 §2.4.7（D227）、设计方案 [R26-站点品牌与部署形态定制设计说明.md](../../../prd/R26-站点品牌与部署形态定制设计说明.md) §1（决策 D256~D263）、P-08 PRD v1.0 §5、api-P-08-branding.md v1.0（BRANDING-CURRENT/SAVE/CLEAR）、api-P-04-audit.md v1.6（EP-AUDIT-01 35 值）、enum-pool v1.8 §3.10（EP-BRAND-01/02）、select-pool v1.9（SP-12 brand 分组） |
 | 实现锚点 | src/AdminPage.jsx（v2.0 改造为后台骨架 + 七区域）、src/services/adminService.js、src/services/GalleryService.js:76-92、src/components/ProtectedRoute.jsx、src/context/FeedbackContext.jsx、src/App.jsx（后台路由组）；【R20】`src/components/admin/AuditLogCard.jsx`、`src/services/auditService.js`；【R21】`src/components/admin/AnnouncementCard.jsx`、`src/services/announcementService.js`；【R23】`adminService.issuePasswordResetLink`；【R24】规划落点 后台导航骨架组件（永久 Drawer + temporary Drawer）、总览区域组件、邮件区域与模板编辑视图组件（新建，`src/components/admin/` 下）、`src/services/mailTemplateService.js`（新增，MAIL-TPL-* 三接口）；【R25】规划落点 后台外壳组件改写（AppBar 首位返回箭头、移除 Drawer 与导航、嵌套主题）、卡片首页组件（取代总览区域组件）、区域页头组件（返回链接 + h1）、发信服务配置卡片组件、`src/services/mailSettingsService.js`（新增，MAIL-SET-* 三接口）、`src/utils/mailSettings.js`（新增，预校验与三态判定）、`e2e/admin-home.e2e.js` 与 `e2e/mail-settings.e2e.js`（新增，见 §8.14） |
 | 交互确认方式 | d4 分册 Step 4 七项确认在本流水线运行中无交互用户，v1.0 以「逐项对代码核对」替代；v1.1 的【R20】增量依据用户裁定 D44、D45 与 R20 §11.1 的 Q6；v1.2 的【R21】增量依据用户裁定 D66/D67 与默认项 D71 及设计决策 D78~D82；v1.3 的【R23】增量依据用户裁定 D83/D87 与决策 D90/D99、D108~D111；v2.0 的【R24】增量依据用户裁定 D114/D116/D117（模板后台、后台七区域各自网址、frontend-design 方法）与设计决策 D148~D155、设计方案 §1 自查（D155），确认记录见 §8.0；v3.0 的【R25】增量依据用户裁定 D164~D169（AA v1.7 更新记录）与设计决策 D206~D219（设计方案 §1.7）、设计方案 §1.6 自查，确认记录见 §8.0 |
 
@@ -55,8 +55,11 @@
 | 【R25】getMailSettings | 进入邮件区域（表单与状态块共用的读取）、「重试」 | GET /api/admin/mail-settings/current（P-06 MAIL-SET-CURRENT） | mailSettingsService.getCurrent（规划新增） | 邮件区域块一与块二（§5.4 / §4.10）；只读、不写审计 |
 | 【R25】saveMailSettings | 发信服务表单「保存」按钮 | POST /api/admin/mail-settings/save（P-06 MAIL-SET-SAVE，body 封闭八键，`port` 为数字） | mailSettingsService.save（规划新增） | 邮件区域块一（§5.4 FX-076~078）；成功后用响应的读取视图回填块一与块二；400 按 `field` 落到对应字段；审计由服务端写入（`mail_settings_updated`，内容没变且密码留空时不写） |
 | 【R25】clearMailSettings | 发信服务表单「清除配置」按钮 → 确认弹窗 | POST /api/admin/mail-settings/clear（P-06 MAIL-SET-CLEAR，无请求体） | mailSettingsService.clear（规划新增） | 邮件区域块一（§5.4 FX-079）；成功后用响应回填并提示；审计由服务端写入（`mail_settings_cleared`，无后台记录时幂等不写） |
+| 【R26】getSiteBranding | 站点设置区域挂载、保存 / 恢复成功后回填（表单与来源行共用的读取）、「重试」 | GET /api/admin/site-branding/current（P-08 BRANDING-CURRENT） | brandingService.getCurrent（规划新增） | 站点设置区域（§5.5） |
+| 【R26】saveSiteBranding | 站点品牌表单「保存」按钮 | POST /api/admin/site-branding/save（P-08 BRANDING-SAVE，body 封闭六键，`logo` 为 base64 或省略、`logoRemove` 布尔） | brandingService.save（规划新增） | 站点设置区域（§5.5；涉及词条 `admin.siteBranding.*` 43 键） |
+| 【R26】clearSiteBranding | 站点品牌表单「恢复默认」按钮 → 确认弹窗 | POST /api/admin/site-branding/clear（P-08 BRANDING-CLEAR，无请求体） | brandingService.clear（规划新增） | 站点设置区域（§5.5） |
 
-Action 后置统一行为：成功 → `refresh()` 全量重载数据源（AdminPage.jsx:236,249,270,350,371）；失败 → `setError(message)` 页面级错误条（AdminPage.jsx:235,248,269,349,370）。错误消息为服务端英文机器串直显（api-D-01-admin.md §3.4；toServiceError 包装带前缀，apiClient.js:32-40）。【R20】`listAuditLogs` 不走页面级错误条，错误在卡内显示；【R20】`resetTotp` 成功后走 `refresh()`。【R21】公告管理卡四个 Action 同审计卡模式：不走页面级错误条、错误在卡内显示，成功后卡内自拉 `getAnnouncement` 刷新（不触发全量 `refresh()`——公告与其他台账数据无关），并以 notify success 反馈（§4.7）。【R25】发信服务表单的三个 Action 不走页面级错误条：读取失败在卡片内重试；保存被拒按 `field` 落到对应字段或卡片内提示条（§5.4 FX-078）；成功不触发任何 `refresh()`——块一与块二直接用保存 / 清除响应里的读取视图更新（D211）。
+Action 后置统一行为：成功 → `refresh()` 全量重载数据源（AdminPage.jsx:236,249,270,350,371）；失败 → `setError(message)` 页面级错误条（AdminPage.jsx:235,248,269,349,370）。【R26】本册 Action 共 **28 项**（v1.0 13、R20 3、R21 4、R23 1、【R24 追加】1、R25 3、【R26】3）。错误消息为服务端英文机器串直显（api-D-01-admin.md §3.4；toServiceError 包装带前缀，apiClient.js:32-40）。【R20】`listAuditLogs` 不走页面级错误条，错误在卡内显示；【R20】`resetTotp` 成功后走 `refresh()`。【R21】公告管理卡四个 Action 同审计卡模式：不走页面级错误条、错误在卡内显示，成功后卡内自拉 `getAnnouncement` 刷新（不触发全量 `refresh()`——公告与其他台账数据无关），并以 notify success 反馈（§4.7）。【R25】发信服务表单的三个 Action 不走页面级错误条：读取失败在卡片内重试；保存被拒按 `field` 落到对应字段或卡片内提示条（§5.4 FX-078）；成功不触发任何 `refresh()`——块一与块二直接用保存 / 清除响应里的读取视图更新（D211）。
 
 ## 3. 字典Key清单（FX-017~020）
 
@@ -82,7 +85,7 @@ Action 后置统一行为：成功 → `refresh()` 全量重载数据源（Admin
 | 【R25】EP-IDENT-04 配置来源（`admin` / `env`） | enum-pool.md v1.7 §3.1（复用登记）；api-D-01-admin.md v1.4 §3.4 | 首页邮件卡的「使用后台保存的配置 / 使用服务器默认配置」（FX-40c）；邮件区域状态块的来源短语（§4.10 块二）；表单三态头行的判定（FX-073） |
 | 【R25】EP-MAIL-02 加密方式（`starttls` / `ssl`，SP-14） | enum-pool.md v1.7 §3.9；select-pool.md v1.8 SP-14 | 发信服务表单「加密方式」下拉的两个选项（选项即 wire 值，§5.4 FX-072）；审计详情里 `security` 的取值显示 |
 | 【R25】EP-MAIL-03 未配置原因类别（`host` / `from` / `link_base` / `password`） | enum-pool.md v1.7 §3.9；api-P-06-mail.md v1.2 §4.4.9 | 首页邮件卡与邮件区域状态块「还缺……」一行的映射（`host` → 服务器地址、`from` → 发件人、`link_base` → 站点地址；`password` 单独成句，FX-40c / §4.10 块二） |
-| 【R25】EP-AUDIT-01 扩至 33 值 | enum-pool.md v1.7 §3.7；select-pool.md v1.8 SP-12（`mail` 分组 +2） | 审计日志卡「事件类型」下拉 33 个选项、八组不变（§4.6）；首页「最近动态」里 `mail_settings_updated` / `mail_settings_cleared` 的事件名词条 |
+| 【R25】EP-AUDIT-01 扩至 33 值 | enum-pool.md v1.7 §3.7；select-pool.md v1.8 SP-12（`mail` 分组 +2） | 审计日志卡「事件类型」下拉 33 个选项、八组不变（§4.6；【R26】已扩至 35 值 / 九组含 brand 分组——见 §4.6 回写）；首页「最近动态」里 `mail_settings_updated` / `mail_settings_cleared` 的事件名词条 |
 | i18n 词条组 | src/locales/{zh-Hans,en,fr-CA}.json | `admin.*`（title/subtitle/usersTitle/usersDesc/templatesTitle/templatesDesc/role/roleUser/roleAdmin/status/active/disabled/actions/createUser/enable/disable/makeAdmin/makeUser/delete/owner/editTemplate/confirmDeleteUser/confirmDeleteTemplate/editingOtherUser/registrationTitle/registrationDesc/registrationOn/registrationOff）、`share.status/enabled/disabled/openDisplay`、`gallery.unpublish/unpublishConfirm/publicChip`、`settings.confirmTitle/templateCurrent/backToTimer`、`common.delete`、`auth.username/password/logout`、`timer.darkDark/darkLight`（zh-Hans 值经本文档会话逐一核读）。【R25】新增 `admin.home.*`（18 键）、`admin.mail.settings.*`（45 键）、`admin.mail` 的状态与测试 8 键、`audit.event.mail_settings_*` 两键与五个 `audit.detail.*` 键——共 78 键，逐条见 §4.9 / §4.10 / §5.4 词条表；停用 9 键（§9 v3.0 行） |
 
 下拉数据源获取（d4 §3.6 对照）：本页无字典批量接口、无 modalSelect——角色下拉为静态两值 MenuItems，其余展示字段均为列表接口直接投影。
@@ -130,7 +133,7 @@ Action 后置统一行为：成功 → `refresh()` 全量重载数据源（Admin
 | 赛制模板 | `/admin/templates` | 模板台账卡（§4.2）+ 广场下架行操作 | §4.2 |
 | 公告 | `/admin/announcements` | 公告管理卡（§4.7） | §4.7 |
 | 邮件 | `/admin/mail` | （v2.0 新增区域：通道状态、邮件模板、找回密码说明三块；【R25】四块：发信服务配置表单、发信服务状态、邮件模板、找回密码说明） | §4.10/§4.11/§5.4 |
-| 审计日志 | `/admin/audit` | 审计日志卡（§4.6；筛选值域随 EP-AUDIT-01 **31** 值【R24 追加】→ **33** 值【R25】） | §4.6 |
+| 审计日志 | `/admin/audit` | 审计日志卡（§4.6；筛选值域随 EP-AUDIT-01 **31** 值【R24 追加】→ **33** 值【R25】→ **35** 值【R26，brand 分组】） | §4.6 |
 | 站点设置 | `/admin/settings` | 注册开关卡（§5.2） | §5.2 |
 
 注记：`refresh()` 全量重载（§2 Action 后置行为）按区域拆分——用户区域拉 A1、赛制模板区域拉 A5、站点设置区域拉 D-02 S1，各区域**只拉自己要的数据**（后台与设置页分区裁定的同一原则；A10 总览自聚合）。各卡自管三态（审计卡/公告卡/邮件区域）不受影响。【R25】入口从左侧导航变为首页卡片，这条原则不变：首页只请求 A10，六个区域各拉各的；区域之间不再有常驻导航，回首页走区域页顶部的返回链接（FX-18n）。
@@ -261,7 +264,7 @@ Action 后置统一行为：成功 → `refresh()` 全量重载数据源（Admin
 
 | 控件 | 组件 | 说明 |
 |------|------|------|
-| 事件类型 | Select（单选，缺省「全部」） | 选项见 select-pool SP-12；【R24 v2.0】下拉分组随 SP-12 现行分组列全为**八组**（认证与两步验证 auth、隐私说明 privacy、账号治理 account、设置与内容 content、站内公告 announce【R21】、找回与邮箱 recovery【R23】、邮件 mail【R24】、审计 audit），31 个选项；v1.3 时记「五组」已随三轮扩值过时——修订意见记「七组」（原五组 + recovery + mail），与 SP-12 现行分组差在【R21】的 announce 组，以 SP-12 为准列八组【Gate 1 第 3 轮 W-4：选项数 30→31 随追加需求 mail_test_sent 入组】；【R25】`mail` 分组增 `mail_settings_updated` / `mail_settings_cleared` 两事件，选项 31→**33**，八组不变（select-pool v1.8 SP-12；`src/utils/auditView.js:36` 的 `mail` 分组随之扩两值） |
+| 事件类型 | Select（单选，缺省「全部」） | 选项见 select-pool SP-12；下拉分组随 SP-12 现行分组列全为**九组**（认证与两步验证 auth、隐私说明 privacy、账号治理 account、设置与内容 content、站内公告 announce【R21】、找回与邮箱 recovery【R23】、邮件 mail【R24】、站点品牌 brand【R26】、审计 audit），**35** 个选项。历史扩值链：v1.3 时记「五组」，随三轮扩值修订为「七组」（原五组 + recovery + mail）【Gate 1 第 3 轮 W-4：选项数 30→31 随追加需求 mail_test_sent 入组】→【R24 v2.0】以 SP-12 为准列八组 31 选项 →【R25】`mail` 分组增 `mail_settings_updated` / `mail_settings_cleared` 两事件，选项 31→33、八组不变（select-pool v1.8 SP-12；`src/utils/auditView.js:36` 的 `mail` 分组随之扩两值）→【R26】新增 `brand` 分组（`site_branding_updated` / `site_branding_cleared` 两事件，位于 mail 与 audit 之间），选项 33→**35**、八组→**九组**（select-pool v1.9 SP-12；`src/utils/auditView.js:44` 的 `brand` 分组、`auditView.test.js:15-31` 断言 35 与组序）【2026-12-22 Gate 2 W-2：本行原记「八组/33」系 R25 口径，随 R26 实现就地回写】 |
 | 用户名 | TextField size="small" | 精确匹配操作者或所涉账号的用户名；为空即不筛选 |
 | 开始时间、结束时间 | TextField `type="datetime-local"` size="small" | 按浏览器本地时间输入，提交时换算为 epoch 毫秒；为空即不限制该端。不为此引入日期选择器依赖 |
 | 结果 | Select（全部、成功、失败） | 见 select-pool SP-13 |
@@ -670,6 +673,8 @@ Action 后置统一行为：成功 → `refresh()` 全量重载数据源（Admin
 
 ### 5.2 开放注册开关（Card 3，AdminPage.jsx:384-401）
 
+> 【R26 v4.0】站点设置区域自本轮起为两张卡：注册开关卡（本节，行为与断言不变——开关型即时保存）+ 站点品牌卡（§5.5，整份保存表单）；两卡互不依赖（品牌表的未保存守卫不含注册开关，FX-098）。
+
 | # | 项 | 值 |
 |---|----|----|
 | FX-062 | 控件形态 | FormControlLabel + MUI Switch（单字段设置控件，非表单） |
@@ -681,7 +686,7 @@ Action 后置统一行为：成功 → `refresh()` 全量重载数据源（Admin
 
 ### 5.3 不适用项
 
-无独立表单页/多步表单（d4 §3.5 分步表单不适用：本域无 >20 字段单据、无 generate-id/位标记诉求）；无附件上传；无 modalSelect。
+无独立表单页/多步表单（d4 §3.5 分步表单不适用：本域无 >20 字段单据、无 generate-id/位标记诉求）；无附件上传组件（【R26】站点品牌卡的 Logo 为行内文件选择 + 客户端转 base64，见 §5.5 FX-088——不是表单附件组件，提交体仍是 JSON）；无 modalSelect。
 
 ### 5.4【R25 v3.0】发信服务配置表单（邮件区域第一块；设计方案 R25 §1.4 ⑦~⑬，决策 D212 / D213）
 
@@ -805,6 +810,100 @@ Action 后置统一行为：成功 → `refresh()` 全量重载数据源（Admin
 
 【R25 词条合计】发信服务表单 45 键（卡片头与三态 6 + 字段标签与说明 20 + 校验文案 10 + 保存 / 清除 / 未保存 6 + 缺项名称 3）。
 
+### 5.5【R26 v4.0】站点品牌表单（站点设置区域第二卡；设计方案 R26 §1.4 ①、§1.1/§1.2，决策 D256~D263）
+
+一张卡里的一张表单、一个「保存」按钮（非 Dialog、非独立页；与后端整份保存语义一致——api-P-08-branding.md v1.0 §4.4.3 封闭六键）。注册开关卡（§5.2）保持独立、不受影响：它是开关型即时保存（FX-063），与品牌表单的整份保存是两种语义，不合并。读取走 BRANDING-CURRENT、保存走 BRANDING-SAVE、恢复默认走 BRANDING-CLEAR（三端点都要管理员身份，前端不另做权限判断）。
+
+| # | 项 | 值 |
+|---|----|----|
+| FX-085 | 表单类型与布局 | 卡片内 `form`，五行一题通栏（不做双列——主色与预览需要整行宽度，见设计方案 §1.6 ⑦）：站点名称 → Logo（预览 + 两按钮）→ 品牌主色（输入 + 8 枚预置色票）→ 双色预览卡（通栏）→ 站点对外地址 → 官网形态字段组（分隔线 + 单选组）→ 「保存」按钮右下。输入框用 MUI 默认尺寸；色值输入与地址框用等宽（`MONO` 常量，沿 §5.4 口径） |
+| FX-086 | 卡片头与来源行（D247） | 标题 `admin.siteBranding.title`（subtitle1 字重 500）+ 一句说明 `admin.siteBranding.desc` + 来源行按 `source` 三态：① `admin` → `sourceAdmin`（`{{name}}` = `updatedBy`、`{{time}}` = `updatedAt` 按界面语言格式化，缺失显示「—」——沿 FX-073 同构）；② `env` → `sourceEnv`；③ `default` → `sourceDefault`。三值即 EP-BRAND-01（enum-pool v1.8 §3.10）；「未配置」不是来源、是第三态本身（与 MAIL-SET 的两值 + `configured` 结构不同，D247） |
+| FX-087 | 字段清单与提交体 | 提交体封闭六键：`siteName`（字符串，trim 后提交）、`logo`（base64 字符串或省略）、`logoRemove`（布尔，省略 = 不动）、`primaryColor`（提交小写规范化后）、`publicBaseUrl`（trim 后提交，去结尾斜杠在服务端）、`siteMode`（EP-BRAND-02 取值）。`logo` 与 `logoRemove` 由前端状态机保证互斥（FX-088），不会同时提交 |
+| FX-088 | Logo 控件（D233/D244） | 隐藏 `<input type="file" accept="image/png">` + 「上传图片…」按钮触发；选择文件后前端 FileReader 读为 base64（`logoUploading` 态：按钮禁用 + 文案切换），随即三项客户端检查（**不发请求**）：PNG 魔数 → `logoNotPng`；原始字节 > 512 KB → `logoTooLarge`；IHDR 宽或高 > 2048 → `logoTooBig`（读文件头前 33 字节，与服务端同一函数语义）；任一不过 → 预览旁红字、文件弃用、维持原 Logo 状态。三项全过 → 进入「待替换」态（预览即时换新图、`logoRemove` 标记清除——选新文件即表达替换意图，两键互斥由状态机保证、不出现「同时提交」错误）；「移除图片」按钮只在有 Logo 时出现（来源 admin 记录或待替换态），点击置 `logoRemove: true`、预览清空为内置标记、待替换态取消。96px 正方形预览 `object-fit: contain`（非方形图留白一眼可见——设计方案 §1.6 ②）。「已设置 / 未设置」状态词（`logoStateSet` / `logoStateUnset`）随 `hasLogo` 显示在按钮行。加载后的预览以 `logoUrl` 取图（BRANDING-CURRENT 返回的 API 根相对路径，前端以 API 基址拼接并附 `?v=<logoUpdatedAt>`，FX-049 同款缓存戳口径）；Logo 图片数据不在任何响应里（api-P-08-branding.md DA-6） |
+| FX-089 | 主色控件（D256/D261） | TextField（等宽）+ 其下 8 枚预置色票按钮（`#1E3A5F` `#0F2744` `#90CAF9` `#4A6FA5` `#7B1FA2` `#2E7D32` `#C62828` `#B26A00`，见设计方案 §1.6 ①）——点色票即回填输入框；输入 `#RRGGBB`（大小写均可）即时规范化小写显示。不做取色器 / 调色盘（不做可视化主题编辑器的既定，负责人裁定） |
+| FX-090 | 双色小样卡（D257/D258） | 主色行下方通栏两张小样（浅色 `previewLight` / 深色 `previewDark` 各一条），用**运行时主题的真实令牌**渲染三件套：主色底按钮（叠 contrastText 的「保存」字样）、主色文字链接段（叠各自 background）、2px 主色描边焦点环样段。输入变化即时重算（`createAppTheme(mode, primary)` 纯函数，React 状态驱动无刷新）。三件套即 FX 口径三条检查的可视化（设计方案 §1.2）；不达标项在小样下黄字警告：深色对比不足 → `colorWarnDark`、文字对比不足 → `colorWarnText`（即时出现、保存仍放行——D235「警告不阻止」） |
+| FX-091 | 官网形态字段组（D237/D250） | 分隔线 + 组标题 `modeTitle` + 说明 `modeDesc` + RadioGroup 两项（`modeSite` 官网 / `modeApp` 应用，值即提交键 `siteMode`）。**能力判定**：读取视图的 `siteModeAvailable`（服务端以 `STATIC_DIR` 探测，`server/index.js:36`）为 `false` 时两项 RadioGroup 禁用、下方常驻一句 `modeDisabled`（「这种部署方式下，站点根路径不由本服务决定，此开关不可用。」——不收进 tooltip，设计方案 §1.6 ③）；此时该字段仍随表单提交但只允许等于当前生效值（客户端预校验拦截：与生效值不同 → `errModeDisabled`，不发请求——服务端 BRANDING-SAVE 仍会拒绝一次作为防线，`field:'siteMode'`）。`true` 时两项可点、切换即时反映在双色预览卡旁的提示位（暂无视觉差异——形态的作用面在服务端根路径，界面内不预演） |
+| FX-092 | 客户端预校验（D245） | 点「保存」按服务端同序逐项检查（api-P-08-branding.md §4.4.3）：`siteName`（trim 非空 ≤100、无控制字符换行）→ `primaryColor`（`#RRGGBB`）→ `publicBaseUrl`（合法来源口径 `isValidPublicOrigin` 同语义）→ `siteMode`（封闭值 + 静态托管约束）→ Logo 待替换态的字节与边长复核。不过的项各自红字（一次显示全部）、焦点移到第一个出错字段、不发请求。预校验纯函数放 `src/utils/siteBranding.js`（单测锁定），与服务端共用同一规则文案 |
+| FX-093 | 「保存」按钮 | 文案 `admin.siteBranding.save`。可用条件：读取成功、不在保存中，且（有未保存改动 **或** 当前来源不是 `admin`——原样保存一次把服务器默认配置搬进后台是有意义的动作，沿 FX-076 同构）。保存中禁用 |
+| FX-094 | 保存成功 | BRANDING-SAVE 200 → 用响应读取视图替换当前结果：各字段重填、Logo 状态与预览刷新（`logoUpdatedAt` 变化使缓存戳失效）、来源行与 siteMode 可用性同步、未保存标记清除；按钮上方 `Alert severity="success"`：`saved`（「已保存，立即生效。」），下次改动或离开收起。全局品牌上下文随即刷新一次（App 根的 `resolveSiteBranding` 前端缓存失效重取——登录壳渐变、AppBar、标签页标题 / favicon / theme-color 即时跟随，见 site-branding PageSpec v1.0 §2 SB02） |
+| FX-095 | 保存被拒 | ① 400 带 `field` → 对应字段红字（与预校验同一套文案）+ 焦点移过去，输入保留；② 其余失败（网络、500、413）→ 按钮上方 `Alert severity="error"` `common.actionFailed`；401 / 403 全局拦截。被拒不改来源行与预览卡（服务端保证未写库未写审计） |
+| FX-096 | 「恢复默认」 | 只在 `source === 'admin'` 出现；`color="error"` 文字按钮 `clearLabel`。点击 → 全局确认框（title `settings.confirmTitle`、message `clearConfirm`、确认钮 `clearLabel` error 色）；表单有未保存改动时先确认丢弃（FX-098），再出恢复确认。确认后调 BRANDING-CLEAR → 用响应回填（回到 `env` 或 `default`）、未保存标记清除 → notify success `cleared`。服务端幂等（无记录 200）照常回填不提示异常（api-P-08-branding.md DA-10） |
+| FX-097 | 加载与失败 | 读取中卡片内线性进度（表单不渲染）；读取失败 `Alert severity="error"` `common.loadFailed` + 「重试」（`common.retry`）；注册开关卡不受影响 |
+| FX-098 | 未保存守卫 | 任一字段当前值 ≠ 加载（或上次保存 / 恢复）时的值，或 Logo 处于待替换 / 待移除态，即「有未保存改动」；不写 localStorage。`SettingsArea` 向 `unsavedGuard` 登记区域级守卫（覆盖「‹ 所有设置」返回、AppBar 返回计时台与退出）；确认框 title 复用 `admin.mail.unsavedTitle`（通用「未保存的更改」）、message `unsavedBody`，按钮复用 `admin.mail.unsavedLeave` / `admin.mail.unsavedStay`；刷新 / 关标签由浏览器 `beforeunload` 兜底。注册开关（即时保存）不进守卫 |
+| FX-099 | 焦点 | 预校验或字段级 400 → 焦点移到第一个出错字段；整份被拒 → 焦点移到提示条；保存成功 → 焦点留在「保存」按钮（沿 FX-082 口径） |
+| FX-100 | 审计与安全红线 | 审计全部由服务端写：`site_branding_updated`（内容确有变化）、`site_branding_cleared`（此前有后台记录）——前端不写审计（P-04 API v1.6）。Logo 图片数据只经过文件读取与请求体两站：不进日志、不进 localStorage、不进任何界面文字；来源行与公开面不出现接口、字段、环境变量这类词（api-P-08-branding.md DA-17/DA-19：公开出口不含来源与更新人，本表单也不展示公开出口不可见的字段） |
+
+**字段表**（FX-087；「等宽」指 `MONO` 常量，与 §5.4 同一口径）：
+
+| 字段（提交键） | 控件 | 必填 | 预填（读取视图） | 标签 | 说明文字（helperText） |
+|---------------|------|------|-----------------|------|------------------------|
+| 站点名称（`siteName`） | TextField | 是 | `settings.siteName`；来源 `default` 时为空待填 | `admin.siteBranding.nameLabel` | `admin.siteBranding.nameHelper` |
+| Logo（`logo` + `logoRemove`） | 隐藏 file input + Button ×2 + 96px 预览 | 否 | `hasLogo` / `logo` 元数据 / `logoUrl` 预览 | `admin.siteBranding.logoLabel` | `admin.siteBranding.logoHelper`；状态词 `logoStateSet` / `logoStateUnset` |
+| 品牌主色（`primaryColor`） | TextField 等宽 + 8 枚色票 | 是 | `settings.primaryColor`；`default` 时空待填 | `admin.siteBranding.colorLabel` | `admin.siteBranding.colorHelper` |
+| 站点对外地址（`publicBaseUrl`） | TextField 等宽 | 是 | `settings.publicBaseUrl`；缺失时空待填 | `admin.siteBranding.publicUrlLabel` | `admin.siteBranding.publicUrlHelper`；placeholder `admin.siteBranding.publicUrlPlaceholder` |
+| 官网形态（`siteMode`） | RadioGroup（两项即 EP-BRAND-02，选项值就是提交值） | 是 | `siteMode`（恒有生效值，默认 `site`）+ `siteModeAvailable` 能力位 | `admin.siteBranding.modeTitle` | `admin.siteBranding.modeDesc`；禁用时 `modeDisabled` |
+
+**校验与出错文案**（FX-092 / FX-095；第二列是服务端 `message` 与 `field`，见 api-P-08-branding.md §3.4；三语见下方词条表）：
+
+| 字段 | 服务端 400（`message`；`field`） | 预校验规则 | 词条 |
+|------|-------------------------------|-----------|------|
+| 站点名称 | `Invalid site name`；`siteName` | trim 非空、≤100 字符、不含控制字符与换行 | 空 / 超长 / 含禁字符 → `admin.siteBranding.errName` |
+| 品牌主色 | `Invalid brand color`；`primaryColor` | 去首尾空白后匹配 `^#[0-9A-Fa-f]{6}$`（提交前转小写） | `admin.siteBranding.errColor` |
+| 站点对外地址 | `Invalid site address`；`publicBaseUrl` | 去首尾空白、去结尾斜杠后能解析为 http/https 来源、主机非空、无路径与查询串、不带登录信息（与保存校验同一函数语义，api-P-08-branding.md DA-21） | `admin.siteBranding.errUrl` |
+| 官网形态 | `Unknown site mode`；`siteMode` | 取值在 EP-BRAND-02 两值之内 | `admin.siteBranding.errMode` |
+| 官网形态（禁用态变更） | `Site mode cannot be changed on this deployment`；`siteMode` | `siteModeAvailable===false` 时提交值必须等于当前生效值，否则预校验拦截不发请求 | `admin.siteBranding.errModeDisabled` |
+| Logo（仅客户端，不进服务端） | （过不了客户端检查就不发请求） | PNG 魔数；原始字节 ≤512 KB；IHDR 边长 ≤2048；读取异常 | `logoNotPng` / `logoTooLarge` / `logoTooBig` / `logoReadFailed` |
+
+**新增词条：`admin.siteBranding.*`（三语，43 键；最终文案以实现为准，本表为规格基准）**：
+
+| 键 | zh-Hans | en | fr-CA |
+|----|---------|----|-------|
+| `admin.siteBranding.title` | 站点品牌 | Site branding | Marque du site |
+| `admin.siteBranding.desc` | 这份标识会出现在登录页、浏览器标签页、投影大屏和邮件落款。 | This identity appears on the sign-in page, the browser tab, the projector screen and email signatures. | Cette identité apparaît sur la page de connexion, dans l’onglet du navigateur, sur l’écran de projection et dans les signatures des courriels. |
+| `admin.siteBranding.sourceAdmin` | 现在使用此处保存的设置，由 {{name}} 于 {{time}} 修改。 | Now using the settings saved here, changed by {{name}} at {{time}}. | Utilise présentement les réglages enregistrés ici, modifiés par {{name}} le {{time}}. |
+| `admin.siteBranding.sourceEnv` | 现在使用服务器默认配置。在此保存一份即可覆盖。 | Now using the server’s default settings. Saving here replaces them. | Utilise présentement les réglages par défaut du serveur. Enregistrer ici les remplace. |
+| `admin.siteBranding.sourceDefault` | 尚未设置过，正在使用站点默认的外观与名称。 | Nothing set yet — the site’s default look and name are in use. | Rien n’a encore été défini — l’apparence et le nom par défaut du site sont utilisés. |
+| `admin.siteBranding.nameLabel` | 站点名称 | Site name | Nom du site |
+| `admin.siteBranding.nameHelper` | 显示在登录页、浏览器标签页和邮件落款；不超过 100 个字。 | Shown on the sign-in page, the browser tab and email signatures; up to 100 characters. | Affiché sur la page de connexion, dans l’onglet du navigateur et les signatures des courriels; jusqu’à 100 caractères. |
+| `admin.siteBranding.logoLabel` | Logo 图片 | Logo image | Image du logo |
+| `admin.siteBranding.logoHelper` | 未设置时使用内置标记。PNG、不超过 512 KB、边长不超过 2048 像素，建议正方形。 | A built-in mark is used when unset. PNG, up to 512 KB, edges up to 2048 px; square recommended. | Une marque intégrée est utilisée sinon. PNG, 512 Ko max, côtés de 2048 px max; carré recommandé. |
+| `admin.siteBranding.logoUpload` | 上传图片… | Upload image… | Téléverser une image… |
+| `admin.siteBranding.logoRemove` | 移除图片 | Remove image | Retirer l’image |
+| `admin.siteBranding.logoUploading` | 正在读取图片… | Reading image… | Lecture de l’image… |
+| `admin.siteBranding.logoNotPng` | 只支持 PNG 图片。 | Only PNG images are supported. | Seules les images PNG sont acceptées. |
+| `admin.siteBranding.logoTooLarge` | 图片超过 512 KB，请压缩后再上传。 | The image exceeds 512 KB — compress it and try again. | L’image dépasse 512 Ko — compressez-la et réessayez. |
+| `admin.siteBranding.logoTooBig` | 边长超过 2048 像素，请缩小后再上传。 | An edge exceeds 2048 px — shrink it and try again. | Un côté dépasse 2048 px — réduisez-le et réessayez. |
+| `admin.siteBranding.logoReadFailed` | 图片读取失败，请重试。 | Couldn’t read the image — try again. | Lecture de l’image impossible — réessayez. |
+| `admin.siteBranding.logoStateSet` | 已设置 | Set | Défini |
+| `admin.siteBranding.logoStateUnset` | 未设置 | Not set | Non défini |
+| `admin.siteBranding.colorLabel` | 品牌主色 | Brand colour | Couleur de marque |
+| `admin.siteBranding.colorHelper` | 用于按钮、链接与强调色；浅色与深色主题都会使用它。 | Used for buttons, links and accents; both light and dark themes use it. | Utilisée pour les boutons, les liens et les accents; les thèmes clair et sombre l’utilisent. |
+| `admin.siteBranding.colorWarnDark` | 该颜色在深色主题下与背景的对比偏低，可读性会受影响。 | Low contrast against the dark theme background — readability suffers. | Contraste faible sur le fond du thème sombre — la lisibilité en souffre. |
+| `admin.siteBranding.colorWarnText` | 该颜色作为文字与背景的对比偏低，可读性会受影响。 | Low contrast as text against the background — readability suffers. | Contraste faible comme texte sur le fond — la lisibilité en souffre. |
+| `admin.siteBranding.previewLight` | 浅色预览 | Light preview | Aperçu clair |
+| `admin.siteBranding.previewDark` | 深色预览 | Dark preview | Aperçu sombre |
+| `admin.siteBranding.publicUrlLabel` | 站点对外地址 | Public site address | Adresse publique du site |
+| `admin.siteBranding.publicUrlHelper` | 完整地址、结尾不带路径；找回邮件里的链接会用到它。 | Full address without a trailing path; recovery-email links use it. | Adresse complète sans chemin final; les liens des courriels de récupération l’utilisent. |
+| `admin.siteBranding.publicUrlPlaceholder` | https://debate.example.org | https://debate.example.org | https://debate.example.org |
+| `admin.siteBranding.modeTitle` | 官网形态 | Landing page | Page d’accueil |
+| `admin.siteBranding.modeDesc` | 打开站点地址时，先看到官网还是直接进入应用。此项可先保存；根路径布局切换将在后续版本支持后生效。 | When opening the site address, show the landing page or go straight to the app. You can save this choice now; the root-path layout switch will take effect once a later version supports it. | À l’ouverture de l’adresse du site : page de présentation ou application directement. Vous pouvez enregistrer ce choix dès maintenant ; la bascule de la racine du site prendra effet lorsqu’une version ultérieure le prendra en charge. |
+| `admin.siteBranding.modeSite` | 官网 | Landing page | Page de présentation |
+| `admin.siteBranding.modeApp` | 应用 | App | Application |
+| `admin.siteBranding.modeDisabled` | 这种部署方式下，站点根路径不由本服务决定，此开关不可用。 | On this deployment the site root isn’t controlled by this service, so this switch is unavailable. | Sur ce déploiement, la racine du site n’est pas contrôlée par ce service — ce réglage est indisponible. |
+| `admin.siteBranding.save` | 保存 | Save | Enregistrer |
+| `admin.siteBranding.saved` | 已保存，立即生效。 | Saved. It takes effect immediately. | Enregistré. Prend effet immédiatement. |
+| `admin.siteBranding.errName` | 站点名称必填，不超过 100 个字。 | Site name is required, up to 100 characters. | Le nom du site est requis, jusqu’à 100 caractères. |
+| `admin.siteBranding.errColor` | 颜色格式是 #RRGGBB，例如 #1e3a5f。 | Colour format is #RRGGBB, e.g. #1e3a5f. | Le format est #RRGGBB, p. ex. #1e3a5f. |
+| `admin.siteBranding.errUrl` | 请填写完整的站点地址，例如 https://example.org，结尾不要带路径。 | Enter the full site address, e.g. https://example.org — no trailing path. | Entrez l’adresse complète du site, p. ex. https://example.org — sans chemin final. |
+| `admin.siteBranding.errMode` | 官网形态取值无效。 | Invalid landing-page option. | Option de page d’accueil invalide. |
+| `admin.siteBranding.errModeDisabled` | 这种部署方式下不能更改官网形态。 | The landing-page option can’t be changed on this deployment. | Impossible de changer la page d’accueil sur ce déploiement. |
+| `admin.siteBranding.cleared` | 已恢复站点默认。 | Site defaults restored. | Réglages par défaut du site rétablis. |
+| `admin.siteBranding.clearLabel` | 恢复默认 | Restore defaults | Rétablir les valeurs par défaut |
+| `admin.siteBranding.clearConfirm` | 恢复默认会删除此处保存的品牌设置，回到服务器默认配置或站点默认。 | Restoring defaults deletes the branding saved here — back to server defaults or the site default. | Rétablir supprime la marque enregistrée ici — retour aux réglages du serveur ou par défaut du site. |
+| `admin.siteBranding.unsavedBody` | 品牌设置有未保存的改动，离开将丢弃。 | Site branding has unsaved changes; leaving will discard them. | La marque du site comporte des modifications non enregistrées; quitter les perdra. |
+
+【R26 词条合计】站点品牌表单 **43 键**（卡片头与来源 5 + 字段标签与说明 9 + Logo 控件 9 + 主色与预览 4 + 形态组 5 + 保存 / 清除 / 未保存 6 + 校验文案 5）；守卫标题复用 `admin.mail.unsavedTitle`、按钮复用 `admin.mail.unsavedLeave` / `admin.mail.unsavedStay`、确认标题复用 `settings.confirmTitle`、失败兜底复用 `common.actionFailed` / `common.loadFailed` / `common.retry`——不新增。全局品牌层（登录壳 / AppBar / 大屏 / 标签页）**零新增词条**（名称与 Logo 是数据不是文案，见 site-branding PageSpec v1.0 §7）；审计筛选词条 3 键（`audit.event.site_branding_*` 两值 + `audit.eventGroup.brand`）已在 select-pool v1.9 登记为设计稿，随代码阶段落 `src/locales`。本册本轮词条合计 **43 键**。
+
 ## 6. 详情页（FX-113~121）
 
 **不适用**——本页无详情路由/详情 Card（d4 §3.3 推断规则不适用）。用户与模板详情以两种替代形态存在，如实登记：
@@ -917,6 +1016,47 @@ Action 后置统一行为：成功 → `refresh()` 全量重载数据源（Admin
 | `src/utils/auditView.test.js` | :14「lists the thirty-one server event types exactly once each」；:24「keeps the eight groups in display order」；:119-126 `detailValueKind` | :14 改为三十三；补两条新事件落在邮件组、`security` 详情按 SP-14 的标签显示（`detailValueKind` 新增一类，`auditView.js:113`）、`hasPassword` 按是 / 否显示 |
 | `src/utils/mailSettings.test.js` | （无此文件） | 新增：FX-075 预校验规则逐条、提交体组装（去空白 / 不去空白 / `port` 转数字）、`missing` 列表映射——与 `mailTemplates.test.js` 同一做法 |
 
+### 8.14.1【R26 v4.0】站点品牌块的端到端测试逐文件调整清单（设计稿，待代码阶段执行）
+
+依据：`e2e/` 目录现有 **18 个文件**（17 份规格 + `mocks.js`，2026-12-21 实数；R25 收尾后又增 `admin-home.e2e.js`、`mail-settings.e2e.js` 两份）。本轮对 e2e 的额外面只有两条：① App 根新增品牌出口拉取（每页面加载一次，`/api/site/branding/current`）——所有页面都会多这一条请求，`mocks.js` 的默认应答兜住后多数规格零改动；② 站点设置区域新增品牌表单（`/admin/settings`），其用例落在新文件。规格里界面语言固定英文，断言文案取自 §5.5 词条表 en 列。
+
+**代码阶段实况（2026-12-22 Gate 2 W-3 回写）**：与下表设计清单有两处出入——① `admin-home.e2e.js` **未按清单调整**：「只请求 A10」用例本就以 `/api/admin/` 前缀过滤请求（`admin-home.e2e.js:203-215`），App 根的品牌公开拉取不在断言范围内，「后台首页在后台接口中只发 A10」语义仍成立且全量 e2e 通过，维持不改；② 另新增设计清单外的 `e2e/site-branding.e2e.js`（公开面 10 例，正面增量——默认标签三件套不变 / 读取失败静默 / 名称跟随 / 计时台 AppBar / 大屏角落 / 仅 Logo / 主色浅深共用 / theme-color 与登录壳渐变 / favicon 缓存戳 / iOS 安装面降级）。目录实数 18→**20**（`ls e2e/*.js | wc -l` = 20，2026-12-22 实跑复核；汇总视图同步在 R26 设计说明 §7.3）。
+
+**既有文件（18 个）**：
+
+| 文件 | 现状（实读） | v4.0 调整 |
+|------|-------------|-----------|
+| `e2e/mocks.js` | 后台默认路由无 `site-branding`；无品牌相关 mock | ① 新增 `siteBrandingPublicCurrent(overrides)`（五字段，默认 = `default` 来源：`{ name: null, color: null, hasLogo: false, logoUrl: null, logoUpdatedAt: null }`）与 `siteBrandingConfigured()`（`{ name: 'Debate Cup Timer', color: '#2e7d32', hasLogo: true, logoUrl: '/api/site/branding/logo', logoUpdatedAt: 1766300000000 }`）；② 新增 `siteBrandingAdminCurrent(overrides)`（读取视图，默认 = `default` 来源、`siteModeAvailable: true`、`settings` 三字段 null、`hasLogo: false`、`logo: null`、`siteMode: 'site'`）与 `siteBrandingAdminSaved()`（`source: 'admin'`、settings 有值、`updatedAt`/`updatedBy: 'boss'`）与 `siteBrandingAdminEnv()`；③ 新增 `BRANDING_FIELD_ERROR(field, message)`（400 带顶层 `field`）与 `LOGO_NOT_FOUND`（404）；④ `mockBaseApi` 默认路由补两条：`**/api/site/branding/current` → `siteBrandingPublicCurrent()`、`**/api/admin/site-branding/current` → `siteBrandingAdminCurrent()`（口径同 :553-555 注释惯例）；⑤ 既有 `authStatus` / `overviewSummary` / `mailSettingsCurrent` 等 mock 不动（STATUS `mailReady` 语义不变——D249） |
+| `e2e/admin-home.e2e.js` | 「只请求 A10」用例（§8.14 R25 新增段第 5 条：进入首页只发 `overview/summary` 一个后台请求） | 改为「A10 + 品牌公开出口」两个请求（App 根的品牌拉取在每次页面加载发生一次，`site-branding` PageSpec v1.0 §2 SB01）；其余读数断言不变 |
+| `e2e/admin-areas.e2e.js` | 用例「each area pulls only its own data」（R25 v3.0 调整④）：站点设置 → `['registration']` | 站点设置的请求断言扩为 `['registration', 'admin/site-branding']`（区域页读注册开关 + 品牌读取两接口）；其余用例不变（品牌公开请求被默认 mock 覆盖、不计入「该区域自己的接口」断言口径的例外说明里加一句） |
+| `e2e/admin-site-branding.e2e.js` | （无此文件） | **新增**，用例组见下 |
+| 其余 14 份规格（`announcements` / `account-admin` / `admin-deeplink` / `display` / `fonts` / `gallery` / `mail-settings` / `mail-templates` / `password-recovery` / `records` / `registration-email` / `registration-toggle` / `security` / `settings-tabs` / `timer-control`） | 不含品牌断言 | **不改**：App 根的品牌拉取由 `mockBaseApi` 默认应答兜住（200 `default` 态）；各页品牌呈现维持现状（默认态零变化——`site-branding` PageSpec v1.0 §3 状态矩阵：`default` 来源时 title/favicon/渐变/AppBar 品牌行全部维持内置）；`registration-toggle.e2e.js` 的站点设置断言（h1「Site settings」与开关）不受第二张卡影响 |
+
+**新增一份规格**：`e2e/admin-site-branding.e2e.js`（§5.5）：
+
+- 来源三态与预填：`default`（默认 mock）→ 来源句 `Nothing set yet — the site’s default look and name are in use.`，名称 / 主色 / 地址三格空待填、Logo `Not set`、形态单选 `Landing page` 选中且可用；`env`（`siteBrandingAdminEnv()`）→ 来源句 `Now using the server’s default settings…`，env 值预填；`admin`（`siteBrandingAdminSaved()`）→ 来源句 `Now using the settings saved here, changed by boss at …`，Logo `Set`（FX-086）。
+- 名称校验：清空直接保存 → 名称格红字 `Site name is required…`、焦点在名称格、无请求；101 个字符 → 同红字（FX-092）。
+- 主色：填 `#2E7D32` → 输入框显示小写 `#2e7d32`；填 `green` → 红字 `Colour format is #RRGGBB…`；点一枚色票 → 输入框回填该色值（FX-089）。
+- 对比度警告：填 `#90CAF9`（浅色背景低对比样例）→ 浅色小样下出现 `Low contrast as text…` 黄字、深色小样不警告；保存仍放行（FX-090 / D235）。
+- Logo 上传：`setInputFiles` 一枚 1×1 PNG buffer → 预览变为新图、`logoRemove` 未置、提交体含 base64；非 PNG 字节 → `Only PNG images are supported.` 红字且无请求；>512 KB 假文件 → `The image exceeds 512 KB…`；>2048 px 假 IHDR → `An edge exceeds 2048 px…`；上传中按钮文案 `Reading image…`（用大 buffer + 延迟断言或状态桩，实现取其一）；已设置态点 `Remove image` → 预览回内置标记、提交体带 `logoRemove: true`（FX-088）。
+- siteMode 两态：默认 mock（`siteModeAvailable: true`）→ 两项可点、点 `App` 后提交体 `siteMode: 'app'`；mock `siteModeAvailable: false` → 两项禁用 + 常驻 `On this deployment the site root isn’t controlled by this service…`，改为 `app` 再保存 → 预校验 `The landing-page option can’t be changed on this deployment.` 不发请求（FX-091）。
+- 保存成功：`siteBrandingAdminSaved()` → 成功条 `Saved. It takes effect immediately.`、来源句变为 admin 态、焦点留在 `Save`；提交体断言六键封闭（`logo` 缺省 = 不带键或 null、`logoRemove` 省略）、名称 trim、主色小写（FX-087 / FX-094）。
+- 字段级 400：`BRANDING_FIELD_ERROR('publicBaseUrl', 'Invalid site address')` → 红字落在地址格下（`Enter the full site address…`）、焦点移过去、输入保留（FX-095）。
+- 恢复默认：admin 态点 `Restore defaults` → 确认框（`Please confirm` + `Restoring defaults deletes the branding saved here…` + 确认钮 `Restore defaults`）→ 请求 `site-branding/clear` → 回填 `default` 态、提示 `Site defaults restored.`；对无记录的 200 照常回填（FX-096）。
+- 未保存守卫：改名称后点「‹ All settings」→ 确认框（`Unsaved changes` + `Site branding has unsaved changes; leaving will discard them.`）；注册开关翻转不触发该守卫（FX-098）。
+- 读取失败：`site-branding`（admin）回 500 → 卡内 `Couldn’t load` + `Try again`、注册开关卡照常；重试恢复（FX-097）。
+- 公开出口契约（同文件内）：拦截 `**/api/site/branding/current` 断言五字段键集恰好（`name`/`color`/`hasLogo`/`logoUrl`/`logoUpdatedAt`），默认 mock 态 `name`/`color` 为 `null`；`logo` 端点未设置时 404（FX / api-P-08-branding.md DA-17/DA-18）。
+- 「Save」可用条件：`default` 态原样保存可点（把内置现状显式化）；读取失败时不可点（FX-093）。
+
+**相关单测**：
+
+| 单测 | 现状 | v4.0 调整 |
+|------|------|-----------|
+| `src/utils/brandColor.test.js` | （无此文件） | 新增：三口径对比度（按钮 ≥4.5 / 文字 ≥4.5 / UI ≥3:1）、`light`/`dark`/`contrastText` 推导（含深色不足自动提亮的 +5%L 步进与 +25%L 上限）、默认色（`#1e3a5f`/`#90caf9`）零变化回归 |
+| `src/utils/siteBranding.test.js` | （无此文件） | 新增：FX-092 预校验次序与文案键、提交体组装（`logo` 四态 none/new/remove/keep、`logoRemove` 互斥由状态机保证、名称 trim、主色小写、六键封闭）、env 映射与保存校验同一函数（非法 env 值视同未设置） |
+| `src/utils/auditView.test.js` | （R25 后含 33 事件断言） | +2 断言：事件总数 35、`brand` 组在 `mail` 与 `audit` 之间且含两事件（SP-12 v1.9 / select-pool 回填） |
+| `src/components/admin/homeCards.test.js` 等 | 既有 | 不变（卡片清单与摘要不读品牌配置——D-01 API 零变更） |
+
 ## 9. 文档版本与变更记录（FX-138~141）
 
 **版本号规则**：`vMAJOR.MINOR`；页面结构/Action 集不兼容变更升 MAJOR。
@@ -924,6 +1064,9 @@ Action 后置统一行为：成功 → `refresh()` 全量重载数据源（Admin
 
 | 版本 | 日期 | 变更类型 | 变更说明 |
 |------|------|---------|---------|
+| v4.0 | 2026-12-22 | copy_changed | 【Gate 2 第 1 轮 W-2 / W-3 回写登记（就地，版本号不变；2026-12-22 补更新记录行——I-4）】§4.6 事件类型筛选行由 R25 口径「八组 / 33 选项」更正为 **九组 / 35 选项**（含 `brand` 分组：`site_branding_updated` / `site_branding_cleared` 两事件——与实现 src/utils/auditView.js 及 auditView.test.js 断言一致，EP-AUDIT-01 33→35）；§8.14.1 补代码阶段实况：admin-home.e2e.js 维持不改的口径说明、新增 site-branding.e2e.js（公开面 10 例）、e2e 目录 18→20 文件。词条 43 键与键集零变更 |
+| v4.0 | 2026-12-21 | action_added / copy_changed | 【W-2 / W-3 修订（Gate 意见，就地，版本号不变）】§2 Action 定义表补【R26】三行（getSiteBranding / saveSiteBranding / clearSiteBranding——接口编码、动作、所在区域与涉及词条按 §5.5 写齐），并在 §2 末尾显式登记本册 Action 总数 25→**28** 项（v1.0 13 + R20 3 + R21 4 + R23 1 + 【R24 追加】1 + R25 3 + R26 3）；M2 自检行的「本册 Action 共十三项」系 D4 引入的错计数，更正为 **28**；§9 v4.0 行③同步「25→28」。§5.5 词条合计与 §9 v4.0 行⑤的分项拆解由「5+9+10+6+5+5+5=45」（算术与总数 43 矛盾）更正为按实际表行 **5+9+9+4+5+6+5=43**（Logo 控件 9、主色与预览 4、保存 / 清除 / 未保存 6）——两处同改；词条 43 键与键集零变更 |
+| v4.0 | 2026-12-21 | structural / action_added / field_added / copy_changed | 【R26】站点设置区域新增品牌定制块（设计稿、未实现；设计方案 [R26-站点品牌与部署形态定制设计说明.md](../../../prd/R26-站点品牌与部署形态定制设计说明.md) §1——frontend-design 方法（用户裁定沿 R24 D117 / R25 D165），决策 D256~D263 与全局决策 D243~D255 的界面落点）：①新增 §5.5 站点品牌表单（FX-085~100：一张卡一个保存、来源三态行 `sourceAdmin`/`sourceEnv`/`sourceDefault`（EP-BRAND-01，D247）、五行通栏布局、Logo 行内上传三态与客户端 PNG 魔数 / 512KB / 2048px 三检（D233/D244——base64 JSON 不做 multipart）、主色文本框 + 8 枚预置色票（D261）、双色小样卡三件套即时预览与即时对比度警告（D257/D258——警告不阻止，D235）、官网形态字段组含禁用态常驻原因句（D237/D250/D262）、客户端预校验与服务端字段级 400 共用文案（D245）、保存 / 恢复默认（确认、幂等）/ 区域级未保存守卫 / 焦点规则）；②§5.2 注册开关不变、§5.3 更新（Logo 为行内文件选择非附件组件）；③§2 新增三项 Action（getSiteBranding / saveSiteBranding / clearSiteBranding → api-P-08-branding.md v1.0 BRANDING-CURRENT / SAVE / CLEAR）——本册 Action 总数 25→**28** 项；④§8.14.1 新增站点品牌 e2e 逐文件调整清单（既有 18 文件中 mocks.js / admin-areas / admin-home 三处调整、新增 `admin-site-branding.e2e.js`、其余 14 份不改 + 四份单测）；⑤新增三语词条 **43 键**（`admin.siteBranding.*`：卡片头与来源 5 + 字段标签与说明 9 + Logo 控件 9 + 主色与预览 4 + 形态组 5 + 保存 / 清除 / 未保存 6 + 校验文案 5）；守卫标题与按钮复用 `admin.mail.unsavedTitle` / `unsavedLeave` / `unsavedStay` 与 `settings.confirmTitle`、失败兜底复用 `common.*`——不新增；全局品牌层零新增词条（名称与 Logo 是数据，见 site-branding PageSpec v1.0）；审计筛选三键（`audit.event.site_branding_*` ×2 + `audit.eventGroup.brand`）已登记 select-pool v1.9 设计稿、随代码阶段落 locales。接口契约零变更（本册只消费 D3 已成文的 BRANDING 三端点） |
 | v3.0 | 2026-12-21 | copy_changed | 【Gate 1 第 1 轮 W-6 修订（就地，版本号不变）】`admin.mail.settings.errorNoKey` 三语去掉「按部署说明 / deployment guide / guide de déploiement」字样，改为与 R25 说明 §1.4 ⑩ 线框一致的「在服务器上完成配置后再试」（en: finish the server setup and try again；fr: terminez la configuration du serveur et réessayez）；该句指服务器主密钥 `TOTP_SECRET_KEY` 的准备，不是发信服务配置（理由注记见 R25 说明 §6）。词条键名与计数不变（`admin.mail.settings.*` 仍 45 键、合计仍 78 键） |
 | v3.0 | 2026-12-21 | structural / action_added / field_added / copy_changed | 【R25】管理后台重设计——卡片首页（WinUI3 设置式）与网页后台配置发信服务（设计稿、未实现；设计方案 R25-后台重设计与发信服务设计说明.md v0.1，用户裁定 D164~D169、设计决策 D206~D219）：①§4.0 改写为「AppBar + 卡片首页 + 六个区域页」两级（FX-18h~18r）——首页六张卡（图标 + 区域名 + 状态行 + 补充行 + 箭头，整卡是一枚链接；网格 <900 单列 / 900~1199 两列 / ≥1200 三列）、区域页顶部「‹ 所有设置」返回 + 区域 h1、后台内嵌套主题（圆角 8、卡片无阴影 + 1px 描边）；R24 的左侧导航、选中态、手机抽屉与汉堡（FX-18a~18e）停用，六个区域网址不变、`/admin` 原地变首页（D206）；②§4.9 改写为卡片首页：A10 v1.4 一次聚合喂六张卡（数据与字段逐卡列明），v2.0 总览的五行拆进卡片与账号行、「最近动态」留在网格下方、「常用入口」取消（D207 / D208 / D172）；③§4.10 邮件区域改为四块——发信服务配置表单（新增）/ 发信服务状态（改读 MAIL-SET-CURRENT，与表单共用同一读取视图，保存与清除的响应直接回填，D211）/ 邮件模板 / 找回密码说明；两段「部署说明」提示停用（D166）；④新增 §5.4 发信服务配置表单（FX-070~084：三态头行、八字段与预填、密码恒空且「已设置、不回显」、客户端预校验与服务端字段级 400 共用一套文案、保存即生效并联动状态块与测试发送、清除带确认、区域级未保存守卫、焦点规则）；⑤§2 新增三项 Action（getMailSettings / saveMailSettings / clearMailSettings → api-P-06-mail.md v1.2 MAIL-SET-CURRENT / SAVE / CLEAR）；⑥§3 字典：EP-IDENT-04 复用、EP-MAIL-02（SP-14 标签定稿，select-pool v1.8）/ EP-MAIL-03、EP-AUDIT-01 扩至 **33** 值——§4.6 事件类型筛选 33 个选项、详情列新增五个键名；⑦§4.11 FX-42i / 42j 随骨架改：离开方式的守卫合并为区域级、编辑与发信服务是否启用无关；⑧§7 三个出口（返回计时台 / 账号行 / 退出）都先过未保存拦截（FX-125）；⑨新增 §8.14 旧后台结构的端到端测试逐文件调整清单（现有 16 个文件逐个处置 + 新增两份 e2e + 四份单测）。三语词条：新增 **78 键**（`admin.home.*` 18、`admin.mail.settings.*` 45、邮件状态与测试 8、审计 7），停用 **9 键**（`admin.nav.overview`、`admin.nav.openMenu`、`admin.overview.registration`、`admin.overview.currentAnnouncement`、`admin.overview.selfNote`、`admin.overview.quickLinks`、`admin.mail.channel`、`admin.mail.channelOffBanner`、`admin.mail.channelOffHint`）——净增 69 键。既有接口契约零变更（本册只消费 D3 已成文的 A10 v1.4 与 MAIL-SET 三端点；P-06 API v1.2 §4.4.12 加就地注，版本号不变） |
 | v2.1 | 2026-12-20 | field_added / copy_changed | 【Gate2 走查 W-3~W-6 回写，负责人裁定四条，就地修订】①词条表补登代码阶段实现的 4 键：`admin.mail.save`（保存/Save/Enregistrer）、`admin.mail.reset`（恢复默认/Restore default/Rétablir par défaut）、`admin.mail.previewTab`（预览/Preview/Aperçu）、`admin.mail.sourceTab`（源码/Source/Source）——FX-42f 保存按钮、FX-42h 恢复默认按钮、FX-42d <900px「预览/源码」切换（MailArea.jsx 使用，三语逐字取自 src/locales 现值）；admin.mail.* 合计随之**原记 33、实测 38**（26 列表态+编辑态 + 测试发送 7 + 代码阶段补记 channel 1 + 本次补登 4），admin.overview.* **原记 6、实测 10**（设计 6 + 代码阶段补 4，§4.9 补记注同步）；②§4.11 补一句：进入编辑视图时区域内其余两块（通道状态、找回密码说明）照常显示，作为区域上下文（W-4 裁定保留现状）；③§4.9 补宽度口径：外层内容容器 1200、总览读数栏内层 720（W-5 裁定保持 720 不改回 1200）；④§4.0 FX-18f 补窄屏顶栏形态：后台 AppBar 保持单行、设置页顶栏折两行系有意保留（W-6 裁定，设置页一侧见 S-01-account §5.0）。接口契约零变更 |
@@ -943,9 +1086,9 @@ Action 后置统一行为：成功 → `refresh()` 全量重载数据源（Admin
 
 | # | 项 | 结果 |
 |---|----|------|
-| M1 | 九章节结构完整（🔒 1/2/3/7/8/9 章全存在；4/5 章实设；6 章裁剪标注） | ✅ v1.1 新增 4.6 节；v1.2 新增 4.7 节；v1.3 新增 4.8 节；v2.0 新增 4.0/4.9/4.10/4.11 节；v3.0 新增 5.4 / 8.14 节并改写 4.0 / 4.9 / 4.10，其余章节编号未变 |
-| M2 | 每个 Action 有接口编码对应且 API 编码在对应 API 文档中存在 | ✅ v1.0 十三项 Action 对读 A1~A6/S1/S2/GAL-UNPUBLISH/LOGOUT；【R20】新增三项对读 TOTP-STATUS、A7、AUDIT-LIST；【R21】新增四项对读 api-P-05-announcement.md v1.0 的 ANN-DETAIL/ANN-PUBLISH/ANN-UPDATE/ANN-WITHDRAW；【R23】issuePasswordResetLink 对读 api-D-01-admin.md v1.2 A8；【R24】总览对读 api-D-01-admin.md v1.3 A10、邮件区域三 Action 对读 api-P-06-mail.md v1.1 MAIL-TPL-CURRENT/SAVE/RESET，【R24 追加】sendTestMail 对读同册 v1.1 MAIL-TEST（邮件区域共四 Action）；【R25】三项 Action 对读 api-P-06-mail.md v1.2 MAIL-SET-CURRENT / MAIL-SET-SAVE / MAIL-SET-CLEAR（邮件区域共七 Action），首页读 api-D-01-admin.md v1.4 A10 |
-| M3 | 字典 Key 均在 enum-pool.md 有定义 | ✅ EP-IDENT-01/02/03、EP-CONFIG-07；【R20】EP-AUDIT-01/02、EP-IDENT-06；【R21】EP-ANN-01/02（enum-pool.md §3.8）、EP-AUDIT-01 扩值（§3.7）；【R23】EP-AUDIT-01 扩至 28 值、EP-IDENT-10（enum-pool.md v1.4）；【R24】EP-IDENT-12（v1.5 §3.1）、EP-MAIL-01（v1.5 §3.9）、EP-AUDIT-01 扩至 30 值、【R24 追加】再扩至 **31** 值（mail_test_sent，v1.6 §3.7）；【R25】EP-IDENT-04（v1.7 §3.1，复用）、EP-MAIL-02 / EP-MAIL-03（v1.7 §3.9）、EP-AUDIT-01 再扩至 **33** 值（v1.7 §3.7） |
-| M4 | 占位符残留 | ✅ 无（`{{…}}` 是 i18n 插值占位；v3.0 同——`{{count}}`、`{{missing}}`、`{{name}}`、`{{time}}` 等都是插值占位） |
-| M5 | 变更记录含本次更新行 | ✅ §9 v1.3 行；v1.4 行（【R21-W3】）；v2.0 行（【R24】）；v3.0 行（【R25】） |
+| M1 | 九章节结构完整（🔒 1/2/3/7/8/9 章全存在；4/5 章实设；6 章裁剪标注） | ✅ v1.1 新增 4.6 节；v1.2 新增 4.7 节；v1.3 新增 4.8 节；v2.0 新增 4.0/4.9/4.10/4.11 节；v3.0 新增 5.4 / 8.14 节并改写 4.0 / 4.9 / 4.10；v4.0 新增 5.5 / 8.14.1 节，其余章节编号未变 |
+| M2 | 每个 Action 有接口编码对应且 API 编码在对应 API 文档中存在 | ✅ v1.0 十三项 Action 对读 A1~A6/S1/S2/GAL-UNPUBLISH/LOGOUT；【R20】新增三项对读 TOTP-STATUS、A7、AUDIT-LIST；【R21】新增四项对读 api-P-05-announcement.md v1.0 的 ANN-DETAIL/ANN-PUBLISH/ANN-UPDATE/ANN-WITHDRAW；【R23】issuePasswordResetLink 对读 api-D-01-admin.md v1.2 A8；【R24】总览对读 api-D-01-admin.md v1.3 A10、邮件区域三 Action 对读 api-P-06-mail.md v1.1 MAIL-TPL-CURRENT/SAVE/RESET，【R24 追加】sendTestMail 对读同册 v1.1 MAIL-TEST（邮件区域共四 Action）；【R25】三项 Action 对读 api-P-06-mail.md v1.2 MAIL-SET-CURRENT / MAIL-SET-SAVE / MAIL-SET-CLEAR（邮件区域共七 Action），首页读 api-D-01-admin.md v1.4 A10；【R26】三项 Action 对读 api-P-08-branding.md v1.0 BRANDING-CURRENT / BRANDING-SAVE / BRANDING-CLEAR（本册 Action 共 **28** 项） |
+| M3 | 字典 Key 均在 enum-pool.md 有定义 | ✅ EP-IDENT-01/02/03、EP-CONFIG-07；【R20】EP-AUDIT-01/02、EP-IDENT-06；【R21】EP-ANN-01/02（enum-pool.md §3.8）、EP-AUDIT-01 扩值（§3.7）；【R23】EP-AUDIT-01 扩至 28 值、EP-IDENT-10（enum-pool.md v1.4）；【R24】EP-IDENT-12（v1.5 §3.1）、EP-MAIL-01（v1.5 §3.9）、EP-AUDIT-01 扩至 30 值、【R24 追加】再扩至 **31** 值（mail_test_sent，v1.6 §3.7）；【R25】EP-IDENT-04（v1.7 §3.1，复用）、EP-MAIL-02 / EP-MAIL-03（v1.7 §3.9）、EP-AUDIT-01 再扩至 **33** 值（v1.7 §3.7）；【R26】EP-BRAND-01 / EP-BRAND-02（v1.8 §3.10）、EP-AUDIT-01 再扩至 **35** 值（v1.8 §3.7） |
+| M4 | 占位符残留 | ✅ 无（`{{…}}` 是 i18n 插值占位；v3.0/v4.0 同——`{{count}}`、`{{missing}}`、`{{name}}`、`{{time}}` 等都是插值占位） |
+| M5 | 变更记录含本次更新行 | ✅ §9 v1.3 行；v1.4 行（【R21-W3】）；v2.0 两行（【R24】与【R24 追加】）；v3.0 两行（【R25】与 D190 就地注）；v4.0 行（【R26】） |
 | FX 抽核 | FX-023/FX-034/FX-055/FX-063/FX-123 逐条对照 AdminPage.jsx/ProtectedRoute.jsx 行号（v1.0）；【R20】FX-025、FX-067、§4.4 重置按钮、§4.6 逐条对照 api-D-01-admin.md v1.1、api-D-02-settings.md v1.1、api-P-04-audit.md；【R21】§4.7 校验规则逐条对照 api-P-05-announcement.md §4.4.2（500 字符、http(s)、级别、未来时刻）与 PRD §5.5 一致；【R21-G1 修订】§4.7 按钮可见性两条规则（W-3 用户裁定「发布始终可见」）与时间行按段拼接（W-4）经用户裁定复核，接口语义不变（ANN-UPDATE 对已撤下仍 409）；【R23】§4.8 与 api-D-01-admin.md v1.2 A8 逐条对读（body `{userId}`、400/404 分支、`resetLink`/`expiresIn` 响应、签发不销毁会话不触发 refresh）、邮箱列与 A1 的 `emailMasked`/`email` 子文档语义（S-01 API v1.2 §4.1）一致、审计五新词条与 enum-pool v1.4 §3.7 追加顺序一致；【R25】§5.4 十条 message / field 对读 api-P-06-mail.md v1.2 §4.4.10、§4.9 六卡对读 api-D-01-admin.md v1.4 §4.4.2、§4.10 块二四字段对读 api-P-06-mail.md v1.2 §4.4.9 读取视图 | ✅ 引用行号均经归档会话 Read 核实；【R21】【R23】校验口径经与 API 文档对读核实；【R25】§8.14 的行号经本设计会话 Read 复核 |

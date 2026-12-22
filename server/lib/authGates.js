@@ -64,6 +64,12 @@ const GATE_EXEMPT = [
     // single-use high-entropy token is the whole proof. The request endpoint
     // (with its password proof) keeps its gate.
     ['POST', /^\/auth\/email\/verify$/],
+    // (R26, P-08) The two anonymous brand reads: the gate pages themselves
+    // and the app shell around them show the site brand, so a session that
+    // still owes a step keeps getting these public reads. The brand ADMIN
+    // endpoints (/admin/site-branding/*) stay gated like every admin write.
+    ['GET', /^\/site\/branding\/current$/],
+    ['GET', /^\/site\/branding\/logo$/],
 ];
 
 // The steps have a fixed order, and enrolment comes second: a binding

@@ -30,6 +30,9 @@
  * whose plaintext is discarded immediately) is cached per process in one
  * entry tagged with the app_settings handle, the record's updatedAt and the
  * environment values; SAVE / CLEAR invalidate it after the write succeeds.
+ * On the server-default source the link base is the effective site public
+ * address since R26 (D253): the branding record's address, else the
+ * SITE_PUBLIC_URL → PUBLIC_ORIGIN chain.
  */
 import { createCipheriv, createDecipheriv, hkdfSync, randomBytes } from 'node:crypto';
 import { MAIL_SECURITY_VALUES, isSmtpHost } from './auditLog.js';
@@ -37,9 +40,16 @@ import {
     isValidAddress,
     isValidPublicOrigin,
     normalizeAddress,
-    publicLinkBase,
 } from './resetTokens.js';
 import { TOTP_KEY_ENV, totpKey } from './totpCrypto.js';
+// R26 (D253): the server-default source's link base follows the effective
+// site public address — the branding record wins, the env chain
+// (SITE_PUBLIC_URL → PUBLIC_ORIGIN) second. Same validation functions.
+import {
+    SITE_BRANDING_DOC_ID,
+    sitePublicBaseFromEnv,
+    sitePublicBaseFromRecord,
+} from './siteBranding.js';
 
 export const MAIL_SETTINGS_DOC_ID = 'mail_smtp';
 export const MAIL_ISSUE_VALUES = Object.freeze(['host', 'from', 'link_base', 'password']);
@@ -170,7 +180,7 @@ function parseEnvFrom(raw) {
     return { fromName: '', fromAddress: isValidAddress(address) ? address : '' };
 }
 
-function buildEnvEffective(env = process.env) {
+function buildEnvEffective(env = process.env, sitePublicBase = '') {
     // Same normalization as the save validator (P-06 API §4.4.10 steps 2/5):
     // host trim + lowercase, account trim. Without this an env host in capitals
     // or an account with outer spaces would look "changed" on an untouched save.
@@ -182,7 +192,10 @@ function buildEnvEffective(env = process.env) {
     const user = String(env.SMTP_USER ?? '').trim();
     const hasPassword = Boolean(user && env.SMTP_PASS);
     const { fromName, fromAddress } = parseEnvFrom(env.SMTP_FROM);
-    const linkBase = publicLinkBase(env) ?? '';
+    // R26 (D253): the link base is the effective site public address the
+    // caller resolved (branding record, or SITE_PUBLIC_URL → PUBLIC_ORIGIN —
+    // '' when the chain is empty, which keeps `missing: ['link_base']`).
+    const linkBase = sitePublicBase;
     const configured = Boolean(host) && Boolean(fromAddress) && Boolean(linkBase);
     const missing = configured ? [] : [
         !host && 'host',
@@ -252,6 +265,9 @@ function envFingerprint(env = process.env) {
         env.SMTP_PASS ?? '',
         env.SMTP_FROM ?? '',
         env.PUBLIC_ORIGIN ?? '',
+        // R26 (D253): the server-default link base follows the site address
+        // chain, so the new first-position key must flip the cache too.
+        env.SITE_PUBLIC_URL ?? '',
         // A master-key change flips whether a stored envelope is decryptable;
         // include it so the cached probe result cannot go stale.
         env[TOTP_KEY_ENV] ?? '',
@@ -264,18 +280,42 @@ let settingsCache = null;
  * Internal resolution: the effective configuration with the source, statuses,
  * missing list, metadata and (admin source only) the envelope reference.
  * Callers outside P-06 must use getMailSettingsView/getMailStatus.
+ *
+ * On the env source the link base reads the effective site public address
+ * (R26 D253): the branding record's address when one is saved, otherwise the
+ * SITE_PUBLIC_URL → PUBLIC_ORIGIN chain. Its identity joins the cache key so
+ * a branding save/clear is picked up on the next read without a restart.
  */
 export async function resolveEffectiveMailSettings(appSettings = null) {
     const envKey = envFingerprint();
     const record = appSettings ? await appSettings.findOne({ _id: MAIL_SETTINGS_DOC_ID }) : null;
-    const recordKey = record ? `admin:${String(record.updatedAt ?? '')}` : 'env';
+    // The admin branch never reads branding (its own linkBase wins wholesale);
+    // on the env branch the branding record decides the link base. A failing
+    // branding read falls back to the env chain — the mail path must not die
+    // because the brand record could not be read.
+    let brandingRecord = null;
+    if (!record && appSettings) {
+        try {
+            brandingRecord = await appSettings.findOne({ _id: SITE_BRANDING_DOC_ID });
+        } catch {
+            brandingRecord = null;
+        }
+    }
+    const recordKey = record
+        ? `admin:${String(record.updatedAt ?? '')}`
+        : brandingRecord ? `site:${String(brandingRecord.updatedAt ?? '')}` : 'env';
     if (settingsCache
         && settingsCache.appSettings === appSettings
         && settingsCache.recordKey === recordKey
         && settingsCache.envKey === envKey) {
         return settingsCache.view;
     }
-    const view = record ? buildAdminEffective(record) : buildEnvEffective(process.env);
+    const view = record
+        ? buildAdminEffective(record)
+        : buildEnvEffective(
+            process.env,
+            brandingRecord ? sitePublicBaseFromRecord(brandingRecord) : sitePublicBaseFromEnv(process.env),
+        );
     settingsCache = {
         appSettings,
         updatedAt: record ? (record.updatedAt ?? null) : null,

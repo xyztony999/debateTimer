@@ -23,6 +23,7 @@ import TextField from '@mui/material/TextField';
 import Toolbar from '@mui/material/Toolbar';
 import Typography from '@mui/material/Typography';
 import useMediaQuery from '@mui/material/useMediaQuery';
+import { useTheme } from '@mui/material/styles';
 import SettingsIcon from '@mui/icons-material/Settings';
 import BarChartIcon from '@mui/icons-material/BarChart';
 import PublicIcon from '@mui/icons-material/Public';
@@ -42,8 +43,10 @@ import useDebateTimer from './timer/useDebateTimer';
 import useTimerKeyboardShortcuts from './timer/useTimerKeyboardShortcuts';
 import { formatTime } from './timer/engine';
 import { stageDisplayName } from './utils/stageDisplayName';
+import { withAlpha } from './utils/brandColor';
 import { useColorMode } from './context/ColorModeContext';
 import { useAuth } from './context/AuthContext';
+import { useSiteBranding } from './context/SiteBrandingContext';
 import BrandMark from './components/BrandMark';
 import './timer/timer-control.css';
 
@@ -83,6 +86,24 @@ export default function TimerControlPage() {
     const { t, i18n } = useTranslation();
     const { darkMode, toggleDarkMode } = useColorMode();
     const { user, logout } = useAuth();
+    // Site branding (R26): the app-bar brand row follows the anonymous
+    // exit; the default view keeps the built-in mark and title as-is.
+    const { branding, logoSrc } = useSiteBranding();
+    const brandName = branding.name;
+    // 走查修复（R26）：钟面卡、阶段时间线与遥控器布局是普通 CSS（timer-box.css
+    // / timer-control.css），此前硬编码内置主色，自定义品牌下与 AppBar 异色。
+    // 自定义品牌时把生效主色（含深色模式的自动提亮，D256）注入页面根，让这些
+    // 面与页面上 MUI 面同源；ring 的透明度与 hover 档沿用内置兜底里的旧档。
+    // 默认站点不注入——全部走 CSS 兜底值，外观逐字节不变（DA-18）；大屏页
+    // 不挂这些变量，投影色板不动（D260）。
+    const theme = useTheme();
+    const brandCssVars = branding.color
+        ? {
+            '--app-primary': theme.palette.primary.main,
+            '--app-primary-hover': theme.palette.primary.light,
+            '--app-primary-ring': withAlpha(theme.palette.primary.main, darkMode ? 0.25 : 0.22),
+        }
+        : undefined;
     const [menuAnchor, setMenuAnchor] = useState(null);
     const [helpAnchor, setHelpAnchor] = useState(null);
     const [pairOpen, setPairOpen] = useState(false);
@@ -383,16 +404,43 @@ export default function TimerControlPage() {
                 pb: isRemote
                     ? 'env(safe-area-inset-bottom)'
                     : 'calc(96px + env(safe-area-inset-bottom))',
+                ...brandCssVars,
             }}
         >
             <AppBar position="sticky" elevation={2}>
                 <Toolbar sx={{ gap: 1, position: 'relative' }}>
                     <Typography variant="h6" component="h1" sx={{ fontWeight: 700, mr: 'auto' }}>
-                        <BrandMark size={22} style={{ marginRight: 6, verticalAlign: 'middle' }} /> <Box component="span" sx={{ display: { xs: 'none', sm: 'inline' } }}>{t('timer.title')}</Box>
+                        {logoSrc ? (
+                            <Box
+                                component="img"
+                                src={logoSrc}
+                                // Decoration: the accessible name lives in the
+                                // h1 text beside it (PageSpec §5).
+                                alt=""
+                                sx={{
+                                    height: 22,
+                                    width: 'auto',
+                                    maxWidth: 88,
+                                    objectFit: 'contain',
+                                    verticalAlign: 'middle',
+                                    marginRight: '6px',
+                                    display: 'inline-block',
+                                }}
+                            />
+                        ) : (
+                            <BrandMark size={22} style={{ marginRight: 6, verticalAlign: 'middle' }} />
+                        )}
+                        {brandName || !logoSrc ? (
+                            <Box component="span" sx={{ display: { xs: 'none', sm: 'inline' } }}>{brandName ?? t('timer.title')}</Box>
+                        ) : null}
                     </Typography>
 
                     {/* 到站播报槽（v2.5 A1）：绝对定位于视口正中，不参与 flex，
-                        出现/消失零推挤；pointerEvents none 不挡按钮 */}
+                        出现/消失零推挤；pointerEvents none 不挡按钮。
+                        （R26 收尾裁定：本轮工作区曾试修「<900px 不渲染」——窄屏
+                        与右侧动作群的叠压量未复测、且越出品牌轮范围，已还原为
+                        全宽度渲染，与线上行为一致；叠压作为既有布局疑点登记在
+                        timer-console.md 的已知缺口，待专门一轮实测修复。） */}
                     <Box
                         className="st-announce"
                         role="status"

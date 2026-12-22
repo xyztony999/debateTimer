@@ -2,11 +2,11 @@
 
 | 属性 | 值 |
 |------|-----|
-| 版本 | v1.2 |
-| 日期 | 2026-12-21（v1.2 成文于 2026-12-20；2026-12-21 加 §4.4.12 就地注与 D190 确认注记，版本号不变） |
+| 版本 | v1.3 |
+| 日期 | 2026-12-21 |
 | 模块编码 | P-06（平台支撑域；子模块 P-06-01 邮件模板管理、P-06-02 模板渲染与投递、【R25】P-06-03 发信服务配置；文件夹 `P-06-mail`） |
-| 状态 | 已发布（v1.0 与 v1.1【R24 追加需求 D160~D163】，2026-12-20，PR #95）；v1.2【R25】增量已实现（2026-12-21 交付，待发版） |
-| 输入 | P-06-mail PRD v1.1（含 D126 净化选型与哨兵往返、D160~D163 追加）+ AA v1.6 §2.4.6 + FL v1.8 §2.3.3.3 + R24 用户裁定 D114 与设计决策 D120/D121/D160~D163（AA v1.6 更新记录）、D125~D133（P-06 PRD §13 与各 PRD 更新记录）；【R25】P-06 PRD v1.2 §5.9~§9 + AA v1.7 §2.4.6（含 2.4.6.3 P-06-03）+ FL v1.9 §2.3.3.3 + R25 用户裁定 D164~D170 与设计决策 D171~D190（AA v1.7 更新记录、P-06 PRD §13、D-01 PRD v1.4 FR-12、P-04 PRD v1.4 §3.3 #29/#30、S-01 PRD v1.4 §5.12） |
+| 状态 | 已发布（v1.0 与 v1.1【R24 追加需求 D160~D163】，2026-12-20，PR #95）；v1.2【R25】增量已发布（2026-12-21，PR #96）；v1.3【R26】行为注记已实现（2026-12-22 交付，待发版）——发信链接基址兜底链接入生效站点对外地址、渲染品牌字样替换 |
+| 输入 | P-06-mail PRD v1.1（含 D126 净化选型与哨兵往返、D160~D163 追加）+ AA v1.6 §2.4.6 + FL v1.8 §2.3.3.3 + R24 用户裁定 D114 与设计决策 D120/D121/D160~D163（AA v1.6 更新记录）、D125~D133（P-06 PRD §13 与各 PRD 更新记录）；【R25】P-06 PRD v1.2 §5.9~§9 + AA v1.7 §2.4.6（含 2.4.6.3 P-06-03）+ FL v1.9 §2.3.3.3 + R25 用户裁定 D164~D170 与设计决策 D171~D190（AA v1.7 更新记录、P-06 PRD §13、D-01 PRD v1.4 FR-12、P-04 PRD v1.4 §3.3 #29/#30、S-01 PRD v1.4 §5.12）；【R26】P-06 PRD v1.3（D238）+ AA v1.8 §2.4.6/§2.4.8（D226/D232）+ P-08 PRD v1.0 §5.4/§5.5/§5.12 与 P-08 API v1.0 §4.1.5/§4.4.8（D232/D253）+ 本轮 D253（§1.3 与 changelog） |
 | 功能类型 | 主数据类（单实例六键管理 + 纯机制渲染；无审批、无导出、无列表筛选；承 PRD 第三部分完备性检查）；【R25】增「配置管理（单例）」——发信服务配置为本模块第二个聚合根，同样无审批、无列表、无版本 |
 | 实现索引（规划落点） | `server/lib/mailTemplates.js`（新：读取/保存/恢复/渲染/派生纯文本/缓存）、`server/lib/mailer.js` 扩展（`sendVerificationMail`/`sendResetMail` 改经渲染取主题与正文；【R24 追加】`sendTestMail(to, lng)` 固定内置三语测试文案）、`server/routes/admin.js` 扩展（四个管理端点，MAIL-TEST 接 mailTest 限流器）、`server/lib/auditLog.js`（白名单扩两事件与四校验器；【追加】+1 事件、+1 失败类）、新增依赖 `sanitize-html`（`server/package.json`/`bun.lock`，公告保持 0 条）、客户端后台「邮件」区域（交互规格 D4 细化）；【R25】`server/lib/mailSettings.js`（新：读取视图/校验/加密/生效配置解析/两级判定/缓存）、`server/routes/admin.js` 扩展（新增 MAIL-SET-CURRENT / SAVE / CLEAR 三端点；MAIL-TEST 与 MAIL-TPL-CURRENT 改判据）、`server/lib/mailer.js` 扩展（`isMailReady` 改异步并表第二级、新增 `isMailConfigured`、投递取生效配置）、`server/lib/auditLog.js`（白名单再扩两事件与五校验器）、后台「邮件」区域第一块与首页邮件卡（D4 已细化：admin-page PageSpec v3.0 §4.9 / §4.10 / §5.4）；**不新增任何依赖**（加密用 Node 内置 `node:crypto`） |
 
@@ -80,7 +80,9 @@ R23 建成了邮件投递通道，但两类邮件的文案写死在 `server/lib/
 | 【R25】D199 | 可解性探测：解析生效配置时，对后台记录里的密码封套解密一次、明文即弃，结果（可解 / 不可解）进缓存——「发信服务已配置」的判据含「密码封套可解」（PRD §5.9.3 / §5.9.6 的主密钥更换场景）；明文短暂出现的第三处，只在判定模块内部 |
 | 【R25】D200 | 审计接入：`mail_settings_updated`（detail `host` / `port` / `security` / `fromMasked` / `hasPassword`）与 `mail_settings_cleared`（无 detail）入 P-04 白名单，EP-AUDIT-01 31→33；`FIELD_VALIDATORS` 扩五键；均恒 success 类（P-04 API v1.5 D203 为其落点） |
 | 【R25】D201 | 生效配置解析与缓存的进程内契约：`getMailSettingsView(appSettings)` / `getMailStatus(appSettings)` 读进程内缓存；SAVE / CLEAR 写库成功后 `invalidateMailSettingsCache()`；缓存项记录其依据的 `updatedAt`（后台配置）或环境变量键（服务器默认配置）；不新增轮询（单进程部署，PRD §5.9.6） |
-| 【R25】D202 | 邮件链接基址：来源为后台配置时取其 `linkBase`、调用方传入的 `origin` 不参与；来源为服务器默认配置时沿用调用方传入的 `origin`（`publicLinkBase()`，R23 M-4）；管理员签发链接（D-01 A8）的基址规则不变、不读后台配置 |
+| 【R26】D253 | 发信链接基址兜底链（行为注记，无契约变化）：来源为服务器默认配置时 `settings.linkBase` 的取值由 `publicLinkBase(env)`（只读 `PUBLIC_ORIGIN`）改为**生效站点对外地址**（P-08 `resolveSiteBranding()` 的 `settings.publicBaseUrl`——兜底链 `SITE_PUBLIC_URL`（新键）→ `PUBLIC_ORIGIN`（既有键，向后兼容）→ 无）；后台发信记录的 `linkBase` 整份语义不变（来源 admin 时整份取自记录，R25 D174 不动）；`missing` 的 `link_base` 类别判定随兜底链（链上无合法值才算缺）；请求 / 响应 / 路径 / 错误 / 限流零变更（§4.1.8 映射表【R26】注记） |
+| 【R25】D202 | 邮件链接基址：来源为后台配置时取其 `linkBase`、调用方传入的 `origin` 不参与；来源为服务器默认配置时沿用调用方传入的 `origin`（`publicLinkBase()`，R23 M-4）；管理员签发链接（D-01 A8）的基址规则不变、不读后台配置——【R26 修订】本条第三分句自 v1.3 起改述：来源为服务器默认配置时的链接基址改取**生效站点对外地址**（`resolveSiteBranding()` 的 `settings.publicBaseUrl`，兜底链 `SITE_PUBLIC_URL` → `PUBLIC_ORIGIN`；P-08 API v1.0 §4.1.5，D232/D253）；后台配置整份优先与签发链接规则两分句不变 |
+| 【R26】DA-24 | 渲染的品牌字样替换（D238，P-06 PRD v1.3 §5.5 第 4½ 步）：`renderMailMessage` 在哨兵替换与净化之后、链接替换之前，对**默认模板与内置测试文案**的品牌字样以生效站点名称填充（正文替换值先 HTML 转义、主题纯文本直接替换；未配置时维持内置品牌「Debate Match Timer」）；已保存的自定义模板不做品牌替换（按存入文本原样渲染）；派生纯文本的表头跳过逻辑（`server/lib/mailTemplates.js:293` 的字面量比对）改为比对生效站点名称；名称取自 `resolveSiteBranding()`（P-08 API v1.0 §4.4.8，进程内缓存） |
 
 ### 1.4 领域对象总览
 
@@ -255,12 +257,16 @@ R23 建成了邮件投递通道，但两类邮件的文案写死在 `server/lib/
 ```js
 // server/lib/mailTemplates.js（规划）
 function renderMailMessage(type, language, link) → { subject, html, text }
-// 步骤（DA-4~DA-7）：
+// 步骤（DA-4~DA-7；【R26】增第 4½ 步 DA-24）：
 // 1. 取模板：缓存 → 单例文档 templates[key]；无记录用默认（language 非法回退 'en'，沿 EP-I18N-01 既有回退）
 // 2. 哨兵替换：html 中每个 '{{link}}' → SENTINEL_LINK
 // 3. 再净化：§4.1.6 白名单
-// 4. 链接替换：SENTINEL_LINK → 真实 link（出现几次替换几次；link 由 S-01 以 PUBLIC_ORIGIN 生成）
+// 4. 链接替换：SENTINEL_LINK → 真实 link（出现几次替换几次；link 由 S-01 以生效链接基址生成——见 §4.1.8 D253 注记）
+// 4½.【R26】品牌字样替换（DA-24，仅默认模板与内置测试文案）：品牌字样 → 生效站点名称
+//    （resolveSiteBranding().settings.siteName；正文替换值先 HTML 转义——替换发生在净化之后不构成注入面；
+//      主题为纯文本邮件头直接替换；未配置时维持内置品牌「Debate Match Timer」；自定义模板不做品牌替换）
 // 5. 派生纯文本：去标签保留文字、链接元素转「引导语 + 原始 URL」行、压缩空行
+//    （表头跳过：跳过「只是品牌名的段落」——比对生效站点名称，未配置时比对内置品牌；原字面量比对参数化，D238）
 // 6. 任一步失败 → 用默认模板重走 1~5（DA-6）；默认模板渲染失败理论不可达（代码内置并经代码阶段校验），发生时抛错交 S-01 按其投递语义处理
 // 令牌约束：link 由调用方组装（token 只在服务端进入 link），模板存储与审计不出现令牌（R23 既有约束不变）
 ```
@@ -395,7 +401,7 @@ export async function isMailReady(appSettings = null)         // 第二级 = isM
 | `user` | `SMTP_USER ?? ''` 去首尾空白 | |
 | 密码 | `SMTP_PASS`——不进入视图；`hasPassword` = `SMTP_USER` 与 `SMTP_PASS` 都非空 | 与 `createTransport` 的 auth 条件一致（两者都有才带认证） |
 | `fromName` / `fromAddress` | `SMTP_FROM`：形如「显示名 <地址>」时拆成两项；否则显示名为空、地址为归一化后的 `SMTP_FROM`（不是合法地址则地址为空串 → `missing` 含 `from`） | `server/.env.example:63` 的写法是 `Debate Match Timer <noreply@example.com>` |
-| `linkBase` | `publicLinkBase(env)`（`server/lib/resetTokens.js:112-115`：合法才算、去结尾斜杠），缺失或非法为空串 | R23 M-4 |
+| `linkBase` | 【R26】生效站点对外地址（P-08 `resolveSiteBranding()` 的 `settings.publicBaseUrl`——兜底链 `SITE_PUBLIC_URL` → `PUBLIC_ORIGIN`，两者同一来源校验 `isValidPublicOrigin`、合法才算、去结尾斜杠），链上无合法值为空串 → `missing` 含 `link_base`（D232/D253；未设新键 `SITE_PUBLIC_URL` 的既有部署回落 `PUBLIC_ORIGIN`，行为逐字节不变） | R23 M-4 口径不变；R26 D253 |
 
 - 交叉规则（§4.4.10 第 11 步）比较前对 `previous.settings.host` / `user` 按同一口径规范化（host 去首尾空白并转小写、user 去首尾空白）——服务器默认配置带大写主机或带首尾空白的账号时，管理员原样保存且密码留空不会被误判为「服务器或账号已变更」（Gate 2 第 2 轮复查 W-10 回写，2026-12-21，版本号不变）。
 
@@ -807,6 +813,7 @@ hasPassword: (v) => typeof v === 'boolean',
 
 | 版本 | 日期 | 变更类型 | 变更说明 | 目标节 |
 |------|------|---------|---------|--------|
+| v1.3 | 2026-12-21 | rule_changed | 【R26】（设计稿、未实现；决策 D238/D253，接续自 D242）两处行为注记、契约零变更：① 渲染新增品牌字样替换（§4.1.4 第 4½ 步 DA-24——默认模板与内置测试文案的品牌字样以生效站点名称填充：正文替换值先 HTML 转义、替换在净化之后，主题纯文本直接替换；未配置时维持内置品牌「Debate Match Timer」零行为变化；已保存自定义模板不做品牌替换；派生纯文本表头跳过逻辑由字面量比对参数化为比对生效名称；名称取自 P-08 `resolveSiteBranding()` 进程内缓存）；② 发信链接基址兜底链（§1.3 D202【R26 修订】/D253、§4.1.8 映射表 linkBase 行——来源为服务器默认配置时改取生效站点对外地址：`SITE_PUBLIC_URL` → `PUBLIC_ORIGIN` 兜底链，未设新键的既有部署行为逐字节不变；后台发信记录 `linkBase` 整份语义不变；`missing` 的 `link_base` 判定随链）。接口路径、请求、响应结构、错误 message、限流、领域模型零变更；EP-AUDIT-01 不扩值（品牌审计事件归 P-04 API v1.6 的站点品牌两事件，写入点在 P-08） | §1.3、§4.1.4、§4.1.8 |
 | v1.2 | 2026-12-21 | copy_changed | 【D190 已确认（负责人补充裁定 2026-12-21，就地，版本号不变）】EP-MAIL-02 加密方式确认为两项 `starttls` / `ssl`，不含「不加密」：§1.3 D193 行与 §3.4 枚举定义表的待确认注记改为已确认；取值集合、校验规则与行为零变更（仍为封闭两值，集合外 400 `Unknown encryption method`）。同轮 Gate 1 第 1 轮修订（就地，W-1 / W-7 / I-1）：§3.4 枚举定义表头的池版本引用 v1.6→v1.7；§4.1.8 代码注释补注 `MAIL_USER_VISIBLE` 落点已定（`server/lib/mailSettings.js` 常量）；M5 自检行改记 §6 v1.2 五行（2026-12-20 三行 + 2026-12-21 两条就地注行）；同轮 Gate 2 第 2 轮复查 W-10 回写（就地，版本号不变）：§4.1.8 映射表 host 去首尾空白并转小写、user 去首尾空白，并补交叉规则比较前同口径规范化说明——与实现 `server/lib/mailSettings.js:174-182,442-443` 一致，接口契约与行为零变更 | §1.3、§3.4、§4.1.8、M5 |
 | v1.2 | 2026-12-21 | copy_changed | 【R25 D4 就地注，版本号不变】§4.4.12 按交互规格更正三处数据来源：后台邮件区域的发信服务状态块改读 MAIL-SET-CURRENT 的读取视图（与配置表单共用一次读取，保存 / 清除的响应直接回填两处——admin-page PageSpec v3.0 §4.10，设计决策 D211）；MAIL-TPL-CURRENT 响应里的 `mail` 状态对象契约不变（D197），本轮界面不读；「发送测试邮件」表单的依据随之改为同一读取视图的 `configured`。末条补注：三语文案与字段级提示落位已在 admin-page v3.0 §5.4 细化，测试发送是保存之后的独立动作。接口路径、请求、响应结构、错误 message 零变更 | §4.4.12 |
 | v1.2 | 2026-12-20 | interface_added | 【R25】新增三个三段式管理端点（D191~D196）：MAIL-SET-CURRENT `GET /api/admin/mail-settings/current`（读取视图：来源两值 + 已配置 + 对用户开放 + 未配置原因类别 + `hasPassword` + 非保密字段；密码与封套永不返回）、MAIL-SET-SAVE `POST /api/admin/mail-settings/save`（封闭八键、固定校验次序、密码留空沿用仅当主机与账号都没变、未配置主密钥时拒绝带密码的保存、字段级 400 带 `field`、整份覆盖、内容没变不写事件）、MAIL-SET-CLEAR `POST /api/admin/mail-settings/clear`（幂等、只动发信服务配置）；均 requireAuth + requireAdmin、不入 `GATE_EXEMPT`、不限流 | §4.4.1、§4.4.9~§4.4.11、§3.1~§3.4 |
@@ -836,6 +843,6 @@ hasPassword: (v) => typeof v === 'boolean',
 |---|----|------|
 | M1 | 章节结构完整 | ✅ 1.x、2.x、3.x、4.x、5.x、6.x 齐全；第 2 章与 4.3 裁剪并标注；【R25】v1.2 新增 §4.1.7~§4.1.9 与 §4.4.9~§4.4.12，既有章节号未变 |
 | M2 | 接口路径三段式 | ✅ 七端点：`/api/admin/mail-templates/<current\|save\|reset>`、`/api/admin/mail/test` 与【R25】`/api/admin/mail-settings/<current\|save\|clear>`（api-path-rules.md §2 第 2 条；资源连字符沿 A8 `password-reset` 先例、读操作状态词沿 `current` 先例） |
-| M3 | 枚举引用有定义 | ✅ EP-MAIL-01 入池（enum-pool.md §3.9【R24】）、EP-I18N-01 复用（§3.6）、EP-AUDIT-01 扩值（§3.7；v1.1 追加后 31 值）；【R25】EP-MAIL-02 / EP-MAIL-03 新入池（v1.7 §3.9）、EP-IDENT-04 复用（v1.7 §3.1）、EP-AUDIT-01 扩至 **33** 值（v1.7 §3.7）；无未定义引用 |
+| M3 | 枚举引用有定义 | ✅ EP-MAIL-01 入池（enum-pool.md §3.9【R24】）、EP-I18N-01 复用（§3.6）、EP-AUDIT-01 扩值（§3.7；v1.1 追加后 31 值）；【R25】EP-MAIL-02 / EP-MAIL-03 新入池（v1.7 §3.9）、EP-IDENT-04 复用（v1.7 §3.1）、EP-AUDIT-01 扩至 **33** 值（v1.7 §3.7）；【R26】无新枚举引用（品牌字样替换不引枚举；P-08 的 EP-BRAND-01/02 在 P-08 API v1.0 落池）；无未定义引用 |
 | M4 | 占位符残留 | ✅ 无 |
-| M5 | 变更记录含本次更新行 | ✅ §6 v1.2 五行（2026-12-20 三行 + 2026-12-21 两条就地注行）+ v1.1 两行 + v1.0 initial 行；结构化变更摘要见 changelog.md v1.2 |
+| M5 | 变更记录含本次更新行 | ✅ §6 v1.3 一行（2026-12-21【R26】设计稿）+ v1.2 五行（2026-12-20 三行 + 2026-12-21 两条就地注行）+ v1.1 两行 + v1.0 initial 行；结构化变更摘要见 changelog.md v1.3 |

@@ -5,7 +5,7 @@
 | 版本 | v1.4 |
 | 日期 | 2026-12-21 |
 | 模块编码 | D-01（基础数据域，无子模块） |
-| 状态 | v1.0 为逆向归档（系统已上线，如实反映现有实现）；v1.1【R20】增量已发布（2026-11-24，PR #91）；v1.2【R23】增量已发布（2026-12-19，PR #94；邮件通道待启用）；v1.3【R24】增量已发布（2026-12-20，PR #95）；v1.4【R25】增量已实现（2026-12-21 交付，待发版） |
+| 状态 | v1.0 为逆向归档（系统已上线，如实反映现有实现）；v1.1【R20】增量已发布（2026-11-24，PR #91）；v1.2【R23】增量已发布（2026-12-19，PR #94；邮件通道待启用）；v1.3【R24】增量已发布（2026-12-20，PR #95）；v1.4【R25】增量已发布（2026-12-21，PR #96） |
 | 关联 | S-01 账号与准入（User 聚合根归属域；两步验证重置与【R23】密码重置链接签发的目标能力，签发写入 S-01 的 `passwordReset` 子文档；【R24】邮箱状态列的数据来源）、S-02 赛制模板管理（配置治理对象；【R25】首页赛制模板卡的计数来源）、D-02 系统配置（注册开关存储）、P-01 实时通信通道（治理动作的 SSE 广播）、P-04 审计日志（治理动作的事件接收方；【R24】总览聚合数据源）、P-05 站内公告（【R24】总览聚合数据源）、P-06 邮件发送（【R24】总览聚合数据源；「邮件」区域的模板管理内容规格属 P-06 PRD，本域承载区域呈现；【R25】首页邮件卡另取发信服务配置状态与来源，「邮件」区域第一块发信服务配置的内容规格同样属 P-06 PRD） |
 | 实现索引 | server/routes/admin.js、server/lib/authMiddleware.js、server/lib/authPolicy.js、server/lib/session.js、src/AdminPage.jsx、src/components/ProtectedRoute.jsx、src/services/adminService.js；【R23】规划落点：`server/routes/admin.js` 扩展（签发链接、清单邮箱脱敏）、`server/scripts/reset-password.js` 与 `scripts/lib/resetPasswordAccount.js`（沿 reset-totp.js 先例）；【R25】规划落点：`src/components/admin/AdminLayout.jsx` 改造（去左侧导航与手机抽屉、区域页返回入口）、卡片首页区域组件（`OverviewArea` 改造）、`src/components/admin/navItems.js` 与单测（七项导航数据改为六区域卡片数据）、`server/routes/admin.js` 的聚合接口扩展字段（D3）、依赖后台结构的既有 e2e 按新结构改写不删弱（admin-areas / announcements / registration-toggle / account-admin / admin-deeplink / security / mail-templates / mocks） |
 

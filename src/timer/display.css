@@ -74,6 +74,42 @@
   gap: 0.5rem;
 }
 
+/* Right end of the top strip: action group plus the brand corner. The
+   wrapper changes nothing visually on its own — with no branding the
+   corner is absent and this renders exactly like the old bare .dt-actions. */
+.dt-right {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  min-width: 0;
+}
+
+/* Brand corner (R26 D260): site name + logo at 0.75rem in the muted tone,
+   after the actions at the strip's right end. Decorative (aria-hidden). */
+.dt-brand {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  font-size: 0.75rem;
+  color: var(--dt-muted);
+  min-width: 0;
+}
+
+.dt-brand-logo {
+  height: 16px;
+  width: auto;
+  max-width: 64px;
+  object-fit: contain;
+  display: block;
+}
+
+.dt-brand-name {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  max-width: 16rem;
+}
+
 .dt-icon-btn {
   width: 2.4rem;
   height: 2.4rem;

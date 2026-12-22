@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import Alert from '@mui/material/Alert';
 import Box from '@mui/material/Box';
@@ -12,19 +12,42 @@ import {
     updateRegistrationSetting,
 } from '../../services/adminService';
 import { formatDateTime } from '../../utils/dateTime';
+import { useUnsavedGuard } from './unsavedGuard';
 import AreaHead from './AreaHead';
+import SiteBrandingCard from './SiteBrandingCard';
 
 /**
- * The "Site settings" area (admin-page v2.0 §5.2, moved as it was): the
- * open-registration switch with its provenance line. Site-level settings
- * beyond it will land here later; it loads only D-02 S1.
+ * The "Site settings" area (admin-page v2.0 §5.2 → v4.0: two cards): the
+ * open-registration switch with its provenance line (§5.2, unchanged — a
+ * switch that saves at once), then the site branding form (§5.5, one whole-
+ * record save). The two cards do not depend on each other; only the branding
+ * form joins the area's unsaved-changes guard (FX-098) — the switch saves
+ * immediately and never asks.
  */
 export default function SettingsArea() {
     const { t, i18n } = useTranslation();
+    const guard = useUnsavedGuard();
 
     const [registration, setRegistration] = useState(null);
     const [regBusy, setRegBusy] = useState(false);
     const [error, setError] = useState('');
+
+    // The area-level guard slot (FX-098): the branding card places its own
+    // check in it, the exits (back link, app bar, sign-out) ask first.
+    const brandingGuardRef = useRef(null);
+    useEffect(() => {
+        if (!guard) {
+            return undefined;
+        }
+        guard.setGuard(async () => {
+            const check = brandingGuardRef.current;
+            if (typeof check === 'function' && !(await check())) {
+                return false;
+            }
+            return true;
+        });
+        return () => guard.setGuard(null);
+    }, [guard]);
 
     const refresh = useCallback(async () => {
         const result = await getRegistrationSetting();
@@ -93,6 +116,8 @@ export default function SettingsArea() {
                         : null}
                 </CardContent>
             </Card>
+
+            <SiteBrandingCard guardRef={brandingGuardRef} />
         </Box>
     );
 }

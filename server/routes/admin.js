@@ -32,6 +32,12 @@ import {
     MAIL_SETTINGS_DOC_ID,
     validateMailSettingsInput,
 } from '../lib/mailSettings.js';
+import {
+    getSiteBrandingView,
+    invalidateSiteBrandingCache,
+    SITE_BRANDING_DOC_ID,
+    validateSiteBrandingInput,
+} from '../lib/siteBranding.js';
 import { removeTotp } from '../lib/totpStore.js';
 import {
     buildLinkBase,
@@ -864,6 +870,122 @@ export function createAdminRouter({
             res.json({ success: true, data: await getMailSettingsView(appSettings) });
         } catch (error) {
             sendError(res, error, 'POST /api/admin/mail-settings/clear', { redact: true });
+        }
+    });
+
+    // --- Site branding configuration (R26, module P-08) ----------------------
+    //
+    // Three admin endpoints shaped like the mail-settings trio: read the
+    // effective view, save the whole record (logo as a base64 PNG document
+    // field, never written to any path), clear back to env / built-in. None
+    // is rate limited (DA-7) and none is gate-exempt; they sit behind the
+    // same requireAuth + requireAdmin as the rest of this router.
+
+    router.get('/site-branding/current', async (_req, res) => {
+        try {
+            res.json({ success: true, data: await getSiteBrandingView(appSettings) });
+        } catch (error) {
+            sendError(res, error, 'GET /api/admin/site-branding/current');
+        }
+    });
+
+    // Order is fixed (P-08 API §4.4.3 / DA-3): closed six-key set → name →
+    // color → address → siteMode (closed values, then the static-hosting
+    // constraint) → logoRemove type → logo (decode → PNG magic → IHDR →
+    // caps) → remove/replace cross rule → whole-record write → cache
+    // invalidation → audit (only when the admin record actually changed,
+    // DA-9) → fresh view. Any validation failure answers 400 with an optional
+    // `field` and writes neither storage nor an audit event.
+    router.post('/site-branding/save', async (req, res) => {
+        try {
+            const previousRecord = appSettings
+                ? await appSettings.findOne({ _id: SITE_BRANDING_DOC_ID })
+                : null;
+            const validated = validateSiteBrandingInput(req.body, previousRecord);
+            const updatedAt = Date.now();
+            const updatedBy = req.user?.username ?? null;
+            const set = {
+                siteName: validated.siteName,
+                primaryColor: validated.primaryColor,
+                publicBaseUrl: validated.publicBaseUrl,
+                siteMode: validated.siteMode,
+                updatedAt,
+                updatedBy,
+            };
+            const update = { $set: set };
+            if (validated.logoMode === 'new') {
+                set.logo = {
+                    data: validated.logoParsed.data,
+                    width: validated.logoParsed.width,
+                    height: validated.logoParsed.height,
+                    size: validated.logoParsed.size,
+                    updatedAt,
+                };
+            } else if (validated.logoMode === 'remove' || validated.logoMode === 'none') {
+                update.$unset = { logo: '' };
+            } // 'keep': the stored logo sub-document is left untouched
+
+            await appSettings.updateOne({ _id: SITE_BRANDING_DOC_ID }, update, { upsert: true });
+            invalidateSiteBrandingCache();
+
+            if (validated.changed) {
+                // Summary only — the length of the name, logo presence, the
+                // public color and address, the mode; never the logo bytes or
+                // the name itself (DA-11).
+                await audit.record({
+                    type: 'site_branding_updated',
+                    result: 'success',
+                    ...auditContext(req),
+                    subjectUserId: null,
+                    detail: {
+                        nameLength: validated.siteName.length,
+                        hasLogo: validated.nextHasLogo,
+                        color: validated.primaryColor,
+                        publicBase: validated.publicBaseUrl,
+                        mode: validated.siteMode,
+                    },
+                });
+            }
+
+            res.json({ success: true, data: await getSiteBrandingView(appSettings) });
+        } catch (error) {
+            if (error?.name === 'SiteBrandingInputError') {
+                const payload = { success: false, message: error.message };
+                if (error.field) {
+                    payload.field = error.field;
+                }
+                res.status(error.status || 400).json(payload);
+                return;
+            }
+            sendError(res, error, 'POST /api/admin/site-branding/save');
+        }
+    });
+
+    // Clear is idempotent (DA-10): no admin record still answers 200 with the
+    // env / default view and writes no audit event. Only `_id='site_branding'`
+    // is touched — the mail singletons live in separate documents (INV-5).
+    router.post('/site-branding/clear', async (req, res) => {
+        try {
+            const previousRecord = appSettings
+                ? await appSettings.findOne({ _id: SITE_BRANDING_DOC_ID })
+                : null;
+            const hadAdminRecord = Boolean(previousRecord);
+            if (appSettings) {
+                await appSettings.deleteOne({ _id: SITE_BRANDING_DOC_ID });
+            }
+            invalidateSiteBrandingCache();
+            if (hadAdminRecord) {
+                await audit.record({
+                    type: 'site_branding_cleared',
+                    result: 'success',
+                    ...auditContext(req),
+                    subjectUserId: null,
+                    detail: {},
+                });
+            }
+            res.json({ success: true, data: await getSiteBrandingView(appSettings) });
+        } catch (error) {
+            sendError(res, error, 'POST /api/admin/site-branding/clear');
         }
     });
 

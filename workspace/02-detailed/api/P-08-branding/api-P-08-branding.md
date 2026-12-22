@@ -5,7 +5,7 @@
 | 版本 | v1.0 |
 | 日期 | 2026-12-21 |
 | 模块编码 | P-08（平台支撑域；子模块 P-08-01 品牌配置管理、P-08-02 品牌解析与公开出口；文件夹 `P-08-branding`） |
-| 状态 | 【R26】D3 增量已实现（2026-12-22 交付，待发版） |
+| 状态 | 【R26】D3 增量已发布（2026-12-22，PR #97） |
 | 输入 | P-08 PRD v1.0（含 §5.1 校验、§5.2 Logo、§5.3 两级配置、§5.4 对外地址关系、§5.5 保存与恢复、§5.6 siteMode 字段、§5.7 缓存、§5.8 审计、§5.9 匿名出口、§5.10 注入与降级、§5.12 安全边界、§13 D230~D236/D239~D242）+ AA v1.8 §2.4.8（D224~D226/D228）+ §2.4.7（D227）+ FL v1.10 §2.3.3.4（D229）+ P-07 PRD v1.0（D237）+ P-06 PRD v1.3（D232/D238）；本轮 D3 决策 D243~D255（§1.3 与 §6） |
 | 功能类型 | 主数据类（单实例单例管理 + 纯机制解析 + 匿名只读出口；无审批、无导出、无列表筛选；承 P-08 PRD 第三部分完备性检查） |
 | 实现索引（规划落点） | `server/lib/siteBranding.js`（新：读取视图/保存校验/生效解析/缓存/Logo PNG 头校验，形态沿 `server/lib/mailSettings.js` 先例）、`server/routes/admin.js` 扩展（三个管理端点）、`server/routes/siteBranding.js`（新路由文件：两个匿名公开端点，`server/index.js` 挂载并接限流器）、`server/lib/rateLimits.js` 扩展（品牌公开限流器）、`server/lib/auditLog.js`（白名单扩两事件与五校验器）、`server/.env.example`（三个兜底键 + 两个限流键）、`src/services/brandingService.js`（新：管理面与公开面读取）、`src/theme.js` 消费（运行时主色，D242）、后台「站点设置」区域扩展（D4）、`src/utils/auditView.js` 增 `brand` 分组；**不新增任何前后端依赖**（Logo 校验读文件头，不用图像库；不用 multipart 解析器） |

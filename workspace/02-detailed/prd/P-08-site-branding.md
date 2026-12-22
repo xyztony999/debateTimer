@@ -4,9 +4,9 @@
 |------|-----|
 | 模块编码 | P-08（应用域：平台支撑域；子模块 P-08-01 品牌配置管理、P-08-02 品牌解析与公开出口） |
 | 版本 | v1.0 |
-| 状态 | 【R26】D2 增量已实现（2026-12-22 交付，待发版） |
+| 状态 | 【R26】D2 增量已发布（2026-12-22，PR #97） |
 | 最后更新 | 2026-12-21 |
-| 文档性质 | 新增：P-08 首份 PRD。本轮设计已实现（2026-12-22 交付，待发版） |
+| 文档性质 | 新增：P-08 首份 PRD。本轮设计已发布（2026-12-22，PR #97） |
 | 上游依据 | AA v1.8 §2.4.8（P-08-01/P-08-02，用户裁定 2026-12-21 入口三轮选择题与设计决策 D224~D226、D228，AA v1.8 更新记录）；FL v1.10 §2.3.3.4「站点品牌」菜单（D229）；官网形态开关的功能语义归 P-07（D227，见 P-07 PRD v1.0）；本轮 D2 决策 D230~D236、D239~D242（§13；D237 在 P-07 PRD、D238 在 P-06 PRD） |
 | 机制依赖 | app_settings 单文档模式（D-02，`server/scripts/backup.js:38` 集合名单已含）；两级配置解析与进程内缓存先例（`server/lib/mailSettings.js:268-291`，R25）；来源校验口径 `isValidPublicOrigin` / `publicLinkBase`（`server/lib/resetTokens.js:105-124`，R23 M-4）；审计写入器（P-04，`server/lib/auditLog.js`，白名单现 33 事件）；匿名路由限流先例（`server/lib/rateLimits.js:34-55`——display 60/min、gallery 120/min、privacy 60/min，env 可调）；部署形态探测 `STATIC_DIR`（`server/index.js:36`、`:223-225`，`server/lib/staticSite.js`）；内置品牌资产（`src/components/BrandMark.jsx` 内联 SVG、`vite.config.js:29-40` PWA manifest、`index.html:10-25` 标题与图标 meta、`src/theme.js:59-83` 主色令牌） |
 | 规划落点 | `server/lib/siteBranding.js`（新：读取/校验/生效解析/缓存，形态沿 `server/lib/mailSettings.js` 先例）、`server/routes/admin.js` 或独立路由扩展（管理端点，路径推荐 `/api/admin/site-branding/<current\|save\|clear>`，终稿 D3）、公开出口路由（新，路径推荐 `/api/site/branding/<current\|logo>`，终稿 D3）、`server/lib/rateLimits.js` 扩展（品牌公开限流器）、`server/.env.example`（三个新键）、`src/services/`（品牌读取）、`src/theme.js` 消费（运行时主色）、后台「站点设置」区域扩展 `src/components/admin/SettingsArea.jsx`、`src/locales/` 三语词条；**不新增任何前后端依赖**（PNG 校验读文件头，不用图像库） |

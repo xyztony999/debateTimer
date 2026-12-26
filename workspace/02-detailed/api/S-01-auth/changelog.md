@@ -2,15 +2,31 @@
 
 | 属性 | 值 |
 |------|-----|
-| 文档 | [api-S-01-auth.md](api-S-01-auth.md) v1.4 |
-| 对比基线 | v1.3（2026-12-19，R24） |
-| 生成日期 | 2026-12-20（v1.4 行）；2026-12-19（v1.3 行与 v1.2 行）；2026-11-24（v1.1 行） |
-| 变更主题 | v1.4【R25】（已发布（2026-12-21，PR #96））：STATUS `mailReady` 语义改为「邮件功能已对用户开放」（= 发信服务已配置且现行隐私说明已覆盖邮箱；本轮恒 false），三处用户侧邮件入口的 503 判据随之改述；两条邮件通道的投递入口签名与 HTTP 契约零变更、内部改取生效配置（后台配置优先、环境变量兜底）；v1.3【R24】：REGISTER 可选邮箱（占用预检 + 按邮箱限流 + 后台投递）、EMAIL-VERIFY 改令牌单因子（修订 R23 会话因子）、审计 action 扩 register、渲染接入 P-06；v1.2【R23】：忘记密码两接口与邮箱绑定两接口（新增 4 接口）、ME 自见字段、令牌/邮箱子文档、门控放行 +2、限流三组；v1.1【R20】：两步验证（TOTP）、隐私告知与同意、登录后门控、登录类审计事件 |
+| 文档 | [api-S-01-auth.md](api-S-01-auth.md) v1.5 |
+| 对比基线 | v1.4（2026-12-20，R25；2026-12-21 发布） |
+| 生成日期 | 2026-12-26（v1.5 负责人裁定修订行）；2026-12-25（v1.5 行）；2026-12-20（v1.4 行）；2026-12-19（v1.3 行与 v1.2 行）；2026-11-24（v1.1 行） |
+| 变更主题 | v1.5【R27】（设计稿、未实现）：通行密钥登录与两步验证——新增 9 个三段式接口、三处既有响应各增字段、`totp_enroll` 判定修订与门控清单 +6、适用域与来源解析及停用判定、库选型定稿与可注入的适配层、审计五事件与 `login_succeeded` 的 `method`、隐私说明升版本的常量契约与调整清单；v1.4【R25】（已发布（2026-12-21，PR #96））：STATUS `mailReady` 语义改为「邮件功能已对用户开放」（= 发信服务已配置且现行隐私说明已覆盖邮箱；本轮恒 false），三处用户侧邮件入口的 503 判据随之改述；两条邮件通道的投递入口签名与 HTTP 契约零变更、内部改取生效配置（后台配置优先、环境变量兜底）；v1.3【R24】：REGISTER 可选邮箱（占用预检 + 按邮箱限流 + 后台投递）、EMAIL-VERIFY 改令牌单因子（修订 R23 会话因子）、审计 action 扩 register、渲染接入 P-06；v1.2【R23】：忘记密码两接口与邮箱绑定两接口（新增 4 接口）、ME 自见字段、令牌/邮箱子文档、门控放行 +2、限流三组；v1.1【R20】：两步验证（TOTP）、隐私告知与同意、登录后门控、登录类审计事件 |
 
 ## 变更记录（结构化）
 
 | 版本 | 日期 | 变更类型 | 目标节号 | 摘要 |
 |------|------|---------|---------|------|
+| v1.5 | 2026-12-26 | rule_changed | §5.3 | 【主会话真实库核对修订（发版前，就地）】`passkeys.id` 多键唯一索引改为部分唯一索引（`partialFilterExpression: { 'passkeys.id': { $exists: true } }`，照 `email.address` / `emailPending.tokenHash` 先例）：没有 `passkeys` 字段的账号在索引里按 null 建项，不加部分过滤时第二个无通行密钥的账号注册 500 E11000、存量账号上建索引失败；`server/index.js` 同步；查询与约束语义（I20）不变 |
+| v1.5 | 2026-12-26 | rule_changed | §4.1、§4.2、§4.5、M5 | 【Gate 1 第 3 / 4 轮 W-7 / W-8 / W-9 修订（就地，版本号不变）】W-7：I28 与 §4.5 明确审计事件——管理员签发 / 邮件 / 服务器脚本三条路径仍写 `password_reset_completed`，D-01 A3 直接改密由 D-01 写 `password_reset`（detail `{}`）；两者均不逐条写 `passkey_removed`、不补记清除数量，detail 不记凭据标识与公钥；逐章对比说明同步 D330（I-17）。W-8：§4.2 通行密钥凭据状态图补「密码重置成功（D330）→ 已删除（整体清空；口令验证器绑定不动）」状态边，触发角色行补密码重置。W-9：M5 自检的 §6 v1.5 行数改 15 行 |
+| v1.5 | 2026-12-26 | rule_changed | §4.1、§4.2、§4.4「PASSWORD-RESET-COMPLETE」「PASSKEY-REMOVE」、§4.5、§5.1、§5.2 | 【D330 修订（就地，版本号不变；2026-12-26 负责人裁定，修订 D286）】PASSWORD-RESET-COMPLETE 与服务器脚本 `reset-password.js` 重置成功后清空该账号的全部通行密钥（`$unset: { passkeys: '' }`，口令验证器绑定不动、全部会话失效）；管理员签发 / 邮件 / 服务器脚本三条路径与 D-01 A3 直接改密同样适用；审计沿用既有事件（三条路径 `password_reset_completed`、`channel` 不变；D-01 A3 写 `password_reset`），不逐条写 `passkey_removed`、不补记清除数量，detail 不记凭据标识与公钥（沿 `totp_reset` 清空通行密钥的既有口径，P-04 API v1.7 §4.4.5）。新增不变量 I28（2026-12-26 Gate 2 W-6 回写：清除不设共用服务方法，三处各自在同一次原子更新里内联 `$unset: { passkeys: '' }`）；错误码与响应体零变更；PASSKEY-REMOVE 的会话注补明重置密码会清空全部通行密钥 |
+| v1.5 | 2026-12-25 | rule_changed | §1.3、§3.6、§4.4「PASSKEY-LOGIN」 | 【Gate 1 第 1 轮修订（就地，版本号不变；报告 05-reports/gate1-incremental-r27-passkey.md）】表述级更正、wire 契约零变更：`e2e/security.e2e.js` 的 `'2026.12.1'` 字面量由五处更正为七处（W-2）；PASSKEY-LOGIN 第 5 步与 D41 补「耗时口径的一处例外」——账号级限流命中在占位验签之前直接返回 401，可利用的前提是对方已持有该账号的有效凭据标识，不泄露账号是否存在（W-6）；§3.6 占位符说明对齐 S-01 PRD v1.6（运行时名 `{{PRIVACY_EFFECTIVE_DATE}}`，源码注释里的 `{{EFFECTIVE_DATE}}` 标为过时写法） |
+| v1.5 | 2026-12-25 | interface_added | §3.3、§4.4 | 【R27】（设计稿、未实现）新增 9 个三段式接口 `/api/auth/passkey/*`：免密登录 `request-login` → `login`，两步验证页 `request-verify` → `verify`（凭票据，与 `/totp/verify`、`/totp/recover` 并列），管理 `list`、`setup` → `confirm`、`rename`、`remove`（D34，全局 D304）。匿名验签成功之前不建会话；成功后走与口令登录相同的 `signIn`——同一会话签发与同一条登录记录；功能停用时九个接口 503 |
+| v1.5 | 2026-12-25 | interface_changed | §4.4 | 【R27】STATUS 增 `passkeyReady`（只表达功能是否可用，不含任何账号信息）；LOGIN 需要二次验证时增 `passkeyCount`；TOTP-STATUS 增 `passkeyReady` 与 `passkeyCount`（D36，全局 D306）。只增字段；`pending` 形状不变 |
+| v1.5 | 2026-12-25 | rule_changed | §3.3、§3.5、§4.4 | 【R27】`totp_enroll` 标识不变、判定改为「管理员既无口令验证器也无通行密钥、且至少一种方式可用」；门控放行清单 +6——四个匿名端点入 (b) 组，`passkey/setup`、`passkey/confirm` 入 AFTER_CONSENT（依据：强制绑定页的第二条路，只在不再欠 `privacy_consent` 时放行，保证每把通行密钥都在确认现行说明之后登记）；`list` / `rename` / `remove` 受门控；`pendingGates` 改可异步（D35，全局 D305） |
+| v1.5 | 2026-12-25 | rule_added | §1.3、§3.2、§3.4 | 【R27】适用域与来源：覆盖键 `PASSKEY_RP_ID` / `PASSKEY_ORIGIN` 成对合法时优先，否则由 P-08 `resolveSiteBranding` 解析出的 `settings.publicBaseUrl` 派生（适用域 = 主机名、来源 = 该地址；不能是 IP 地址，须 `https` 或 `http://localhost`）；本地开发两键指向 localhost；停用三项（地址拿不到 / 派生不合法 / 隐私说明版本或生效日期仍是占位符）与启动告警（沿 `TOTP_SECRET_KEY` 的做法）（D37 / D38，全局 D307 / D308）；`server/.env.example` 要新增的六个键写进配置项表 |
+| v1.5 | 2026-12-25 | rule_added | §4.1 | 【R27】库选型定稿 `@passwordless-id/webauthn` 2.5.0——按标签复核的四处事实：库没有出题函数（参数自建）、自带挑战只有 18 字节（改用自产的 32 字节）、登记时不查算法（适配层限定 ES256 / RS256）、计数器规则由适配层自判、不依赖报错文本；调用集中在可注入的 `createWebAuthn({ rpId, origin, client })`；挑战存储镜像预登录凭据；不泄露账号是否存在（占位验签、统一 401）（D39~D41，全局 D309~D311） |
+| v1.5 | 2026-12-25 | rule_added | §3.2、§3.4、§4.4 | 【R27】限流：四个匿名端点共用按 IP 60 次 / 15 分钟（`AUTH_PASSKEY_RATE_*`，挂处理器前，429 / 503 / 400 同样计数）；验证失败按账号 5 次 / 15 分钟（`PASSKEY_ATTEMPT_RATE_*`，独立于两步验证的计数）（D42，全局 D312；P-02 API v1.2 L7 / L8） |
+| v1.5 | 2026-12-25 | event_added / rule_changed | §3.4、§4.5 | 【R27】审计：`passkey_login_succeeded`（`path`）、`passkey_login_failed`（`reason`）、`passkey_added` / `passkey_removed`（`remaining`）、`passkey_renamed`（`nameLength`）；`login_succeeded` 增 `method`（口令 / 通行密钥），R27 之前的存量事件没有这个键、读出时按口令登录解读（D43，全局 D313；P-04 API v1.7，enum-pool.md v1.9 EP-AUDIT-01 扩至 40） |
+| v1.5 | 2026-12-25 | field_added | §4.1、§5.2、§5.3 | 【R27】users 新增可选数组 `passkeys`（id、publicKey、algorithm、counter、name、addedAt、lastUsedAt）与多键唯一索引 `{ 'passkeys.id': 1 }`；验签通过后计数器条件更新（D44，全局 D316） |
+| v1.5 | 2026-12-25 | enum_added | §3.4 | 【R27】EP-IDENT-13（loginMethod）、EP-IDENT-14（passkeyLoginPath）、EP-AUDIT-04（passkeyFailureReason）、EP-PROTECT-06（通行密钥参数与配置）入池 enum-pool.md v1.9；EP-PROTECT-05 增 `passkeyAnonymous`、`passkeyAttempt` 两行 |
+| v1.5 | 2026-12-25 | state_added | §4.2、§4.3 | 【R27】通行密钥凭据状态（无 → 已登记 → 改名 / 最近使用时间更新 → 已删除）；登录流程的两处通行密钥入口；「通行密钥登记」「免密登录 / 两步验证页通行密钥」两个子流程 |
+| v1.5 | 2026-12-25 | rule_added | §3.6 | 【R27】隐私说明升版本的常量契约：`PRIVACY_NOTICE_VERSION` 预期 `2026.12.1`（按实际发版月份），`PRIVACY_EFFECTIVE_DATE` 发版前为运行时占位符 `{{PRIVACY_EFFECTIVE_DATE}}`；引用版本号的既有测试与模拟数据的调整清单（必改 4 处、应改 1 处、注释 2 处，其余不改——判断来自读代码，未运行）；设计阶段不改 `server/lib/privacyNotices.js`（D45，全局 D315） |
+| v1.5 | 2026-12-25 | rule_changed | §4.1、§5.1 | 【R27】`removeTotp` 改名并扩展为 `resetTwoFactor`（移除口令验证器、清空通行密钥、销毁该账号全部会话）；D-01 A1 增 `passkeyCount`、A7 前置条件放宽、A10 `selfTotp.passkeyCount` 见 D-01 API v1.5（全局 D314） |
 | v1.4 | 2026-12-20 | rule_changed | §1.3、§3.4、§4.4「STATUS」 | 【R25】STATUS `mailReady` 的语义修订（D33，全局 D205 的模块落点；修订 R23 D110 / D96 的判据表述）：自 v1.4 起表示「邮件功能已对用户开放」= 发信服务已配置（P-06 第一级：后台保存的配置优先、服务器环境变量兜底）**且**现行隐私说明已覆盖邮箱。本轮隐私说明不升版（仍为 2026.11.1），字段恒为 false——用户侧邮件界面继续隐藏，与现网一致。响应结构不变（一个布尔字段）、消费方不变、门控放行不变；`mailReady` 不再表示「发信服务是否已配置」，后者只在后台接口里给 |
 | v1.4 | 2026-12-20 | rule_changed | §4.4「PASSWORD-RESET-REQUEST」「EMAIL-REQUEST-VERIFICATION」「REGISTER」 | 【R25】三处用户侧邮件入口的 503 判据改述为「邮件功能未对用户开放」（`await mailer.isMailReady(appSettings)`），message、code、处理顺序、限流不变；两条邮件通道的投递入口 `sendResetMail` / `sendVerificationMail`（含 REGISTER 后台投递）签名与调用点不变，内部改取生效配置——传输参数与 `from` 取自后台保存的发信服务配置、没有时取环境变量，链接基址在来源为后台配置时取其配置值（不认请求 Host 头的规则不变，P-06 D202） |
 | v1.3 | 2026-12-19 | interface_changed | §4.4「REGISTER」 | 【R24】请求体增可选 `email`（邮件功能启用后接受）：带邮箱时地址校验（`EMAIL_FORMAT`）→ 占用预检仅查已验证地址（409 `EMAIL_TAKEN`，message `This email is already in use`；泄露面登记 S-01 PRD v1.3 §13 G-6）→ 建号随写 `emailPending`（来源 register）→ 响应后后台投递验证邮件（不回滚注册）；**不填邮箱时请求与响应和 v1.2 逐字节一致**；限流加 per-邮箱键 `registerEmail`（EP-PROTECT-05 扩行，无论占用与否都计数） |
@@ -48,6 +64,29 @@
 | v1.0 | 2026-11-11 | initial | §4.4 | 接口清单初始登记：7 个接口（STATUS、REGISTER、LOGIN、LOGOUT、ME、REG-GET、REG-PUT） |
 | v1.0 | 2026-11-11 | initial | §4.1 | 账号、会话、注册开关的领域模型与不变量 I1–I6 |
 | v1.0 | 2026-11-11 | initial | §3.4 | 公共规范：3 组枚举、错误码语义表 |
+
+## 逐章对比说明（相对 v1.4）
+
+| 章节 | v1.4 | v1.5 | 变化性质 |
+|------|------|------|---------|
+| 文档头 | 版本 v1.4；上游依据至 R25 | 版本 v1.5；文档性质、状态加 v1.5【R27】设计稿；管理模式补「适用域取 P-08、WebAuthn 校验经可注入的适配层」；上游依据补 S-01 PRD v1.6 §5.15~§5.17 等与 D3 决策 D304~D316；新增【R27】规划落点行（四个新库文件、新路由文件与各处扩展） | 补充 |
+| §1.1 | 至 R25 邮件就绪语义 | 追加【R27】一条：通行密钥登录、管理、判定修订、停用与隐私说明升版本 | 补充 |
+| §1.2 | R25 边界 | 做什么补九个接口、解析与停用判定、常量契约；不做什么补无密码账号等六项、协议实现、P-08、D4；边界注记补三段式与 base64url 编码约定 | 补充 |
+| §1.3 | D1–D33 | 追加 D34~D45（全局 D304~D313、D315、D316 的模块落点）；2026-12-25 就地注：D41 的依据列补「耗时口径的一处例外」（Gate 1 W-6） | 新增 |
+| §1.4 | 至密码重置令牌 | 追加通行密钥凭据、通行密钥挑战、适用域与来源三个对象；子流程补两项 | 补充 |
+| §1.5 | 至 R23 D-01 签发 | P-02 行补两个限流器；新增 P-08、WebAuthn 库、D-01（通行密钥事实与重置）三行 | 补充 |
+| §3.1 | 挂载与包络 | 补通行密钥路由文件的挂载方式与 base64url 编码约定 | 补充 |
+| §3.2 | 至 PUBLIC_ORIGIN | 增六行：库、两个覆盖键、两组限流 env、P-02 组件、P-08 解析 | 新增 |
+| §3.3 | 权限矩阵 16 列 | 追加 4 列通行密钥接口；新增【R27】鉴权与门控逐接口一段 | 扩展 |
+| §3.4 | 错误码至 R24 | 错误码增加【R27】16 行；枚举表增 3 行（另 1 行注明不入池）；配置项表增 6 行；新增校验规则与本地开发七条 | 扩展 |
+| §3.5 | 放行清单 +2 条、`totp_enroll` 旧判定 | 判定行修订；清单 +6；补可异步说明与调用点 | 修订 |
+| §3.6 | 无 | 新节：两个常量的改法、调整清单（必改 4 处、应改 1 处、注释 2 处、其余不改）、发版步骤；2026-12-25 就地注：应改一行的 `'2026.12.1'` 字面量由五处更正为七处，两个常量的说明对齐 S-01 PRD v1.6（占位符统一为运行时名 `{{PRIVACY_EFFECTIVE_DATE}}`）——Gate 1 W-2 与 I-2 | 新节 |
+| §4.1 | 至 passwordReset、I19 | users 增 `passkeys` 行与元素表；挑战过程数据；不变量 I20~I28（D330 增 I28）；领域服务 +5 行（四新库 + totpStore 扩展；2026-12-26 W-6 回写：不设共用 `clearPasskeys` 方法）与适配模块规格；业务常量 +8 行 | 扩展 |
+| §4.2 / §4.3 | 至邮箱绑定状态与四个子流程 | 新增两处入口的登录流程与凭据状态；子流程 +2 行；2026-12-26 负责人裁定修订 D330：§4.2 重置令牌状态与通行密钥凭据状态补「密码重置清空通行密钥」注与状态边 | 新增 |
+| §4.4 | 19 个接口 | 28 个接口；新增「既有接口契约变化摘要」；STATUS、LOGIN、TOTP-STATUS、PRIVACY-NOTICE 各补 R27 注；九个接口详情；2026-12-25 就地注：PASSKEY-LOGIN 第 5 步补「耗时口径的一处例外」（Gate 1 W-6）；2026-12-26 负责人裁定修订：PASSWORD-RESET-COMPLETE 第 2~5 步清空通行密钥、PASSKEY-REMOVE 会话注补明、错误码表注（D330） | 扩展 |
+| §4.5 | 至 R24 写入点 | 追加【R27】写入点、失败事件、备份与清理三条；2026-12-26 负责人裁定修订：追加 D330 口令重置清空通行密钥的审计写法一条（三条路径 `password_reset_completed`、D-01 A3 写 `password_reset`） | 补充 |
+| §5.1 / §5.2 / §5.3 | 至 R25 | §5.1 `removeTotp` 行改述、`pendingGates` 行补注并 +2 行，另增「口令重置清空通行密钥（三处内联 `$unset`，无共用方法）」一行（D330）；§5.2 +10 行（原 +8 行 + D330 两行：PASSWORD-RESET-COMPLETE 条件更新补 `passkeys` 与 reset-password 脚本行）；§5.3 +1 个多键部分唯一索引（发版前主会话真实库核对修订加 `partialFilterExpression`） | 扩展 |
+| §6 | v1.4 两行 | v1.5 十六行（十二行增量 + 一行 Gate 1 第 1 轮就地修订 + 一行负责人裁定 D330 修订 + 一行 Gate 1 第 3 / 4 轮 W-7 / W-8 / W-9 修订 + 一行主会话真实库核对修订）+ M 自检更新 | 扩展 |
 
 ## 逐章对比说明（相对 v1.3）
 
@@ -136,11 +175,13 @@
 
 | 对方模块 | 衔接内容 | 对方文档 |
 |---------|---------|---------|
-| D-01 权限与用户治理 | 管理员重置他人两步验证（A7），复用本模块导出的 `removeTotp`；【R23】A8 写入本模块的 `passwordReset` 子文档、A9 脚本复用令牌工具与 `destroyUserSessions`；【R24】A1 的 emailStatus/emailPendingMasked 投影读取本模块的 `email`/`emailPending` 子文档（脱敏候选地址进管理面，修订 R23 D99） | D-01 API v1.3 §4.4.2 A1/A10 |
-| P-04 审计日志 | 本模块各写入点调用 `recordAudit`；向其提供 `PRIVACY_NOTICE_VERSION` 供 `consentOf` 使用；【R23】找回与邮箱四写入点，`maskedAddress` 由本模块 `maskEmail` 生成；【R24】`email_bind_*` 两事件 `action` 扩 `register`（EP-IDENT-11 v1.5） | P-04 API v1.3 §4.4.5 |
-| P-02 接口防护 | 隐私说明接口的按 IP 限流；二次验证的按账号尝试限流；【R23】passwordResetRequest（per-IP）、passwordResetEmail（per-邮箱）、emailBind（per-账号）三组限流器；【R24】registerEmail（per-邮箱，挂 REGISTER） | P-02 API（限流登记见 enum-pool v1.5 EP-PROTECT-01/05） |
+| D-01 权限与用户治理 | 管理员重置他人两步验证（A7），复用本模块导出的 `removeTotp`；【R23】A8 写入本模块的 `passwordReset` 子文档、A9 脚本复用令牌工具与 `destroyUserSessions`；【R24】A1 的 emailStatus/emailPendingMasked 投影读取本模块的 `email`/`emailPending` 子文档（脱敏候选地址进管理面，修订 R23 D99）；【R27】A1 与 A10 读取 `passkeys` 的条数（`passkeyCount`），A7 与服务器脚本改调 `resetTwoFactor`（同时清空通行密钥） | D-01 API v1.5 §4.4.2 A1/A7/A10 |
+| P-04 审计日志 | 本模块各写入点调用 `recordAudit`；向其提供 `PRIVACY_NOTICE_VERSION` 供 `consentOf` 使用；【R23】找回与邮箱四写入点，`maskedAddress` 由本模块 `maskEmail` 生成；【R24】`email_bind_*` 两事件 `action` 扩 `register`（EP-IDENT-11 v1.5）；【R27】五个通行密钥写入点、`login_succeeded` 的 `method` 与三个新 detail 键（`path` / `reason` / `remaining`），写入器校验器随之扩展 | P-04 API v1.7 §4.4.2、§4.4.5 |
+| P-02 接口防护 | 隐私说明接口的按 IP 限流；二次验证的按账号尝试限流；【R23】passwordResetRequest（per-IP）、passwordResetEmail（per-邮箱）、emailBind（per-账号）三组限流器；【R24】registerEmail（per-邮箱，挂 REGISTER）；【R27】passkeyAnonymous（per-IP，四个匿名通行密钥端点共用）与 passkeyAttempt（per-账号、只计失败，独立于 L6） | P-02 API v1.2（限流登记见 enum-pool v1.9 EP-PROTECT-05） |
 | P-06 邮件发送 | 【R23】PASSWORD-RESET-REQUEST 与 EMAIL-REQUEST-VERIFICATION 调用投递；SMTP 探测驱动邮件面整体收起；【R24】两处投递的主题与正文改经 `renderMailMessage` 取值（模板机制属 P-06），注册验证邮件共用同一渲染路径；【R25】STATUS 与三处用户侧邮件入口经 `isMailReady(appSettings)` 取第二级判定「邮件功能已对用户开放」（本轮恒 false）；两条邮件通道的投递入口签名与调用点不变，内部取生效配置（后台保存的发信服务配置优先、环境变量兜底） | P-06 API v1.2 §4.1.8、§4.4.12；S-01 API v1.4 §1.5、AA v1.7 §2.4.6 |
 | P-03 离线应用壳 | 登录页是 Lighthouse 预算的实际占用页面，二次验证步骤与隐私说明弹窗须按需加载 | R20 §9.6 |
+| P-08 站点品牌【R27】 | 适用域与来源取 `resolveSiteBranding(appSettings)` 解析出的 `settings.publicBaseUrl` 派生；本模块不读后台品牌记录与环境变量链；P-08 的保存校验不因此收紧 | P-08 API v1.1 §1.5、§4.1.5 |
+| 枚举池 / 通用枚举【R27】 | EP-IDENT-13（登录方式）、EP-IDENT-14（通行密钥登录路径）、EP-AUDIT-04（通行密钥登录失败原因）、EP-PROTECT-06（通行密钥参数与配置）新入池；EP-AUDIT-01 扩至 40、EP-PROTECT-05 增两行 | enum-pool.md v1.9、common-enums.md v1.8 |
 
 ## 变更类型词汇表
 
@@ -157,4 +198,4 @@
 
 ## 版本号规则
 
-次版本（+0.1）随接口契约变化递增；wire 结构出现语义不兼容的变化时升主版本。v1.1 中 REGISTER 新增必填字段对旧客户端不兼容，但旧客户端会收到明确的 400 提示且发布窗口很短，按次版本登记。v1.4 为判据语义修订（响应结构不变、字段取值本轮与现网相同），按次版本登记。
+次版本（+0.1）随接口契约变化递增；wire 结构出现语义不兼容的变化时升主版本。v1.1 中 REGISTER 新增必填字段对旧客户端不兼容，但旧客户端会收到明确的 400 提示且发布窗口很短，按次版本登记。v1.4 为判据语义修订（响应结构不变、字段取值本轮与现网相同），按次版本登记。v1.5 对既有接口只增加字段、不改路径、不动 `pending` 的形状；两处内部契约变化（`pendingGates` 可异步、`removeTotp` 改名）不上 wire——按次版本登记。

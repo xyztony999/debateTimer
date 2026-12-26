@@ -2,15 +2,20 @@
 
 | 属性 | 值 |
 |------|-----|
-| 文档 | [api-D-01-admin.md](api-D-01-admin.md) v1.4 |
-| 对比基线 | v1.3（2026-12-19，R24 后台分区与总览） |
-| 生成日期 | 2026-12-20（v1.4 行；v1.0~v1.3 各行为新建本文件时按主档 §6 补登）；2026-12-21 补登 v1.4 的 I-3 行号引用更正一行 |
-| 变更主题 | v1.4【R25】（已发布（2026-12-21，PR #96））：A10 在既有路径上为后台卡片首页扩展——新增 `templateCount` / `publicTemplateCount`，`mailReady` 布尔由 P-06 的 `mail` 状态对象取代；接口数与鉴权链不变；v1.4 就地注（2026-12-21）：§4.4.1 挂载与鉴权的 admin 路由行号引用更正 `admin.js:39→82`（I-3；接口契约零变更，Gate 1 第 2 轮 W-11 补登）；v1.3【R24】：新增 A10 总览聚合、A1 增 `emailStatus` / `emailPendingMasked`；v1.2【R23】：A8 密码重置链接签发、A9 服务器脚本、A1 增 `emailMasked`；v1.1【R20】：A7 两步验证重置、A4 执行顺序、治理动作写审计 |
+| 文档 | [api-D-01-admin.md](api-D-01-admin.md) v1.5 |
+| 对比基线 | v1.4（2026-12-20，R25 卡片首页；2026-12-21 发布） |
+| 生成日期 | 2026-12-26（v1.5 负责人裁定修订行）；2026-12-25（v1.5 行）；2026-12-20（v1.4 行；v1.0~v1.3 各行为新建本文件时按主档 §6 补登）；2026-12-21 补登 v1.4 的 I-3 行号引用更正一行 |
+| 变更主题 | v1.5【R27】（设计稿、未实现）：通行密钥联动——A1 增 `passkeyCount`、A7 重置的前置条件放宽并同时清空通行密钥、A10 `selfTotp` 增 `passkeyCount`，接口数不变；v1.4【R25】（已发布（2026-12-21，PR #96））：A10 在既有路径上为后台卡片首页扩展——新增 `templateCount` / `publicTemplateCount`，`mailReady` 布尔由 P-06 的 `mail` 状态对象取代；接口数与鉴权链不变；v1.4 就地注（2026-12-21）：§4.4.1 挂载与鉴权的 admin 路由行号引用更正 `admin.js:39→82`（I-3；接口契约零变更，Gate 1 第 2 轮 W-11 补登）；v1.3【R24】：新增 A10 总览聚合、A1 增 `emailStatus` / `emailPendingMasked`；v1.2【R23】：A8 密码重置链接签发、A9 服务器脚本、A1 增 `emailMasked`；v1.1【R20】：A7 两步验证重置、A4 执行顺序、治理动作写审计 |
 
 ## 变更记录（结构化）
 
 | 版本 | 日期 | 变更类型 | 目标节号 | 摘要 |
 |------|------|---------|---------|------|
+| v1.5 | 2026-12-26 | rule_changed | §4.4.2 A3 / A8 / A9、§5.1、§5.2 | 【D330 修订（就地，版本号不变；2026-12-26 负责人裁定，修订 D286）】密码重置成功后清空该账号的全部通行密钥——A3 直接改密（`password` 提供时）与 A9 服务器脚本 `reset-password.js` 在同一次写入里 `$unset: { passkeys: '' }`（口令验证器 `totp` 不动）；A8 签发的链接由持链接者完成重置时由 S-01 清空（PASSWORD-RESET-COMPLETE）。审计沿用既有事件（A3 `password_reset`、A9 `password_reset_completed`），不逐条写 `passkey_removed`、不补记清除数量，detail 不记凭据标识与公钥（沿 A7 `totp_reset` 的既有口径）；接口路径、响应与错误码零变更 |
+| v1.5 | 2026-12-25 | copy_changed | §4.4.2 A1 | 【Gate 1 第 1 轮修订（就地，版本号不变；报告 05-reports/gate1-incremental-r27-passkey.md）】I-14：用户表四态的说明由「通行密钥 n 条」更正为「仅通行密钥」（与界面文案一致，不显示条数；首页摘要仍显示条数）。wire 契约零变更 |
+| v1.5 | 2026-12-25 | interface_changed | §4.4.1、§4.4.2 A1 / A10、§3.4 | 【R27】（设计稿、未实现；全局 D314）A1 `GET /api/admin/users` 响应新增 `passkeyCount`（0–5，账号下通行密钥的条数，读出时派生）；A10 `GET /api/admin/overview/summary` 的 `selfTotp` 由 `{ enabled }` 扩为 `{ enabled, passkeyCount }`——只增字段，路径与端点编码不变。用户表「两步验证」列据此显示四种状态；任何管理接口都不返回他人通行密钥的名称、凭据标识与公钥 |
+| v1.5 | 2026-12-25 | rule_changed | §4.4.2 A7、§4.4.3、§4.5、§5.2 | 【R27】A7 `POST /api/admin/totp/reset` 的前置条件由「目标已开启两步验证」放宽为「口令验证器已开启或通行密钥至少有一条」（两者都没有才 400，message 不变）；执行改调 S-01 导出的 `resetTwoFactor`（原 `removeTotp`——移除口令验证器、整体移除通行密钥、销毁目标全部会话）；审计事件仍是 `totp_reset` |
+| v1.5 | 2026-12-25 | rule_added | §1、§3.2、§4.1 | 【R27】设计决策 DA-17~DA-19（全局 D314 的模块落点）；§1.1 / §1.2 改述通行密钥联动，§1.5、§3.2、§4.1 同步；接口数不变（九个 HTTP 端点），鉴权链、门控、限流不变 |
 | v1.4 | 2026-12-21 | copy_changed | §4.4.1 | 【Gate 1 第 1 轮 I-3 修订（就地，版本号不变）】§4.4.1 末段挂载与鉴权的 `server/routes/admin.js` 行号引用由 `:39` 更正为 `:82`（本轮实读）；接口路径、请求、响应与规则零变更（Gate 1 第 2 轮 W-11 补登；同批 §1.3 DA-1 / §3.3 权限守卫的同类引用按 I-7 一并更正） |
 | v1.4 | 2026-12-20 | interface_changed | §4.4.1、§4.4.2 A10 | 【R25】A10 `GET /api/admin/overview/summary` 响应新增 `templateCount`（`configurations.countDocuments({})`）与 `publicTemplateCount`（`countDocuments({ isPublic: true })`）；`mailReady` 布尔移除，由 `mail` 状态对象 `{configured, source, userVisible, missing}` 取代（经 P-06 `getMailStatus(appSettings)`——第一级：发信服务已配置；来源 EP-IDENT-04；第二级：对用户开放；未配置原因类别 EP-MAIL-03）。路径与端点编码不变；仍只读、不写审计、来源失败整体 500。移除 `mailReady` 属不兼容变化，按次版本登记（唯一消费方是同批发布的后台前端，发布窗口很短；理由同 P-06 API v1.2 §6） |
 | v1.4 | 2026-12-20 | rule_added | §1、§3.4、§4.4.3、§5 | 【R25】设计决策 DA-16（全局 D204 的模块落点）；§1.1 / §1.2 改述「卡片首页 + 区域页」与 A10 的角色；§1.5 增 P-06 上下文行（A10 经 `getMailStatus` 读取、本域不判定）；§3.4 枚举增 EP-IDENT-04（复用）与 EP-MAIL-03；§4.4.3 规则 +1 行；§5.1 消费方由「总览」区域改记卡片首页 `/admin`；§5.2 增 configurations 两次计数与 app_settings（经 P-06）两行；接口数不变（九个 HTTP 端点） |
@@ -23,6 +28,26 @@
 | v1.2 | 2026-12-19 | rule_added / event_added | §1.3、§4.4.3、§4.5 | 【R23】设计决策 DA-11~DA-13；校验规则增「不能对自己签发」「不返回完整邮箱」两行；审计事件增 `password_reset_issued`（A8）与 `password_reset_completed`（A9 脚本） |
 | v1.1 | 2026-11-24 | interface_added / interface_changed / rule_added | §1.3、§4.4.2、§4.5 | R20 增量设计：新增 A7 两步验证重置（三段式 `POST /api/admin/totp/reset`）；A1 响应新增 `totpEnabled`；A2、A3、A6、A7 写审计事件；A4 改为「写 user_deleted → 清洗审计日志 → 写 audit_scrubbed → 销毁会话 → 删模板 → 删账号 → 广播」；设计决策 DA-7~DA-10 |
 | v1.0 | 2026-11-11 | initial | §4.4 | 逆向归档初稿：按 d3 分册模板从现有实现（admin.js 六端点 + 鉴权链 + 代管放行）归纳；章节按主数据类裁剪（第 2 章不适用） |
+
+## 逐章对比说明（相对 v1.4）
+
+| 章节 | v1.4 | v1.5 | 变化性质 |
+|------|------|------|---------|
+| 文档头 | 版本 v1.4；输入引 PRD v1.4 与 AA v1.7 | 版本 v1.5；状态加 v1.5【R27】设计稿；输入补 D-01 PRD v1.5 与 S-01 API v1.5（D314）；实现索引补 R27 规划落点 | 补充 |
+| §1.1 | 至 R25 卡片首页 | 追加【R27】一段：A1 / A7 / A10 三处随通行密钥调整，端点数不变 | 补充 |
+| §1.2 | 九个端点 | 做什么补三处联动；不做什么补「通行密钥归 S-01、本域只读条数」 | 补充 |
+| §1.3 | DA-1~DA-16 | 追加 DA-17~DA-19（`passkeyCount` 投影、A7 前置条件与清除范围、A10 字段） | 新增 |
+| §1.5 | 七个外部上下文 | S-01（两步验证）行补 `resetTwoFactor` 与条数读取 | 修订 |
+| §3.2 | 依赖至 `getMailStatus` | `removeTotp` 行补改名与扩展 | 修订 |
+| §3.4 | 投影至 `emailPendingMasked` | 追加 `passkeyCount` | 补充 |
+| §4.1 | 至 audit_logs | 增「`passkeys` 数组」一行（只读长度、只做整体移除） | 补充 |
+| §4.4.1 | A1 / A7 / A10 三行 | 三行各加【v1.5】注 | 修订 |
+| §4.4.2 | A1、A10、A7 详情 | A1 响应加字段并新增语义注；A10 第 5 项与响应加 `passkeyCount` 并新增用法说明；A7 第 4 步判定、执行与使用场景改述；2026-12-25 就地注：A1 语义注里用户表四态由「通行密钥 n 条」更正为「仅通行密钥」（Gate 1 I-14）；2026-12-26 负责人裁定修订 D330：A3 直接改密同请求清空 `passkeys`（审计仍 `password_reset`）、A8 完成时由 S-01 清空通行密钥、A9 脚本 `$unset passkeys`（审计仍 `password_reset_completed`） | 修订 |
+| §4.4.3 / §4.4.4 | 至 R25 | 规则 +2 行；`removeTotp` 改调 `resetTwoFactor` | 补充 |
+| §4.5 | A7 写 `totp_reset` | 补「同时清空通行密钥，事件不变」 | 补充 |
+| §5.2 | `updateOne($unset totp)` | 同一次 `$unset` 连 `passkeys` 一起移除；D330 增 A3 与 A9 两行（同一次写入 `$unset passkeys`，`totp` 不动） | 修订 |
+| §6 | v1.4 三行 | v1.5 五行（三行增量 + 一行 Gate 1 第 1 轮就地修订 + 一行负责人裁定 D330 修订） | 扩展 |
+| 其余各节 | — | 不变（A2、A4、A5、A6 的路径、请求、响应与规则未动；A1、A3、A7、A8、A9、A10 见上） | 无 |
 
 ## 逐章对比说明（相对 v1.3）
 
@@ -50,6 +75,7 @@
 | S-02 / S-03 | `templateCount` / `publicTemplateCount` 读 `configurations` 集合；公开与否沿 `isPublic` 布尔的广场过滤语义（`server/routes/gallery.js:55`） | S-02 API v1.0、S-03 API v1.1 |
 | P-04 审计日志 | A10 的 `recentAudit` 经 AUDIT-LIST 语义只读（pageSize=5）；发信服务配置两事件经同一通道在审计日志卡可见 | P-04 API v1.5 |
 | 枚举池 / 通用枚举 | EP-IDENT-04（配置来源，复用）与 EP-MAIL-03（未配置原因类别）在 A10 只读展示 | enum-pool.md v1.7、common-enums.md v1.6 |
+| S-01 账号与准入【R27】 | A1 与 A10 读取账号文档里 `passkeys` 的条数（`passkeyCount`，与 S-01 的 TOTP-STATUS、LOGIN 挑战响应同一字段名）；A7 改调 `resetTwoFactor`（同时清空通行密钥）；审计事件仍为 `totp_reset` | S-01 API v1.5 §3.5、§4.4 |
 
 ## 变更类型词汇表
 
@@ -63,4 +89,4 @@
 
 ## 版本号规则
 
-`vMAJOR.MINOR`，接口不兼容变更升 MAJOR。v1.4 移除了 A10 响应里的 `mailReady` 字段，属不兼容变化，按次版本登记——理由见主档 §6 v1.4 行（唯一消费方是同批发布的后台前端、发布窗口很短；与 S-01 API v1.1 对 REGISTER 必填字段、P-06 API v1.2 对 MAIL-TPL-CURRENT 的处理一致）。
+`vMAJOR.MINOR`，接口不兼容变更升 MAJOR。v1.4 移除了 A10 响应里的 `mailReady` 字段，属不兼容变化，按次版本登记——理由见主档 §6 v1.4 行（唯一消费方是同批发布的后台前端、发布窗口很短；与 S-01 API v1.1 对 REGISTER 必填字段、P-06 API v1.2 对 MAIL-TPL-CURRENT 的处理一致）。v1.5 只增加字段、不改路径，内部函数改名不上 wire——按次版本登记。

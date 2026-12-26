@@ -2,10 +2,10 @@
 
 | 属性 | 值 |
 |------|-----|
-| 版本 | v1.8 |
+| 版本 | v1.9 |
 | 状态 | 稳定 |
-| 最后更新 | 2026-12-21 |
-| 生成方式 | v1.0 为逆向归档：以现有代码常量为准逐一核对（系统已上线）。v1.2 起新增前瞻设计的枚举，以【R20】标注；v1.3 起以【R21】标注；v1.4 起以【R23】标注，来源为设计文档与规划落点，代码阶段实现后回填代码行号；v1.7 起以【R25】标注（已发布（2026-12-21，PR #96），代码行号随发版回填）；v1.8 起以【R26】标注（已发布（2026-12-22，PR #97），代码行号随发版回填） |
+| 最后更新 | 2026-12-25 |
+| 生成方式 | v1.0 为逆向归档：以现有代码常量为准逐一核对（系统已上线）。v1.2 起新增前瞻设计的枚举，以【R20】标注；v1.3 起以【R21】标注；v1.4 起以【R23】标注，来源为设计文档与规划落点，代码阶段实现后回填代码行号；v1.7 起以【R25】标注（已发布（2026-12-21，PR #96），代码行号随发版回填）；v1.8 起以【R26】标注（已发布（2026-12-22，PR #97），代码行号随发版回填）；v1.9 起以【R27】标注（设计稿、未实现，代码阶段实现后回填代码行号） |
 
 ## 1. 文档定位
 
@@ -94,7 +94,7 @@
 | 取值 | 含义 | 来源 |
 |------|------|------|
 | `privacy_consent` | 尚未确认当前版本的隐私说明 | S-01 API v1.1 §3.5 |
-| `totp_enroll` | 管理员账号尚未绑定两步验证（且服务已配置主密钥） | 同上 |
+| `totp_enroll` | 管理员账号尚未绑定两步验证（且服务已配置主密钥）；【R27 修订】自 R27 起为「管理员账号既没有开启口令验证器、也没有通行密钥，且两者至少一种可用」——标识不变、只改判定（S-01 API v1.5 §3.5，D306） | 同上 |
 
 - 顺序固定：`privacy_consent` 先于 `totp_enroll`。登录响应与 `/me` 的 `pending` 数组、门控拒绝响应的 `gates` 数组都按这个顺序，每次请求按账号当前状态派生，不落库。
 
@@ -144,6 +144,24 @@
 | `verified` | 已验证（email 子文档存在，存在即已验证） | 同上 |
 
 - 消费：D-01 A1 的 `emailStatus` 字段（读出时由 S-01 的 `email`/`emailPending` 子文档派生，不落库）；管理页「邮箱状态」列（未绑定/待验证/已验证）。语义归属 S-01（子文档语义见 S-01 API v1.3 §4.1），投影消费方 D-01（DA-14，修订 R23 D99——候选地址以脱敏形式 `emailPendingMasked` 同行出现）。
+
+#### EP-IDENT-13 登录方式 `loginMethod`【R27】
+
+| 取值 | 含义 | 来源 |
+|------|------|------|
+| `password` | 口令登录（含「口令 + 动态口令 / 恢复码」与「口令 + 两步验证页的通行密钥」——第一因子都是口令） | S-01 API v1.5 §4.4（LOGIN、TOTP-VERIFY、TOTP-RECOVER、PASSKEY-VERIFY） |
+| `passkey` | 免密通行密钥登录 | 同上（PASSKEY-LOGIN） |
+
+- 消费：审计事件 `login_succeeded` 的 `detail.method`（自 R27 起写入；R27 之前写入的存量事件没有这个键，读出时不补值、界面按口令登录解读——P-04 API v1.7）。写入器校验器在 `server/lib/auditLog.js`（规划）。
+
+#### EP-IDENT-14 通行密钥登录路径 `passkeyLoginPath`【R27】
+
+| 取值 | 含义 | 来源 |
+|------|------|------|
+| `passwordless` | 免密登录——登录页选通行密钥，不输用户名与口令 | S-01 API v1.5 PASSKEY-LOGIN |
+| `second_factor` | 两步验证页——口令通过后用通行密钥代替动态口令 | 同上（PASSKEY-VERIFY） |
+
+- 消费：审计事件 `passkey_login_succeeded` 的 `detail.path`。
 
 ### 3.2 计时引擎（EP-TIMER）
 
@@ -452,6 +470,7 @@
 - 登录二次验证命中后返回 429 并作废当前的预登录凭据；验证成功后计数清零。
 - 内存态：进程重启清零，不跨进程，与既有内存限流一致。
 - 不是账号锁定：只拦二次验证这一步，口令步骤不受影响，窗口滑过即恢复。
+- 【R27】通行密钥验证失败另有一套按账号的计数（EP-PROTECT-05 `passkeyAttempt`），与本项各自独立：两步验证页的三条路里，动态口令与恢复码共用本项计数，通行密钥走自己的计数——一条被拦不影响另一条后备路径。
 
 #### EP-PROTECT-04 两步验证、隐私说明与审计留存的参数【R20】
 
@@ -468,7 +487,7 @@
 | 恢复码 | 10 个，每个 10 字符；字母表 32 字符（去掉 0、O、1、I） | 只在绑定时展示一次明文，服务端存 SHA-256 | S-01 PRD v1.1 §5.5 |
 | 审计留存天数 | 184 天（2026-11-24 用户裁决，由 180 天改定） | `expireAt = at + 184 天`，TTL 索引 P-04 PRD §5.3 |
 | 审计分页上限 | 管理员 100 条 / 页；本人 50 条 / 页 | 超出按上限处理 | P-04 PRD §5.5 |
-| 隐私说明版本 | `2026.11.1` | 当前版本常量；同意记录以此为准 | R20 §7 |
+| 隐私说明版本 | `2026.11.1`（现网）；【R27】预期 `2026.12.1`（按实际发版月份定，发版前由主会话确认） | 当前版本常量；同意记录以此为准。【R27】生效日期在发版前为运行时占位符 `{{PRIVACY_EFFECTIVE_DATE}}`，发版当天填实 | R20 §7；S-01 API v1.5 §3.6 |
 
 #### EP-PROTECT-05 找回与邮箱限流（按键计数）【R23】
 
@@ -479,10 +498,31 @@
 | registerEmail【R24】 | 3 600 000 ms（1 小时） | 5 次 | `AUTH_REGISTER_EMAIL_RATE_WINDOW_MS` / `AUTH_REGISTER_EMAIL_RATE_MAX` | 归一化邮箱地址 | `POST /api/auth/register` 带 `email` 时另计（与既有 per-IP register 键叠加，任一命中即 429）——无论地址是否被占用都计数，防止同一地址被反复发信 | S-01 API v1.3 REGISTER（R24 D144） |
 | mailTest【R24 追加】 | 3 600 000 ms（1 小时） | 5 次 | `MAIL_TEST_RATE_WINDOW_MS` / `MAIL_TEST_RATE_MAX` | 账号 id | `POST /api/admin/mail/test`（发送测试邮件）——每次调用都是一次真实 SMTP 外发，账号键防误触连发与滥用；管理面单管理员常态下账号键比 IP 键稳定 | P-06 API v1.1 §4.4.6（R24 追加 D161） |
 | siteBranding【R26】 | 60 000 ms（1 分钟） | 120 次 | `BRANDING_RATE_WINDOW_MS` / `BRANDING_RATE_MAX` | 来源 IP | `GET /api/site/branding/current` 与 `GET /api/site/branding/logo`（匿名品牌出口，两端点共用同一限流器）——匿名公开面沿 display/gallery/privacy 先例，每个未登录页面加载都要取一次品牌；Logo 单次可达数百 KB 亦属应节流载荷；429 + `Retry-After` | P-08 API v1.0 §3.1/§4.4.1（D246） |
+| passkeyAnonymous【R27】 | 900 000 ms（15 分钟） | 60 次 | `AUTH_PASSKEY_RATE_WINDOW_MS` / `AUTH_PASSKEY_RATE_MAX` | 来源 IP | `POST /api/auth/passkey/request-login`、`/login`、`/request-verify`、`/verify`（四个匿名通行密钥端点共用同一限流器）——挂处理器之前，503 与 400 同样计数；429 + `Retry-After` | S-01 API v1.5 §4.4（D42）；P-02 API v1.2 §4.4.1 L7 |
+| passkeyAttempt【R27】 | 900 000 ms（15 分钟） | 5 次失败 | `PASSKEY_ATTEMPT_RATE_WINDOW_MS` / `PASSKEY_ATTEMPT_RATE_MAX` | 账号 id | `POST /api/auth/passkey/login` 与 `/verify`——通行密钥验证失败的尝试限流；只计失败；凭据解析到账号之后才计；与 EP-PROTECT-03 的计数各自独立 | 同上；P-02 API v1.2 §4.4.1 L8 |
 
 - 与 EP-PROTECT-01（per-IP）、EP-PROTECT-03（per-账号、只计失败）的区别：passwordResetEmail 按**邮箱地址**计请求（防单一地址被邮件轰炸）、emailBind 按账号计请求（发送类，防验证邮件被滥用为骚扰）、registerEmail 按邮箱地址计注册请求（注册路径的发信面）；【R26】siteBranding 按 **IP** 计匿名公开读请求（匿名面无人可归账号，沿 display/gallery/privacy 的 per-IP 先例）。
 - PASSWORD-RESET-COMPLETE、EMAIL-VERIFY（【R24】改单因子后仍不限流——令牌高熵单次）、D-01 A8、A10 与 P-06 三端点（CURRENT/SAVE/RESET）不限流：令牌高熵单次无暴力面；A8/A10/P-06 为管理员治理面（S-01 API §4.4 D24、P-06 API §4.4.1）。【R24 追加】P-06 现为四端点，其中仅 MAIL-TEST 限流（上行 mailTest——每次调用是一次真实 SMTP 外发，D161）。【R25】P-06 现为七端点（新增发信服务配置三端点 MAIL-SET-CURRENT / SAVE / CLEAR），其中仍仅 MAIL-TEST 限流：保存是一次单文档写入加一次对称加密、没有外部副作用，清除是一次单文档删除，读取只走缓存——管理面沿 A1~A8 惯例不限流，本表不新增限流器（P-06 API v1.2 D196）。
 - 内存态，进程重启清零（与既有限流一致）。
+- 【R27】`passkeyAnonymous` 按 **IP** 计匿名请求——一次免密登录占 2 个请求、两步验证页走通行密钥占 4 个，挑战 5 分钟过期后页面还要重新出题，阈值取口令登录限流器的三倍；`passkeyAttempt` 按**账号**只计失败，是 EP-PROTECT-03 那种限流器的第二个实例，两套计数分开。命中时的响应按路径不同：免密登录路径返回与验证失败相同的 401（不返回 429——那会泄露凭据属于某个账号），两步验证页路径返回 429 并作废票据。已登录的五个通行密钥端点（`/api/auth/passkey/list`、`setup`、`confirm`、`rename`、`remove`）不限流。
+
+#### EP-PROTECT-06 通行密钥参数与配置【R27】
+
+| 参数 | 值 | 语义 | 来源 |
+|------|-----|------|------|
+| 挑战长度与有效期 | 32 字节随机（base64url）；300 秒；单次 | 服务端只存 SHA-256 与用途 / 所属账号 / 过期时间；进程内上限 10 000 条，满额淘汰最早到期的一条；第一次取出即作废 | S-01 PRD v1.6 §5.15（D291）；S-01 API v1.5 §4.1 |
+| 每账号上限 | 5 条 | 超出时登记接口 400（`PASSKEY_LIMIT_REACHED`） | 同上 |
+| 名称长度 | 1–64 字符（去首尾空白、不含控制字符） | 不符 400（`PASSKEY_NAME_INVALID`） | 同上 |
+| 公钥算法 | -7（ES256）、-257（RS256） | 出题时允许的算法；其余算法在登记时拒绝 | 同上（适配模块规格） |
+| 验证器要求 | `residentKey: 'required'`、`userVerification: 'required'`、`attestation: 'none'` | 凭据必须可发现、必须做用户验证；不要求证明格式 | 同上 |
+| 签名计数器 | 存储值与本次值不全为 0 时，本次必须大于存储值 | 否则拒绝并审计 `passkey_login_failed`（`reason: 'counter_regression'`）；双方恒为 0 照常接受 | 同上（D294） |
+| 适用域覆盖键 | `PASSKEY_RP_ID` | 小写域名或 `localhost`（不带端口、不能是 IP 地址）；与 `PASSKEY_ORIGIN` 成对生效，否则视同未设 | 同上 §3.4（D307） |
+| 来源覆盖键 | `PASSKEY_ORIGIN` | `https://域名` 或 `http://localhost[:端口]`，不带路径、查询串与片段；主机名须与适用域一致 | 同上 |
+| 本地开发取值 | `PASSKEY_RP_ID=localhost`、`PASSKEY_ORIGIN=http://localhost:3000` | 开发服务器 3000、接口 3001；不设则回落 `SITE_PUBLIC_URL` / `PUBLIC_ORIGIN` | 同上 |
+| 功能停用条件 | 站点对外地址拿不到 / 派生结果不合法 / 隐私说明版本或生效日期仍是占位符 | 任一成立：九个通行密钥接口 503（`PASSKEY_UNAVAILABLE`）、STATUS `passkeyReady:false`、启动告警一条 | 同上（D297 / D308） |
+
+- 两个覆盖键都不设时，适用域与来源由 P-08 `resolveSiteBranding()` 解析出的生效站点对外地址派生（适用域 = 主机名，来源 = 该地址）。
+- 四个限流键与两个覆盖键写进 `server/.env.example` 的文档口径（S-01 API v1.5 §3.4），代码阶段落文件。
 
 ### 3.6 多语言（EP-I18N）
 
@@ -545,22 +585,28 @@
 | `mail_settings_cleared`【R25】 | 清除发信服务配置（P-06 MAIL-SET-CLEAR；没有后台记录时幂等不写） | success |
 | `site_branding_updated`【R26】 | 保存站点品牌配置（P-08 BRANDING-SAVE；内容没有变化的保存不写，比较基准为保存前的后台记录） | success |
 | `site_branding_cleared`【R26】 | 恢复站点品牌默认（P-08 BRANDING-CLEAR；没有后台记录时幂等不写） | success |
+| `passkey_login_succeeded`【R27】 | 通行密钥登录成功（免密登录，或两步验证页代替口令）；先于随后的 `login_succeeded` 写入 | success |
+| `passkey_login_failed`【R27】 | 通行密钥登录失败（凭据能解析到账号时才写：验证失败 / 计数器回退 / 账号已禁用） | failure |
+| `passkey_added`【R27】 | 添加通行密钥（S-01 PASSKEY-CONFIRM） | success |
+| `passkey_removed`【R27】 | 删除通行密钥（S-01 PASSKEY-REMOVE） | success |
+| `passkey_renamed`【R27】 | 通行密钥改名（S-01 PASSKEY-RENAME；同值重放不写） | success |
 
 - 值全小写、下划线分隔，与既有的 `session_taken`、`heartbeat_timeout` 等取值同一风格。
-- 「本人登录记录」返回其中八类（【R23】由五类扩为八类）：`login_succeeded`、`login_failed`、`totp_succeeded`、`totp_failed`、`recovery_code_used`、`password_reset_issued`、`password_reset_completed`、`email_bind_completed`（P-04 PRD §5.5【R23】；`password_reset_email_requested` 与 `email_bind_requested` 为请求类噪声，不进本人视图）。
+- 「本人登录记录」返回其中八类（【R23】由五类扩为八类）：`login_succeeded`、`login_failed`、`totp_succeeded`、`totp_failed`、`recovery_code_used`、`password_reset_issued`、`password_reset_completed`、`email_bind_completed`（P-04 PRD §5.5【R23】；`password_reset_email_requested` 与 `email_bind_requested` 为请求类噪声，不进本人视图）。【R27】扩为十二类：新增 `passkey_login_succeeded`、`passkey_login_failed`（通行密钥登录是本人的登录事实）、`passkey_added`、`passkey_removed`（增删能登录的凭据是账号安全状态的变更）；`passkey_renamed` 属噪声，不进本人视图（P-04 PRD v1.6 §5.5）。
 - 【R21】公告三事件的 `detail` 白名单为 `level`、`hasLink`、`textLength`、`hasOfflineAt`（`announce_withdrawn` 无专属字段），定义见 P-05 API §4.4.8；不记正文与链接值（P-04 PRD §3.2 负面清单原则）。
 - 【R23】找回与邮箱五事件的 `detail` 白名单：`password_reset_issued` → `channel`（EP-IDENT-10，恒 `admin`）；`password_reset_email_requested` → `maskedAddress`；`password_reset_completed` → `channel`（EP-IDENT-10）；`email_bind_requested`/`email_bind_completed` → `action`（EP-IDENT-11）+ `maskedAddress`。只记脱敏地址不记邮箱全文、不记令牌（明文或哈希）——P-04 PRD §3.2/§3.4 负面清单；失败侧不设事件（R23 D98）。
 - 【R24】邮件模板两事件的 `detail` 白名单：`mail_template_updated` → `type`（EP-MAIL-01）+ `language`（EP-I18N-01）+ `subjectLength` + `bodyLength`；`mail_template_reset` → `type` + `language`。不记主题与 HTML 正文全文（负面清单「用户内容」，沿 P-05 D76 概要先例）——P-06 API §4.4.7；`email_bind_*` 的 `action` 扩第三值 `register`（EP-IDENT-11）。
 - 【R24 追加】`mail_test_sent` 的 `detail` 白名单：`maskedAddress`（复用 R23 既有脱敏格式校验器）；不记 reason（投递失败摘要属接口响应与服务端日志，审计只回答「谁在何时向哪个地址测过、成没成」）、不记邮件正文——P-06 API v1.1 §4.4.7。
 - 【R25】发信服务配置两事件的 `detail` 白名单：`mail_settings_updated` → `host`（SMTP 主机）+ `port` + `security`（EP-MAIL-02）+ `fromMasked`（发件地址的脱敏形式，复用 R23 脱敏格式校验器）+ `hasPassword`（布尔）；`mail_settings_cleared` 无专属字段。均恒为 success 类（校验不过的保存不落库也不写事件；清除无记录是幂等重放）；不记密码（明文、密文、封套）、不记登录账号与发件地址全文（P-04 PRD v1.4 §3.4 负面清单）——P-04 API v1.5 §4.4.7。EP-AUDIT-01 现为 **33** 值。
 - 【R26】站点品牌两事件的 `detail` 白名单：`site_branding_updated` → `nameLength`（站点名称 trim 后长度）+ `hasLogo`（布尔）+ `color`（生效主色，严格 `#rrggbb` 小写）+ `publicBase`（生效对外地址 origin，复用对外地址来源校验）+ `mode`（EP-BRAND-02）；`site_branding_cleared` 无专属字段。均恒为 success 类（校验不过的保存不落库也不写事件；恢复默认无记录是幂等重放）；不记 Logo 图片数据（base64 一律不进审计）与站点名称全文（P-04 PRD v1.5 §3.4 负面清单）——P-04 API v1.6 §4.4.7、P-08 API v1.0 §4.4.7。EP-AUDIT-01 现为 **35** 值。
+- 【R27】通行密钥五事件的 `detail` 白名单：`passkey_login_succeeded` → `path`（EP-IDENT-14）；`passkey_login_failed` → `reason`（EP-AUDIT-04）；`passkey_added` / `passkey_removed` → `remaining`（操作后的条数，0–5）；`passkey_renamed` → `nameLength`（非负整数）。不记凭据标识、公钥与名称全文——凭据只能用来登录，泄露面与口令同级；名称是用户自填内容（P-04 PRD v1.6 §3.4 负面清单）——P-04 API v1.7 §4.4.5。同轮 `login_succeeded` 的 detail 白名单由空扩为 `method`（EP-IDENT-13）。EP-AUDIT-01 现为 **40** 值。
 
 #### EP-AUDIT-02 审计结果 `auditResult`
 
 | 取值 | 含义 | 来源 |
 |------|------|------|
 | `success` | 动作成功 | P-04 PRD §7 |
-| `failure` | 尝试失败（`login_failed` 与 `totp_failed` 会取此值；【R24 追加】`mail_test_sent` 亦可取 failure——投递失败是测试的预期输出，`AUDIT_FAILURE_TYPES` 已扩入） | 同上 |
+| `failure` | 尝试失败（`login_failed` 与 `totp_failed` 会取此值；【R24 追加】`mail_test_sent` 亦可取 failure——投递失败是测试的预期输出，`AUDIT_FAILURE_TYPES` 已扩入；【R27】`passkey_login_failed` 亦可取 failure——验证失败 / 计数器回退 / 账号已禁用，`AUDIT_FAILURE_TYPES` 扩入） | 同上 |
 
 #### EP-AUDIT-03 登录失败原因 `loginFailureReason`
 
@@ -570,6 +616,17 @@
 | `account_disabled` | 口令正确但账号已被禁用 | 同上 |
 
 - 消费：`login_failed.detail.reason`。`invalid_credentials` 在审计日志里也不区分「账号不存在」与「口令错误」，因为服务端走的是同一条短路路径。
+
+#### EP-AUDIT-04 通行密钥登录失败原因 `passkeyFailureReason`【R27】
+
+| 取值 | 含义 | 来源 |
+|------|------|------|
+| `verification_failed` | 验签没通过（签名、类型、来源、适用域、用户验证标志任一不符），或断言带回的账号句柄与凭据所属账号不一致 | S-01 API v1.5 §4.4（PASSKEY-LOGIN、PASSKEY-VERIFY） |
+| `counter_regression` | 签名计数器没有严格递增（存储值与本次值不全为 0）——验证器可能被克隆的信号 | 同上 |
+| `account_disabled` | 验签已通过，但账号处于禁用状态 | 同上（PASSKEY-LOGIN；PASSKEY-VERIFY 在票据签发后账号才被禁用的窄窗口） |
+
+- 消费：审计事件 `passkey_login_failed` 的 `detail.reason`。与 EP-AUDIT-03（口令登录失败原因）是两套取值、语义不同构，不复用编号；写入器的 `reason` 校验器按事件类型收窄取值域（P-04 API v1.7 §4.4.2）。
+- 凭据未能解析到账号的尝试不写事件（沿 R23 D98）——所以没有「凭据未知」这一类原因。
 
 ### 3.8 站内公告（EP-ANN）【R21】
 
@@ -667,16 +724,16 @@
 |--------|---------|
 | C-01 比赛计时 | EP-TIMER-01~07 |
 | C-02 大屏同步与远程控制 | EP-SESSION-01~11 |
-| S-01 账号与准入 | EP-IDENT-01~03；【R20】EP-IDENT-05~09、EP-PROTECT-03/04；【R23】EP-IDENT-10/11、EP-AUDIT-01（找回与邮箱事件）、EP-PROTECT-01/05（passwordResetRequest、emailBind）、EP-I18N-01（邮件语言）；【R24】EP-IDENT-11 扩值（register）、EP-PROTECT-05（registerEmail）、EP-MAIL-01（渲染类型参数）、EP-I18N-01（模板语言） |
+| S-01 账号与准入 | EP-IDENT-01~03；【R20】EP-IDENT-05~09、EP-PROTECT-03/04；【R23】EP-IDENT-10/11、EP-AUDIT-01（找回与邮箱事件）、EP-PROTECT-01/05（passwordResetRequest、emailBind）、EP-I18N-01（邮件语言）；【R24】EP-IDENT-11 扩值（register）、EP-PROTECT-05（registerEmail）、EP-MAIL-01（渲染类型参数）、EP-I18N-01（模板语言）；【R27】EP-IDENT-13 / EP-IDENT-14（登录方式与通行密钥登录路径——审计 detail）、EP-AUDIT-01（通行密钥五事件与 `login_succeeded` 的 `method`）、EP-AUDIT-04（通行密钥登录失败原因）、EP-PROTECT-05（passkeyAnonymous、passkeyAttempt）、EP-PROTECT-06（通行密钥参数与配置） |
 | S-02 赛制模板管理 | EP-CONFIG-01~05 |
 | S-03 模板广场 | EP-CONFIG-06~07、EP-IDENT-01（下架鉴权）；【R20】EP-AUDIT-01（发布与下架事件） |
 | S-04 比赛记录与复盘 | EP-TIMER-01/04/06（记录字段复用）、EP-PROTECT-02（载荷配额） |
-| D-01 权限与用户治理 | EP-IDENT-01/03；【R20】EP-AUDIT-01（治理事件）、EP-IDENT-06（两步验证重置渠道）；【R23】EP-IDENT-10（A8 签发渠道、脚本通道）、EP-AUDIT-01（password_reset_issued）；【R24】EP-IDENT-12（A1 邮箱状态投影）、EP-AUDIT-01（邮件模板事件经 A10 只读展示）；【R25】EP-IDENT-04（A10 `mail.source` 只读展示，复用）、EP-MAIL-03（A10 `mail.missing` 只读展示）、EP-AUDIT-01（发信服务配置两事件经 A10 只读展示） |
+| D-01 权限与用户治理 | EP-IDENT-01/03；【R20】EP-AUDIT-01（治理事件）、EP-IDENT-06（两步验证重置渠道）；【R23】EP-IDENT-10（A8 签发渠道、脚本通道）、EP-AUDIT-01（password_reset_issued）；【R24】EP-IDENT-12（A1 邮箱状态投影）、EP-AUDIT-01（邮件模板事件经 A10 只读展示）；【R25】EP-IDENT-04（A10 `mail.source` 只读展示，复用）、EP-MAIL-03（A10 `mail.missing` 只读展示）、EP-AUDIT-01（发信服务配置两事件经 A10 只读展示）；【R27】EP-AUDIT-01（`totp_reset` 事件不变——A7 重置同时清空通行密钥） |
 | D-02 系统配置 | EP-IDENT-02（app_settings）、EP-CONFIG-05；【R20】EP-AUDIT-01（开关变更事件） |
 | P-01 实时通道 | EP-SESSION-02（SSE 帧）、EP-PROTECT-01（display 窗口） |
-| P-02 接口防护 | EP-PROTECT-01/02；【R20】EP-PROTECT-03；【R23】EP-PROTECT-05（限流器登记） |
+| P-02 接口防护 | EP-PROTECT-01/02；【R20】EP-PROTECT-03；【R23】EP-PROTECT-05（限流器登记）；【R27】EP-PROTECT-05（passkeyAnonymous 与 passkeyAttempt 两个限流器） |
 | P-03 离线壳 | 无业务枚举（纯技术，不入池） |
-| P-04 审计日志【R20】 | EP-AUDIT-01~03、EP-PROTECT-04（留存天数与分页上限）；【R23】EP-IDENT-10/11（detail 校验）；【R24】EP-MAIL-01/EP-I18N-01（邮件模板事件 detail 校验）、EP-IDENT-11（扩 register）；【R25】EP-MAIL-02（发信服务配置事件 `detail.security` 校验）；【R26】EP-BRAND-02（站点品牌事件 `detail.mode` 校验） |
+| P-04 审计日志【R20】 | EP-AUDIT-01~03、EP-PROTECT-04（留存天数与分页上限）；【R23】EP-IDENT-10/11（detail 校验）；【R24】EP-MAIL-01/EP-I18N-01（邮件模板事件 detail 校验）、EP-IDENT-11（扩 register）；【R25】EP-MAIL-02（发信服务配置事件 `detail.security` 校验）；【R26】EP-BRAND-02（站点品牌事件 `detail.mode` 校验）；【R27】EP-IDENT-13 / EP-IDENT-14（`login_succeeded.detail.method` 与 `passkey_login_succeeded.detail.path` 校验）、EP-AUDIT-04（`passkey_login_failed.detail.reason` 校验） |
 | P-05 站内公告【R21】 | EP-ANN-01/02、EP-AUDIT-01（公告发布/修改/撤下三事件） |
 | P-06 邮件发送【R24】 | EP-MAIL-01（模板类型）、EP-I18N-01（模板语言）、EP-AUDIT-01（模板保存与恢复默认两事件；【R24 追加】测试发送事件 `mail_test_sent`，result 可为 failure）、EP-PROTECT-05（【追加】mailTest 限流器）；【R25】EP-MAIL-02（加密方式）、EP-MAIL-03（未配置原因类别）、EP-IDENT-04（配置来源，复用）、EP-AUDIT-01（发信服务配置保存与清除两事件）；【R26】EP-AUDIT-01 不扩值（站点品牌两事件写入点在 P-08） |
 | P-07 官网【R26】 | EP-BRAND-02（siteMode 生效值消费——形态判定；取值的存储与校验在 P-08） |
@@ -686,6 +743,7 @@
 
 | 版本 | 日期 | 更新说明 |
 |------|------|---------|
+| v1.9 | 2026-12-25 | 【R27】前瞻设计枚举入池（均标注【R27】，设计稿、未实现）：EP-AUDIT-01 由 35 值扩至 **40** 值（S-01 通行密钥增 `passkey_login_succeeded`、`passkey_login_failed`（可取 failure）、`passkey_added`、`passkey_removed`、`passkey_renamed`——detail 白名单 `path` / `reason` / `remaining` / `nameLength`，不记凭据标识、公钥与名称全文；`login_succeeded` 的 detail 白名单由空扩为 `method`；本人登录记录八类扩为十二类）；新增 EP-IDENT-13（登录方式 `password` / `passkey`——S-01 写入与 P-04 校验两方）、EP-IDENT-14（通行密钥登录路径 `passwordless` / `second_factor`——同两方）、EP-AUDIT-04（通行密钥登录失败原因 `verification_failed` / `counter_regression` / `account_disabled`——同两方）；EP-IDENT-07 的 `totp_enroll` 判定注记修订（标识不变）；EP-PROTECT-05 增 `passkeyAnonymous`（per-IP 60 次 / 15 分钟）与 `passkeyAttempt`（per-账号 5 次失败 / 15 分钟）两行；新增 EP-PROTECT-06（通行密钥参数与配置——挑战、上限、名称、算法、验证器要求、计数器、两个覆盖键、本地开发取值、停用条件）；EP-PROTECT-04 的隐私说明版本行补 R27 预期版本与占位符说明；EP-AUDIT-02 补 `passkey_login_failed` 可取 failure；§5 覆盖对照更新 S-01 / D-01 / P-02 / P-04 四行；§4 本地存储键本轮不变（D4 如需新增客户端键再回填） |
 | v1.8 | 2026-12-21 | 【W-1 就地修订（Gate 意见，版本号不变）】EP-PROTECT-05 表 mailTest【R24 追加】行补回丢失的「来源」列（P-06 API v1.1 §4.4.6，R24 追加 D161），siteBranding【R26】行去掉被并进的多余列——两行恢复各 7 列、与表头一致；取值、窗口、阈值、env 键、键与作用点零变更 |
 | v1.8 | 2026-12-21 | 【R26】前瞻设计枚举入池（均标注【R26】，设计稿、未实现）：EP-AUDIT-01 由 33 值扩至 **35** 值（P-08 站点品牌增 `site_branding_updated`——detail 白名单 `nameLength`/`hasLogo`/`color`/`publicBase`/`mode`、不记 Logo 图片数据与名称全文；`site_branding_cleared`——无专属字段；均恒 success 类）；新增组 §3.10 站点品牌（EP-BRAND）——EP-BRAND-01（配置来源三值 `admin`/`env`/`default`，仅 P-08 单模块消费、不入 common-enums；与 EP-IDENT-04 两值不同构不复用，D247）与 EP-BRAND-02（官网形态开关取值 `site`/`app`，跨 P-08/P-07、入 common-enums v1.7 §3）；EP-PROTECT-05 增 `siteBranding` 行（匿名品牌出口 per-IP 120/min，两端点共用）；EP-MAIL-03 `link_base` 行注记随发信链接基址兜底链改述（`SITE_PUBLIC_URL` → `PUBLIC_ORIGIN`，D253）；§5 覆盖对照更新 P-04/P-06 两行并新增 P-07/P-08 两行；§4 本地存储键零变化 |
 | v1.7 | 2026-12-21 | 【D190 已确认（负责人补充裁定 2026-12-21，就地，版本号不变）】EP-MAIL-02 加密方式取值集合确认为两项 `starttls` / `ssl`，**不含「不加密」**（需求澄清摘要的默认处理项不采纳）；§3.9 EP-MAIL-02 的未决注记改为已确认，取值与消费不变；P-06 PRD v1.2 §13 D190 同步改为已确认，select-pool SP-14 两行标签与 admin-page v3.0 不变 |

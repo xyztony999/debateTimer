@@ -2,10 +2,10 @@
 
 | 属性 | 值 |
 |------|-----|
-| 版本 | v1.9 |
+| 版本 | v2.0 |
 | 状态 | 稳定 |
-| 最后更新 | 2026-12-21 |
-| 上游 | enum-pool.md v1.8（业务枚举）；本册只登记**下拉/选择器类可选项**（id + 三语标签 + 消费组件） |
+| 最后更新 | 2026-12-25 |
+| 上游 | enum-pool.md v1.9（业务枚举）；本册只登记**下拉/选择器类可选项**（id + 三语标签 + 消费组件） |
 
 ## 1. 文档定位
 
@@ -125,8 +125,8 @@
 
 | 维度 | 内容 |
 |------|------|
-| 选项 id | EP-AUDIT-01 的 35 个取值（【R21】增 3 个公告事件；【R23】增 5 个找回与邮箱事件；【R24】增 2 个邮件模板事件；【R24 追加】增 1 个测试发送事件；【R25】增 2 个发信服务配置事件；【R26】增 2 个站点品牌事件），外加「全部」（不传 `type`） |
-| 分组 id 与顺序 | `auth`（认证与两步验证）：`registered`、`login_succeeded`、`login_failed`、`totp_succeeded`、`totp_failed`、`recovery_code_used`、`totp_bound`、`totp_unbound`、`totp_reset`；`privacy`（隐私说明）：`privacy_consented`；`account`（账号治理）：`user_created`、`role_changed`、`status_changed`、`password_reset`、`user_deleted`；`content`（设置与内容）：`registration_setting_changed`、`gallery_published`、`gallery_unpublished`、`template_deleted_by_admin`；`announce`（站内公告）【R21】：`announce_published`、`announce_updated`、`announce_withdrawn`；`recovery`（找回与邮箱）【R23】：`password_reset_issued`、`password_reset_email_requested`、`password_reset_completed`、`email_bind_requested`、`email_bind_completed`；`mail`（邮件）【R24】：`mail_template_updated`、`mail_template_reset`、【R24 追加】`mail_test_sent`、【R25】`mail_settings_updated`、`mail_settings_cleared`；`brand`（站点品牌）【R26】：`site_branding_updated`、`site_branding_cleared`；`audit`（审计）：`audit_scrubbed` |
+| 选项 id | EP-AUDIT-01 的 40 个取值（【R21】增 3 个公告事件；【R23】增 5 个找回与邮箱事件；【R24】增 2 个邮件模板事件；【R24 追加】增 1 个测试发送事件；【R25】增 2 个发信服务配置事件；【R26】增 2 个站点品牌事件；【R27】增 5 个通行密钥事件），外加「全部」（不传 `type`） |
+| 分组 id 与顺序 | `auth`（认证与两步验证）：`registered`、`login_succeeded`、`login_failed`、`totp_succeeded`、`totp_failed`、`recovery_code_used`、`totp_bound`、`totp_unbound`、`totp_reset`、【R27】`passkey_login_succeeded`、`passkey_login_failed`、`passkey_added`、`passkey_removed`、`passkey_renamed`（通行密钥五事件归本组，不另设分组）；`privacy`（隐私说明）：`privacy_consented`；`account`（账号治理）：`user_created`、`role_changed`、`status_changed`、`password_reset`、`user_deleted`；`content`（设置与内容）：`registration_setting_changed`、`gallery_published`、`gallery_unpublished`、`template_deleted_by_admin`；`announce`（站内公告）【R21】：`announce_published`、`announce_updated`、`announce_withdrawn`；`recovery`（找回与邮箱）【R23】：`password_reset_issued`、`password_reset_email_requested`、`password_reset_completed`、`email_bind_requested`、`email_bind_completed`；`mail`（邮件）【R24】：`mail_template_updated`、`mail_template_reset`、【R24 追加】`mail_test_sent`、【R25】`mail_settings_updated`、`mail_settings_cleared`；`brand`（站点品牌）【R26】：`site_branding_updated`、`site_branding_cleared`；`audit`（审计）：`audit_scrubbed` |
 | 文案键 | `audit.event.<取值>`、`audit.eventGroup.<分组 id>`（三语，取值见 admin-page PageSpec v2.0 §4.6——【Gate 1 第 2 轮 I-4】版本引用由 v1.1 更正） |
 | 消费组件 | admin-page PageSpec v2.0 §4.6 审计日志卡的「事件类型」下拉（单选）——【Gate 1 第 3 轮 W-4/I-4】版本引用由 v1.1 更正 |
 
@@ -134,13 +134,14 @@
 - 【R24 回填（2026-12-20）】`mail` 分组与三事件的三语标签（取值与分组已登记如上；admin-page v2.0 §4.8 词条表为准）：`audit.event.mail_template_updated` = 修改邮件模板 / Mail template updated / Modèle de courriel modifié；`audit.event.mail_template_reset` = 恢复默认邮件模板 / Mail template restored to default / Modèle de courriel rétabli par défaut；`audit.eventGroup.mail` = 邮件 / Email / Courriel。【R24 追加】`audit.event.mail_test_sent` = 发送测试邮件 / Test email sent / Courriel de test envoyé。中文名与 enum-pool v1.6 §3.7 一致（该处事件中文名「恢复邮件模板默认」与词条动宾短句「恢复默认邮件模板」为同一事实的两种行文，以词条表为准）。
 - 【R25 回填（2026-12-20，设计稿）】`mail` 分组增两个发信服务配置事件，三语标签（取值与分组已登记如上；admin-page PageSpec v3.0 词条表为准，已由 D4 落实、两处逐字一致）：`audit.event.mail_settings_updated` = 保存发信服务配置 / Mail service settings saved / Paramètres du service de courriel enregistrés；`audit.event.mail_settings_cleared` = 清除发信服务配置 / Mail service settings cleared / Paramètres du service de courriel effacés。分组标签沿用 `audit.eventGroup.mail` = 邮件 / Email / Courriel。两事件只有成功一种结果（保存被拒不写事件、清除无记录不写事件）——结果筛选的「失败」档不含它们（见 SP-13）。
 - 【R26 回填（2026-12-21，设计稿）】新增 `brand` 分组（位于 `mail` 与 `audit` 之间）与两个站点品牌事件，三语标签设计稿（词条键与最终文案随 D4 定稿）：`audit.event.site_branding_updated` = 保存站点品牌配置 / Site branding saved / Paramètres de marque du site enregistrés；`audit.event.site_branding_cleared` = 恢复站点品牌默认 / Site branding restored to default / Marque du site rétablie par défaut；分组标签 `audit.eventGroup.brand` = 站点品牌 / Site branding / Marque du site。两事件只有成功一种结果（保存被拒不写事件、恢复默认无记录不写事件）——结果筛选的「失败」档不含它们（见 SP-13）。前端分组常量落点：`src/utils/auditView.js` 的 `AUDIT_EVENT_GROUPS` 增 `brand` 组（代码阶段）。
+- 【R27 回填（2026-12-25，设计稿）】`auth` 分组增五个通行密钥事件，三语标签（词条键与最终文案已由 D4 定稿，与 admin-page PageSpec v4.1 §4.12 词条表逐字一致）：`audit.event.passkey_login_succeeded` = 通行密钥登录成功 / Passkey sign-in succeeded / Connexion par clé d’accès réussie；`audit.event.passkey_login_failed` = 通行密钥登录失败 / Passkey sign-in failed / Échec de la connexion par clé d’accès；`audit.event.passkey_added` = 添加通行密钥 / Passkey added / Clé d’accès ajoutée；`audit.event.passkey_removed` = 删除通行密钥 / Passkey removed / Clé d’accès supprimée；`audit.event.passkey_renamed` = 修改通行密钥名称 / Passkey renamed / Clé d’accès renommée。不新增分组，分组标签 `audit.eventGroup.auth` 不变。`passkey_login_failed` 有成功之外的失败侧（见 SP-13）；其余四事件恒为成功。
 
 ### SP-13 审计结果筛选（【R20】管理员后台「审计日志」卡）
 
 | id | 语义 | 来源 |
 |----|------|------|
 | `success` | 只看成功事件 | EP-AUDIT-02 |
-| `failure` | 只看失败事件（即登录失败与二次验证失败；【R24 追加】测试发送事件 `mail_test_sent` 失败侧也在此档——测试的预期输出；【R25】发信服务配置两事件恒为成功，不在此档；【R26】站点品牌两事件恒为成功，不在此档） | 同上 |
+| `failure` | 只看失败事件（即登录失败与二次验证失败；【R24 追加】测试发送事件 `mail_test_sent` 失败侧也在此档——测试的预期输出；【R27】通行密钥登录失败 `passkey_login_failed` 也在失败档——添加、删除、改名三事件恒为成功，不在此档；【R25】发信服务配置两事件恒为成功，不在此档；【R26】站点品牌两事件恒为成功，不在此档） | 同上 |
 
 - 「全部」为不传 `result`。与 SP-12 一样不单独建字典接口。
 
@@ -168,6 +169,8 @@
 
 | 版本 | 日期 | 更新说明 |
 |------|------|---------|
+| v2.0 | 2026-12-25 | 【Gate 1 第 1 轮修订（就地，版本号不变；报告 05-reports/gate1-incremental-r27-passkey.md）】W-4②：SP-12 五个通行密钥事件标签与下方 v2.0 行里的法文「Clé d’accès」由直引号改为弯引号（U+2019），与 admin-page PageSpec v4.1 词条表、R27 设计说明 §5.3 及 `src/locales/fr-CA.json` 的现有写法一致（五个标签与 admin-page v4.1 §4.12 逐字比对相同）；两处「词条键与最终文案随 D4 定稿」改为已定稿并指向 admin-page PageSpec v4.1 §4.12。选项、取值与分组零变更 |
+| v2.0 | 2026-12-25 | 【R27】（设计稿、未实现）：SP-12 选项随 EP-AUDIT-01 扩值 35 → **40**，`auth`（认证与两步验证）分组增 `passkey_login_succeeded`、`passkey_login_failed`、`passkey_added`、`passkey_removed`、`passkey_renamed` 五个通行密钥事件，三语标签设计稿（`audit.event.passkey_login_succeeded` = 通行密钥登录成功 / Passkey sign-in succeeded / Connexion par clé d’accès réussie；`audit.event.passkey_login_failed` = 通行密钥登录失败 / Passkey sign-in failed / Échec de la connexion par clé d’accès；`audit.event.passkey_added` = 添加通行密钥 / Passkey added / Clé d’accès ajoutée；`audit.event.passkey_removed` = 删除通行密钥 / Passkey removed / Clé d’accès supprimée；`audit.event.passkey_renamed` = 修改通行密钥名称 / Passkey renamed / Clé d’accès renommée；最终词条已由 D4 定稿——admin-page PageSpec v4.1 §4.12）；不新增分组、分组标签不变；SP-13 注记 `passkey_login_failed` 在失败档；§3 两册重叠映射不变（SP-12 → EP-AUDIT-01、SP-13 → EP-AUDIT-02） |
 | v1.9 | 2026-12-21 | 【R26】（设计稿、未实现）：SP-12 选项随 EP-AUDIT-01 扩值 33 → **35**，新增 `brand`（站点品牌）分组（位于 `mail` 与 `audit` 之间）含 `site_branding_updated`、`site_branding_cleared` 两事件，三语标签设计稿（`audit.event.site_branding_updated` = 保存站点品牌配置 / Site branding saved / Paramètres de marque du site enregistrés；`audit.event.site_branding_cleared` = 恢复站点品牌默认 / Site branding restored to default / Marque du site rétablie par défaut；`audit.eventGroup.brand` = 站点品牌 / Site branding / Marque du site；最终词条随 D4 定稿）；SP-13 注记两事件恒成功、不在失败档；§3 两册重叠映射不变（SP-12 → EP-AUDIT-01、SP-13 → EP-AUDIT-02）。前端分组常量落点 `src/utils/auditView.js` 增 `brand` 组（代码阶段） |
 | v1.8 | 2026-12-21 | 【D190 已确认（负责人补充裁定 2026-12-21，就地，版本号不变）】SP-14 取值集合确认为两项 `starttls` / `ssl`，**不含「不加密」**；SP-14 注记改为已确认，两行标签与词条键不变、不追加第三行 |
 | v1.8 | 2026-12-21 | D4 定稿（设计稿、未实现）：SP-14 三语标签与 admin-page PageSpec v3.0 §5.4 词条表逐字对齐——`starttls` 中文「常用」改「通常用」、英文改 `encrypts after connecting`；`ssl` 中文「一连上就加密，常用」改「一开始就加密，通常用」；法语不变。词条键 `admin.mail.settings.securityStarttls` / `securitySsl`（D219）。SP-12 的 R25 回填词条已在 admin-page v3.0 落实（文字不变）。取值集合于 2026-12-21 确认为两项（D190，不含「不加密」） |

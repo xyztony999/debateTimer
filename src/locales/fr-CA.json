@@ -270,6 +270,23 @@
             "expired": "La vérification a expiré. Reconnectez-vous."
         },
         "forgotPassword": "Mot de passe oublié ?",
+        "passkey": {
+            "or": "ou",
+            "signIn": "Se connecter avec une clé d’accès",
+            "hint": "Votre navigateur vous demandera de vous connecter par empreinte, visage ou code PIN de l’appareil.",
+            "waiting": "Terminez sur votre appareil…",
+            "signingIn": "Connexion en cours…",
+            "rejected": "La clé d’accès n’a pas été vérifiée. Réessayez, ou connectez-vous avec votre mot de passe.",
+            "expired": "La vérification a expiré. Réessayez.",
+            "disabled": "Ce compte est désactivé. Contactez un administrateur.",
+            "unavailable": "La connexion par clé d’accès n’est pas disponible sur ce site pour le moment. Connectez-vous avec votre mot de passe.",
+            "wrongAddress": "Les clés d’accès ne fonctionnent pas à cette adresse. Utilisez l’adresse principale du site, ou connectez-vous avec votre mot de passe.",
+            "failed": "La connexion par clé d’accès n’a pas abouti. Connectez-vous avec votre mot de passe, ou réessayez plus tard.",
+            "use": "Utiliser une clé d’accès",
+            "rejectedTotp": "La clé d’accès n’a pas été vérifiée. Réessayez, ou saisissez un code.",
+            "unavailableTotp": "Les clés d’accès ne sont pas disponibles sur ce site pour le moment. Saisissez un code.",
+            "failedTotp": "L’étape par clé d’accès n’a pas abouti. Saisissez un code, ou revenez à la connexion pour réessayer."
+        },
         "emailOptional": "Courriel (facultatif)",
         "emailHint": "Si vous en ajoutez un, un courriel de vérification sera envoyé ; votre compte fonctionne normalement avant la vérification.",
         "emailTakenError": "Ce courriel est déjà utilisé. Choisissez-en un autre, ou laissez le champ vide pour continuer.",
@@ -329,8 +346,10 @@
         "totpStatus": "Deux étapes",
         "totpOn": "Activée",
         "totpOff": "Désactivée",
+        "totpBoth": "Application + clé d’accès",
+        "passkeyOnly": "Clé d’accès uniquement",
         "resetTotp": "Réinitialiser",
-        "confirmResetTotp": "Après la réinitialisation, {{name}} sera déconnecté et devra configurer une application d’authentification. Réinitialiser ?",
+        "confirmResetTotp": "Après la réinitialisation, {{name}} sera déconnecté et ses clés d’accès seront également supprimées. Il devra configurer à nouveau la vérification en deux étapes à sa prochaine connexion. Réinitialiser ?",
         "totpResetDone": "Vérification en deux étapes réinitialisée",
         "regLastChanged": "Dernière modification par {{name}} le {{time}}",
         "regNeverSet": "Pas encore défini ici. Valeur du serveur : {{state}}",
@@ -503,6 +522,7 @@
             "recentEmpty": "Aucune entrée pour l’instant.",
             "selfTotpOn": "Vérification en deux étapes activée",
             "selfTotpOff": "Vérification en deux étapes désactivée",
+            "selfTotpPasskey": "Clés d’accès uniquement ({{count}}) ; application d’authentification désactivée",
             "selfLinkAria": "Compte et sécurité de {{name}}",
             "mailOnAdmin": "Service de courriel actif, selon les paramètres enregistrés ici",
             "mailOnEnv": "Service de courriel actif, selon les paramètres par défaut du serveur",
@@ -537,6 +557,7 @@
             "previewDark": "Aperçu sombre",
             "publicUrlLabel": "Adresse publique du site",
             "publicUrlHelper": "Adresse complète sans chemin final; les liens des courriels de récupération l’utilisent.",
+            "publicUrlPasskeyNote": "Si l’adresse du site change, les clés d’accès déjà ajoutées cesseront de fonctionner et devront être ajoutées à nouveau.",
             "publicUrlPlaceholder": "https://debate.example.org",
             "modeTitle": "Page d’accueil",
             "modeDesc": "À l’ouverture de l’adresse du site : page de présentation ou application directement. Vous pouvez enregistrer ce choix dès maintenant ; la bascule de la racine du site prendra effet lorsqu’une version ultérieure le prendra en charge.",
@@ -575,6 +596,9 @@
             "statusOff": "Désactivée",
             "enrollTitle": "Activer la vérification en deux étapes",
             "enrollRequired": "Les comptes administrateurs doivent utiliser la vérification en deux étapes. Terminez l’activation pour continuer.",
+            "enrollChoose": "Les comptes administrateurs doivent utiliser la vérification en deux étapes. Ajoutez une clé d’accès ou configurez une application d’authentification, au choix. Vous pourrez changer plus tard dans les paramètres.",
+            "enrollAuthenticator": "Utiliser une application d’authentification",
+            "enrollPasskeyOnly": "Les comptes administrateurs doivent utiliser la vérification en deux étapes. Ajoutez une clé d’accès pour continuer.",
             "rebindHint": "La réactivation génère une nouvelle clé et de nouveaux codes de récupération ; les anciens cessent de fonctionner.",
             "turnOn": "Activer",
             "rebind": "Changer d’application",
@@ -608,6 +632,39 @@
             "turnOffConfirm": "Après désactivation, la connexion ne nécessite que votre mot de passe. Désactiver la vérification en deux étapes ?",
             "turnedOff": "La vérification en deux étapes est désactivée",
             "unavailable": "La vérification en deux étapes n’est pas encore configurée sur ce serveur et ne peut pas être activée."
+        },
+        "passkey": {
+            "cardTitle": "Clés d’accès",
+            "cardDesc": "Connectez-vous par empreinte, visage ou code PIN de l’appareil plutôt qu’avec un mot de passe. Jusqu’à {{limit}} par compte.",
+            "unavailable": "Les clés d’accès ne sont pas encore disponibles sur ce site : il doit d’abord être accessible par un nom de domaine en HTTPS. Les clés déjà ajoutées sont conservées.",
+            "unsupported": "Ce navigateur ne prend pas en charge les clés d’accès. Pour en ajouter une, utilisez un navigateur compatible.",
+            "empty": "Aucune clé d’accès pour le moment.",
+            "count": "{{count}} sur {{limit}} ajoutées",
+            "full": "Limite atteinte ({{limit}}). Supprimez-en une avant d’en ajouter une autre.",
+            "addedAt": "Ajoutée le {{date}}",
+            "lastUsed": "Dernière utilisation {{date}}",
+            "neverUsed": "Jamais utilisée",
+            "rename": "Renommer",
+            "remove": "Supprimer",
+            "defaultName": "Clé d’accès {{n}}",
+            "nameLabel": "Nom",
+            "nameHint": "Indiquez de quel appareil il s’agit pour vous y retrouver, par exemple « Mon téléphone ».",
+            "nameInvalid": "Le nom doit compter de 1 à 64 caractères, sur une seule ligne.",
+            "add": "Ajouter une clé d’accès",
+            "waiting": "Votre navigateur vous demandera de créer une clé d’accès par empreinte, visage ou code PIN de l’appareil.",
+            "added": "Clé d’accès ajoutée",
+            "addFailed": "L’ajout n’a pas abouti. Réessayez, ou utilisez un autre appareil.",
+            "alreadyAdded": "Cette clé d’accès a déjà été ajoutée. Vous pouvez l’utiliser directement pour vous connecter.",
+            "addExpired": "L’ajout a expiré. Recommencez.",
+            "renameTitle": "Renommer la clé d’accès",
+            "renamed": "Nom mis à jour",
+            "save": "Enregistrer",
+            "removeTitle": "Supprimer la clé d’accès",
+            "removeConfirm": "Après la suppression de « {{name}} », elle ne pourra plus servir à se connecter à ce site. Votre mot de passe et vos autres clés d’accès ne sont pas touchés.",
+            "removed": "Clé d’accès supprimée",
+            "lastMethod": "Un compte administrateur doit conserver au moins un moyen de vérification. Activez une application d’authentification ou ajoutez une autre clé d’accès avant de supprimer celle-ci.",
+            "notFound": "Cette clé d’accès n’existe plus. La liste a été mise à jour.",
+            "domainNote": "Les clés d’accès ne fonctionnent qu’à l’adresse du site où elles ont été ajoutées. Si le site change d’adresse, il faut les ajouter à nouveau."
         },
         "logins": {
             "cardTitle": "Historique de mes connexions",
@@ -668,11 +725,24 @@
             "recovery_code_used": "Code de récupération utilisé",
             "password_reset_issued": "Un lien de réinitialisation a été émis pour vous",
             "password_reset_completed": "Votre mot de passe a été réinitialisé",
-            "email_bind_completed": "Votre courriel a été vérifié"
+            "email_bind_completed": "Votre courriel a été vérifié",
+            "passkey_login_succeeded": "Connexion par clé d’accès",
+            "passkey_login_failed": "Échec de la connexion par clé d’accès",
+            "passkey_added": "Clé d’accès ajoutée",
+            "passkey_removed": "Clé d’accès supprimée"
         },
         "loginReason": {
             "invalid_credentials": "Nom d’utilisateur ou mot de passe erroné",
-            "account_disabled": "Compte désactivé"
+            "account_disabled": "Compte désactivé",
+            "verification_failed": "Clé d’accès non vérifiée",
+            "counter_regression": "Clé d’accès possiblement clonée ; connexion refusée"
+        },
+        "loginPath": {
+            "passwordless": "Sans mot de passe",
+            "second_factor": "L’étape après le mot de passe"
+        },
+        "loginMethod": {
+            "passkey": "Avec une clé d’accès"
         },
         "event": {
             "registered": "Compte créé",
@@ -709,7 +779,12 @@
             "mail_settings_updated": "Paramètres du service de courriel enregistrés",
             "mail_settings_cleared": "Paramètres du service de courriel effacés",
             "site_branding_updated": "Paramètres de marque du site enregistrés",
-            "site_branding_cleared": "Marque du site rétablie par défaut"
+            "site_branding_cleared": "Marque du site rétablie par défaut",
+            "passkey_login_succeeded": "Connexion par clé d’accès réussie",
+            "passkey_login_failed": "Échec de la connexion par clé d’accès",
+            "passkey_added": "Clé d’accès ajoutée",
+            "passkey_removed": "Clé d’accès supprimée",
+            "passkey_renamed": "Clé d’accès renommée"
         },
         "eventGroup": {
             "auth": "Connexion et deux étapes",
@@ -748,7 +823,20 @@
             "port": "Port",
             "security": "Chiffrement",
             "fromMasked": "Expéditeur (masqué)",
-            "hasPassword": "Mot de passe défini"
+            "hasPassword": "Mot de passe défini",
+            "path": "Voie de connexion",
+            "nameLength": "Longueur du nom",
+            "remainingPasskeys": "Clés d’accès restantes"
+        },
+        "detailValue": {
+            "method": {
+                "password": "Mot de passe",
+                "passkey": "Clé d’accès"
+            },
+            "path": {
+                "passwordless": "Sans mot de passe",
+                "second_factor": "Deuxième étape"
+            }
         }
     },
     "share": {

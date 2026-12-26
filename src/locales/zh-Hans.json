@@ -270,6 +270,23 @@
             "expired": "验证已超时，请重新登录。"
         },
         "forgotPassword": "忘记密码？",
+        "passkey": {
+            "or": "或",
+            "signIn": "使用通行密钥登录",
+            "hint": "浏览器会请你用指纹、面容或设备 PIN 完成登录。",
+            "waiting": "在你的设备上完成验证…",
+            "signingIn": "正在登录…",
+            "rejected": "通行密钥验证没有通过。可以重试，或改用密码登录。",
+            "expired": "验证已超时，请再试一次。",
+            "disabled": "账号已被禁用。请联系管理员。",
+            "unavailable": "本站暂时不能使用通行密钥登录。请用密码登录。",
+            "wrongAddress": "这个地址不能用通行密钥登录。请改用本站的正式网址，或用密码登录。",
+            "failed": "没能完成通行密钥登录。请用密码登录，或稍后再试。",
+            "use": "使用通行密钥",
+            "rejectedTotp": "通行密钥验证没有通过。可以重试，或改用动态口令。",
+            "unavailableTotp": "本站暂时不能使用通行密钥。请输入动态口令。",
+            "failedTotp": "没能用通行密钥完成这一步。请输入动态口令，或返回登录后重试。"
+        },
         "emailOptional": "邮箱（可选）",
         "emailHint": "填写后会收到一封验证邮件，验证之前账号照常使用。",
         "emailTakenError": "这个邮箱已被使用。换一个邮箱，或留空继续注册。",
@@ -329,8 +346,10 @@
         "totpStatus": "两步验证",
         "totpOn": "已开启",
         "totpOff": "未开启",
+        "totpBoth": "验证器 + 通行密钥",
+        "passkeyOnly": "仅通行密钥",
         "resetTotp": "重置两步验证",
-        "confirmResetTotp": "重置后，{{name}} 会被强制下线，再次登录时需要重新绑定验证器。确定重置吗？",
+        "confirmResetTotp": "重置后，{{name}} 会被强制下线，已添加的通行密钥也会一并清除；再次登录时需要重新设置两步验证。确定重置吗？",
         "totpResetDone": "两步验证已重置",
         "regLastChanged": "最后修改：{{name}}，{{time}}",
         "regNeverSet": "尚未在后台设置，当前按服务器默认：{{state}}",
@@ -503,6 +522,7 @@
             "recentEmpty": "还没有任何记录。",
             "selfTotpOn": "两步验证已开启",
             "selfTotpOff": "两步验证未开启",
+            "selfTotpPasskey": "仅通行密钥（{{count}} 个），验证器应用未开启",
             "selfLinkAria": "{{name}} 的账号与安全",
             "mailOnAdmin": "发信服务已启用，使用后台保存的配置",
             "mailOnEnv": "发信服务已启用，使用服务器默认配置",
@@ -537,6 +557,7 @@
             "previewDark": "深色预览",
             "publicUrlLabel": "站点对外地址",
             "publicUrlHelper": "完整地址、结尾不带路径；找回邮件里的链接会用到它。",
+            "publicUrlPasskeyNote": "更换域名后，用户已添加的通行密钥会失效，需要重新添加。",
             "publicUrlPlaceholder": "https://debate.example.org",
             "modeTitle": "官网形态",
             "modeDesc": "打开站点地址时，先看到官网还是直接进入应用。此项可先保存；根路径布局切换将在后续版本支持后生效。",
@@ -575,6 +596,9 @@
             "statusOff": "未开启",
             "enrollTitle": "绑定两步验证",
             "enrollRequired": "管理员账号必须开启两步验证，完成绑定后才能继续使用。",
+            "enrollChoose": "管理员账号必须开启两步验证。添加一个通行密钥，或绑定验证器应用，任选其一；完成后就能继续使用，之后可以在设置页更改。",
+            "enrollAuthenticator": "绑定验证器应用",
+            "enrollPasskeyOnly": "管理员账号必须开启两步验证。请添加一个通行密钥，完成后就能继续使用。",
             "rebindHint": "重新绑定会生成新的密钥和新的恢复码，旧的全部作废。",
             "turnOn": "开启两步验证",
             "rebind": "重新绑定",
@@ -608,6 +632,39 @@
             "turnOffConfirm": "关闭后，登录只需要密码。确定关闭两步验证吗？",
             "turnedOff": "两步验证已关闭",
             "unavailable": "服务器尚未配置两步验证，暂时无法开启。"
+        },
+        "passkey": {
+            "cardTitle": "通行密钥",
+            "cardDesc": "用指纹、面容或设备 PIN 登录，不用输密码。每个账号最多添加 {{limit}} 个。",
+            "unavailable": "本站还没有开放通行密钥：站点要用域名访问并启用 HTTPS 之后才能使用。已添加的通行密钥会保留。",
+            "unsupported": "这个浏览器不支持通行密钥。要添加，请换用支持的浏览器。",
+            "empty": "还没有添加通行密钥。",
+            "count": "已添加 {{count}} / {{limit}} 个",
+            "full": "已达上限（{{limit}} 个）。要添加新的，先删除一个。",
+            "addedAt": "添加于 {{date}}",
+            "lastUsed": "最近使用：{{date}}",
+            "neverUsed": "还没用过",
+            "rename": "改名",
+            "remove": "删除",
+            "defaultName": "通行密钥 {{n}}",
+            "nameLabel": "名称",
+            "nameHint": "写清是哪个设备，方便以后认出来，例如「我的手机」。",
+            "nameInvalid": "名称需为 1–64 个字符，且不能换行。",
+            "add": "添加通行密钥",
+            "waiting": "浏览器会请你用指纹、面容或设备 PIN 创建通行密钥。",
+            "added": "通行密钥已添加",
+            "addFailed": "添加没有完成。请重试，或换一个设备。",
+            "alreadyAdded": "这把通行密钥已经添加过，可以直接用它登录。",
+            "addExpired": "添加已超时，请重新开始。",
+            "renameTitle": "给通行密钥改名",
+            "renamed": "名称已更新",
+            "save": "保存",
+            "removeTitle": "删除通行密钥",
+            "removeConfirm": "删除后，就不能再用「{{name}}」登录本站。密码和其他通行密钥不受影响。",
+            "removed": "通行密钥已删除",
+            "lastMethod": "管理员账号必须至少保留一种验证方式。先开启验证器应用，或添加另一个通行密钥，再删除这一个。",
+            "notFound": "这把通行密钥已经不在了，列表已更新。",
+            "domainNote": "通行密钥只在添加时的站点地址下有效。站点更换域名后，需要重新添加。"
         },
         "logins": {
             "cardTitle": "我的登录记录",
@@ -668,11 +725,24 @@
             "recovery_code_used": "使用了恢复码",
             "password_reset_issued": "有人为你签发了重置链接",
             "password_reset_completed": "密码被重置",
-            "email_bind_completed": "邮箱已完成验证"
+            "email_bind_completed": "邮箱已完成验证",
+            "passkey_login_succeeded": "通行密钥登录成功",
+            "passkey_login_failed": "通行密钥登录失败",
+            "passkey_added": "添加通行密钥",
+            "passkey_removed": "删除通行密钥"
         },
         "loginReason": {
             "invalid_credentials": "用户名或密码错误",
-            "account_disabled": "账号已被禁用"
+            "account_disabled": "账号已被禁用",
+            "verification_failed": "通行密钥验证没有通过",
+            "counter_regression": "通行密钥可能被复制，登录被拒绝"
+        },
+        "loginPath": {
+            "passwordless": "没有输密码",
+            "second_factor": "密码之后的那一步"
+        },
+        "loginMethod": {
+            "passkey": "用通行密钥"
         },
         "event": {
             "registered": "注册成功",
@@ -709,7 +779,12 @@
             "mail_settings_updated": "保存发信服务配置",
             "mail_settings_cleared": "清除发信服务配置",
             "site_branding_updated": "保存站点品牌配置",
-            "site_branding_cleared": "恢复站点品牌默认"
+            "site_branding_cleared": "恢复站点品牌默认",
+            "passkey_login_succeeded": "通行密钥登录成功",
+            "passkey_login_failed": "通行密钥登录失败",
+            "passkey_added": "添加通行密钥",
+            "passkey_removed": "删除通行密钥",
+            "passkey_renamed": "修改通行密钥名称"
         },
         "eventGroup": {
             "auth": "认证与两步验证",
@@ -748,7 +823,20 @@
             "port": "端口",
             "security": "加密方式",
             "fromMasked": "发件人（脱敏）",
-            "hasPassword": "是否设置密码"
+            "hasPassword": "是否设置密码",
+            "path": "登录路径",
+            "nameLength": "名称长度",
+            "remainingPasskeys": "剩余通行密钥"
+        },
+        "detailValue": {
+            "method": {
+                "password": "密码",
+                "passkey": "通行密钥"
+            },
+            "path": {
+                "passwordless": "免密登录",
+                "second_factor": "两步验证的第二步"
+            }
         }
     },
     "share": {

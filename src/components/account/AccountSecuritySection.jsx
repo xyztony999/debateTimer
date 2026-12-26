@@ -29,6 +29,8 @@ import { auditService } from '../../services/auditService';
 import { pageCount } from '../../utils/auditView';
 import { classifyPasswordProofFailure } from '../../utils/authFlow';
 import { formatDateTime } from '../../utils/dateTime';
+import { loginEventNote } from '../../utils/passkeyView';
+import PasskeyCard from './PasskeyCard';
 import TotpEnrollPanel from './TotpEnrollPanel';
 import { EmailSection } from './EmailCard';
 
@@ -50,30 +52,9 @@ function keepOpenWhileBusy(busy, close) {
  * have no way to turn it off here). The binding itself runs in a dialog and
  * is the same TotpEnrollPanel the gate page uses.
  */
-function TotpCard() {
+function TotpCard({ status, statusState, onReload }) {
     const { t } = useTranslation();
     const { notify, confirm } = useFeedback();
-    const [status, setStatus] = useState(null);
-    const [state, setState] = useState('loading'); // loading | ready | error
-    const requestSeqRef = useRef(0);
-
-    const load = useCallback(async () => {
-        const seq = ++requestSeqRef.current;
-        const result = await accountService.getTotpStatus();
-        if (seq !== requestSeqRef.current) {
-            return;
-        }
-        if (result.success) {
-            setStatus(result.data);
-            setState('ready');
-        } else {
-            setState('error');
-        }
-    }, []);
-
-    useEffect(() => {
-        load();
-    }, [load]);
 
     // 0 = closed; any other value identifies one opening, so every opening
     // starts a fresh panel and nothing of an earlier attempt is carried over.
@@ -87,8 +68,8 @@ function TotpCard() {
     const doneEnroll = useCallback(() => {
         setEnrolling(0);
         notify(t('account.totp.bindDone'), { severity: 'success' });
-        load();
-    }, [load, notify, t]);
+        onReload();
+    }, [onReload, notify, t]);
 
     const [turningOff, setTurningOff] = useState(false);
     const [offPassword, setOffPassword] = useState('');
@@ -125,20 +106,20 @@ function TotpCard() {
         if (result.success) {
             setTurningOff(false);
             notify(t('account.totp.turnedOff'));
-            load();
+            onReload();
             return;
         }
         setOffFailure(classifyPasswordProofFailure(result));
     };
 
     let body;
-    if (state === 'loading') {
+    if (statusState === 'loading') {
         body = <LinearProgress aria-label={t('account.totp.cardTitle')} />;
-    } else if (state === 'error') {
+    } else if (statusState === 'error') {
         body = (
             <Stack direction="row" spacing={1} sx={{ alignItems: 'center' }}>
                 <Alert severity="error">{t('common.loadFailed')}</Alert>
-                <Button variant="outlined" size="small" onClick={load}>{t('common.retry')}</Button>
+                <Button variant="outlined" size="small" onClick={onReload}>{t('common.retry')}</Button>
             </Stack>
         );
     } else if (status?.available !== true) {
@@ -345,19 +326,18 @@ function MyLoginsCard() {
     const total = Number.isInteger(data?.total) ? data.total : 0;
     const pages = pageCount(total);
 
-    // One entry's four values, shared by the ledger table (sm+) and the
-    // stacked per-entry list (<600px): one source of truth for the wording.
+    // One entry's values, shared by the ledger table (sm+) and the stacked
+    // per-entry list (<600px): one source of truth for the wording. The
+    // caption line under the event covers a failure reason, a passkey
+    // sign-in's path and "With a passkey" on login_succeeded (FX-179a).
     const loginValues = (item) => {
         const full = formatDateTime(item.at, i18n.language, 'full');
-        const reason = item.result === 'failure' && typeof item.detail?.reason === 'string'
-            ? item.detail.reason
-            : null;
+        const note = loginEventNote(item);
         return {
             full,
             time: formatDateTime(item.at, i18n.language) ?? DASH,
             event: t(`audit.login.${item.type}`, { defaultValue: String(item.type ?? '') }),
-            reason,
-            reasonText: reason ? t(`audit.loginReason.${reason}`, { defaultValue: reason }) : null,
+            noteText: note ? t(note.key, { defaultValue: note.fallback }) : null,
             result: t(`audit.result.${item.result}`, { defaultValue: String(item.result ?? '') }),
             ip: item.ip
                 ? <Box component="span" sx={MONO}>{item.ip}</Box>
@@ -410,10 +390,10 @@ function MyLoginsCard() {
                                             <TableCell title={v.full ?? undefined}>{v.time}</TableCell>
                                             <TableCell>
                                                 {v.event}
-                                                {v.reason
+                                                {v.noteText
                                                     ? (
                                                         <Typography variant="caption" color="text.secondary" sx={{ display: 'block' }}>
-                                                            {v.reasonText}
+                                                            {v.noteText}
                                                         </Typography>
                                                     )
                                                     : null}
@@ -443,10 +423,10 @@ function MyLoginsCard() {
                                     <Typography variant="body2">
                                         <Box component="span" sx={{ color: 'text.secondary' }}>{t('account.logins.event')} </Box>
                                         {v.event}
-                                        {v.reason
+                                        {v.noteText
                                             ? (
                                                 <Typography variant="caption" color="text.secondary" sx={{ display: 'block' }}>
-                                                    {v.reasonText}
+                                                    {v.noteText}
                                                 </Typography>
                                             )
                                             : null}
@@ -493,20 +473,46 @@ function MyLoginsCard() {
 
 /**
  * "Account and security" — the block at the foot of the settings page: the
- * account's two-step verification, its own sign-in history and — while the
- * server delivers mail — the email card with its one-time prompt (R23 §5.4,
- * third card). Loaded on demand, so none of this is in the first screen of
- * the timer or sign-in page (S-01 PageSpec §1 FX-005, §5).
+ * account's two-step verification, its passkeys, its own sign-in history and
+ * — while the server delivers mail — the email card with its one-time prompt
+ * (R23 §5.4). Loaded on demand, so none of this is in the first screen of the
+ * timer or sign-in page (S-01 PageSpec §1 FX-005, §5).
+ *
+ * R27 (FX-211): the TOTP-STATUS read lives here once and is shared by the
+ * two-step card and the passkey card, so every status refresh reaches both.
  */
 export default function AccountSecuritySection() {
     const { t } = useTranslation();
+    const [status, setStatus] = useState(null);
+    const [statusState, setStatusState] = useState('loading'); // loading | ready | error
+    const statusSeqRef = useRef(0);
+
+    const loadStatus = useCallback(async () => {
+        const seq = ++statusSeqRef.current;
+        const result = await accountService.getTotpStatus();
+        if (seq !== statusSeqRef.current) {
+            return;
+        }
+        if (result.success) {
+            setStatus(result.data);
+            setStatusState('ready');
+        } else {
+            setStatusState('error');
+        }
+    }, []);
+
+    useEffect(() => {
+        loadStatus();
+    }, [loadStatus]);
+
     return (
         <Box sx={{ mt: 4 }}>
             <Typography variant="h6" component="h2" sx={{ mb: 2, fontWeight: 600 }}>
                 {t('account.sectionTitle')}
             </Typography>
             <Stack spacing={3}>
-                <TotpCard />
+                <TotpCard status={status} statusState={statusState} onReload={loadStatus} />
+                <PasskeyCard status={status} statusState={statusState} onRetryStatus={loadStatus} />
                 <MyLoginsCard />
                 <EmailSection />
             </Stack>

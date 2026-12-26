@@ -573,7 +573,16 @@ function SiteBrandingForm({ view, onReplace, guardRef }) {
                     value={values.publicBaseUrl}
                     onChange={handleChange('publicBaseUrl')}
                     error={Boolean(errors.publicBaseUrl)}
-                    helperText={errors.publicBaseUrl ? t(errors.publicBaseUrl) : t('admin.siteBranding.publicUrlHelper')}
+                    helperText={errors.publicBaseUrl ? t(errors.publicBaseUrl) : (
+                        <>
+                            <Box component="span" sx={{ display: 'block' }}>
+                                {t('admin.siteBranding.publicUrlHelper')}
+                            </Box>
+                            <Box component="span" sx={{ display: 'block' }}>
+                                {t('admin.siteBranding.publicUrlPasskeyNote')}
+                            </Box>
+                        </>
+                    )}
                     id="site-branding-publicBaseUrl"
                     slotProps={{ input: { sx: { ...MONO, fontSize: '0.85rem' } } }}
                 />

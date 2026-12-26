@@ -234,11 +234,10 @@ const SettingsPage = () => {
                         value={tabIndex}
                         onChange={handleTabChange}
                         aria-label={t('settings.pageTitle')}
-                        // 走查 W：窄屏（375 英文）三栏放不下会裁掉选中项——
-                        // 改可滚动 + 自动滚动按钮，选中栏始终完整可见。
-                        variant="scrollable"
-                        scrollButtons="auto"
-                        allowScrollButtonsMobile
+                        // 走查 R27：窄屏（<600px，375 英文/法文）三栏并排时文字放不下——
+                        // 窄屏改等宽 + 标签可换行，避免横向滚动与箭头裁掉首尾两项。
+                        variant={isNarrow ? 'fullWidth' : 'scrollable'}
+                        {...(isNarrow ? {} : { scrollButtons: 'auto', allowScrollButtonsMobile: true })}
                         sx={{ minHeight: 48 }}
                     >
                         {SETTINGS_TABS.map((tab, index) => (
@@ -246,7 +245,16 @@ const SettingsPage = () => {
                                 key={tab.path}
                                 id={`settings-tab-${index}`}
                                 label={t(tab.labelKey)}
-                                sx={{ minHeight: 48, fontWeight: 500 }}
+                                sx={{
+                                    minHeight: 48,
+                                    fontWeight: 500,
+                                    ...(isNarrow ? {
+                                        px: 1,
+                                        whiteSpace: 'normal',
+                                        lineHeight: 1.25,
+                                        textAlign: 'center',
+                                    } : {}),
+                                }}
                             />
                         ))}
                     </Tabs>

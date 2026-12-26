@@ -270,6 +270,23 @@
             "expired": "Verification timed out. Sign in again."
         },
         "forgotPassword": "Forgot password?",
+        "passkey": {
+            "or": "or",
+            "signIn": "Sign in with a passkey",
+            "hint": "Your browser will ask you to sign in with a fingerprint, your face or a device PIN.",
+            "waiting": "Finish on your device…",
+            "signingIn": "Signing in…",
+            "rejected": "The passkey didn’t verify. Try again, or sign in with your password.",
+            "expired": "Verification timed out. Try again.",
+            "disabled": "This account is disabled. Contact an administrator.",
+            "unavailable": "Passkey sign-in isn’t available on this site right now. Sign in with your password.",
+            "wrongAddress": "Passkeys don’t work at this address. Use the site’s main address, or sign in with your password.",
+            "failed": "Passkey sign-in didn’t complete. Sign in with your password, or try again later.",
+            "use": "Use a passkey",
+            "rejectedTotp": "The passkey didn’t verify. Try again, or enter a code instead.",
+            "unavailableTotp": "Passkeys aren’t available on this site right now. Enter a code instead.",
+            "failedTotp": "The passkey step didn’t complete. Enter a code, or go back and sign in again."
+        },
         "emailOptional": "Email (optional)",
         "emailHint": "If you add one, we’ll send a verification email; your account works as usual until it’s verified.",
         "emailTakenError": "This email is already in use. Use a different one, or leave it empty to continue.",
@@ -329,8 +346,10 @@
         "totpStatus": "Two-step",
         "totpOn": "On",
         "totpOff": "Off",
+        "totpBoth": "Authenticator + passkey",
+        "passkeyOnly": "Passkey only",
         "resetTotp": "Reset two-step",
-        "confirmResetTotp": "After the reset, {{name}} will be signed out and must set up an authenticator again. Reset?",
+        "confirmResetTotp": "After the reset, {{name}} will be signed out and their passkeys will be removed too. They must set up two-step verification again at their next sign-in. Reset?",
         "totpResetDone": "Two-step verification reset",
         "regLastChanged": "Last changed by {{name}} at {{time}}",
         "regNeverSet": "Not set here yet. Server default: {{state}}",
@@ -503,6 +522,7 @@
             "recentEmpty": "No entries yet.",
             "selfTotpOn": "Two-step verification on",
             "selfTotpOff": "Two-step verification off",
+            "selfTotpPasskey": "Passkeys only ({{count}}); authenticator off",
             "selfLinkAria": "Account and security for {{name}}",
             "mailOnAdmin": "Mail service on, using the settings saved here",
             "mailOnEnv": "Mail service on, using the server’s default settings",
@@ -537,6 +557,7 @@
             "previewDark": "Dark preview",
             "publicUrlLabel": "Public site address",
             "publicUrlHelper": "Full address without a trailing path; recovery-email links use it.",
+            "publicUrlPasskeyNote": "If the site address changes, passkeys people have added stop working and must be added again.",
             "publicUrlPlaceholder": "https://debate.example.org",
             "modeTitle": "Landing page",
             "modeDesc": "When opening the site address, show the landing page or go straight to the app. You can save this choice now; the root-path layout switch will take effect once a later version supports it.",
@@ -575,6 +596,9 @@
             "statusOff": "Off",
             "enrollTitle": "Set up two-step verification",
             "enrollRequired": "Administrator accounts must use two-step verification. Finish setting it up to continue.",
+            "enrollChoose": "Administrator accounts must use two-step verification. Add a passkey or set up an authenticator app, whichever you prefer. You can change it later in settings.",
+            "enrollAuthenticator": "Use an authenticator app",
+            "enrollPasskeyOnly": "Administrator accounts must use two-step verification. Add a passkey to continue.",
             "rebindHint": "Rebinding generates a new key and new recovery codes; the old ones stop working.",
             "turnOn": "Turn on",
             "rebind": "Rebind authenticator",
@@ -608,6 +632,39 @@
             "turnOffConfirm": "After turning it off, signing in needs only your password. Turn off two-step verification?",
             "turnedOff": "Two-step verification is off",
             "unavailable": "Two-step verification isn’t configured on this server yet, so it can’t be turned on."
+        },
+        "passkey": {
+            "cardTitle": "Passkeys",
+            "cardDesc": "Sign in with a fingerprint, your face or a device PIN instead of a password. Up to {{limit}} per account.",
+            "unavailable": "Passkeys aren’t available on this site yet: the site has to be reached by a domain name over HTTPS first. Passkeys already added are kept.",
+            "unsupported": "This browser doesn’t support passkeys. To add one, use a browser that does.",
+            "empty": "No passkeys yet.",
+            "count": "{{count}} of {{limit}} added",
+            "full": "Limit reached ({{limit}}). Remove one before adding another.",
+            "addedAt": "Added {{date}}",
+            "lastUsed": "Last used {{date}}",
+            "neverUsed": "Not used yet",
+            "rename": "Rename",
+            "remove": "Remove",
+            "defaultName": "Passkey {{n}}",
+            "nameLabel": "Name",
+            "nameHint": "Say which device it is so you can tell later, like “My phone”.",
+            "nameInvalid": "The name must be 1–64 characters on one line.",
+            "add": "Add passkey",
+            "waiting": "Your browser will ask you to create a passkey with a fingerprint, your face or a device PIN.",
+            "added": "Passkey added",
+            "addFailed": "Adding didn’t complete. Try again, or use another device.",
+            "alreadyAdded": "This passkey has already been added. You can sign in with it directly.",
+            "addExpired": "Adding timed out. Start again.",
+            "renameTitle": "Rename passkey",
+            "renamed": "Name updated",
+            "save": "Save",
+            "removeTitle": "Remove passkey",
+            "removeConfirm": "After you remove “{{name}}”, it can no longer sign in to this site. Your password and other passkeys are not affected.",
+            "removed": "Passkey removed",
+            "lastMethod": "An administrator account must keep at least one verification method. Turn on an authenticator app, or add another passkey, before removing this one.",
+            "notFound": "That passkey is no longer there. The list has been refreshed.",
+            "domainNote": "Passkeys work only on the site address they were added on. If the site changes its address, they must be added again."
         },
         "logins": {
             "cardTitle": "My sign-in history",
@@ -668,11 +725,24 @@
             "recovery_code_used": "Recovery code used",
             "password_reset_issued": "A reset link was issued for you",
             "password_reset_completed": "Your password was reset",
-            "email_bind_completed": "Your email was verified"
+            "email_bind_completed": "Your email was verified",
+            "passkey_login_succeeded": "Signed in with a passkey",
+            "passkey_login_failed": "Passkey sign-in failed",
+            "passkey_added": "Passkey added",
+            "passkey_removed": "Passkey removed"
         },
         "loginReason": {
             "invalid_credentials": "Wrong username or password",
-            "account_disabled": "Account disabled"
+            "account_disabled": "Account disabled",
+            "verification_failed": "Passkey didn’t verify",
+            "counter_regression": "Passkey may be cloned; sign-in refused"
+        },
+        "loginPath": {
+            "passwordless": "Without a password",
+            "second_factor": "The step after the password"
+        },
+        "loginMethod": {
+            "passkey": "With a passkey"
         },
         "event": {
             "registered": "Account registered",
@@ -709,7 +779,12 @@
             "mail_settings_updated": "Mail service settings saved",
             "mail_settings_cleared": "Mail service settings cleared",
             "site_branding_updated": "Site branding saved",
-            "site_branding_cleared": "Site branding restored to default"
+            "site_branding_cleared": "Site branding restored to default",
+            "passkey_login_succeeded": "Passkey sign-in succeeded",
+            "passkey_login_failed": "Passkey sign-in failed",
+            "passkey_added": "Passkey added",
+            "passkey_removed": "Passkey removed",
+            "passkey_renamed": "Passkey renamed"
         },
         "eventGroup": {
             "auth": "Sign-in and two-step",
@@ -748,7 +823,20 @@
             "port": "Port",
             "security": "Encryption",
             "fromMasked": "Sender (masked)",
-            "hasPassword": "Password set"
+            "hasPassword": "Password set",
+            "path": "Sign-in path",
+            "nameLength": "Name length",
+            "remainingPasskeys": "Passkeys left"
+        },
+        "detailValue": {
+            "method": {
+                "password": "Password",
+                "passkey": "Passkey"
+            },
+            "path": {
+                "passwordless": "Passwordless",
+                "second_factor": "Second step"
+            }
         }
     },
     "share": {

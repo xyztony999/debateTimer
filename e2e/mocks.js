@@ -8,13 +8,18 @@ export const AUTH_ME = {
 };
 // `mailReady` (R23 D110): no SMTP unless a spec says otherwise, so the email
 // card and the forgot-password email form stay folded everywhere by default.
-export const AUTH_STATUS = { success: true, data: { hasUsers: true, registrationOpen: false, mailReady: false } };
+// `passkeyReady` (R27 D36): passkeys are off on this server unless a spec
+// switches them on.
+export const AUTH_STATUS = {
+    success: true,
+    data: { hasUsers: true, registrationOpen: false, mailReady: false, passkeyReady: false },
+};
 
 /** STATUS with the mail side switched on (the deploy has SMTP configured). */
-export function authStatus({ mailReady = true, ...rest } = {}) {
+export function authStatus({ mailReady = true, passkeyReady = false, ...rest } = {}) {
     return {
         success: true,
-        data: { hasUsers: true, registrationOpen: false, mailReady, ...rest },
+        data: { hasUsers: true, registrationOpen: false, mailReady, passkeyReady, ...rest },
     };
 }
 
@@ -153,7 +158,7 @@ export async function useLanguage(page, lng = 'en') {
     }, lng);
 }
 
-export const NOTICE_VERSION = '2026.11.1';
+export const NOTICE_VERSION = '2026.12.1';
 
 /** GET /api/privacy/notices/current — same shape as server/lib/privacyNotices.js. */
 export function noticePayload(overrides = {}) {
@@ -196,7 +201,7 @@ export const ANONYMOUS_ME = { status: 401, json: { success: false, message: 'Aut
 /** LOGIN for an account with two-step verification on: a ticket, and no session yet. */
 export const TOTP_REQUIRED = {
     success: true,
-    data: { status: 'totp_required', ticket: 'e2eticket01', expiresIn: 300 },
+    data: { status: 'totp_required', ticket: 'e2eticket01', expiresIn: 300, passkeyCount: 0 },
 };
 
 const E2E_SECRET = 'JBSWY3DPEHPK3PXPK3PXPK3PXPK3PXPK3P';
@@ -222,6 +227,8 @@ export function totpStatus(overrides = {}) {
             enforced: false,
             needsPassword: false,
             recoveryCodesRemaining: null,
+            passkeyReady: false,
+            passkeyCount: 0,
             ...overrides,
         },
     };
@@ -421,6 +428,7 @@ export function adminUser(overrides = {}) {
         role: 'user',
         disabled: false,
         totpEnabled: false,
+        passkeyCount: 0,
         createdAt: Date.UTC(2026, 10, 1, 6, 13, 18),
         emailMasked: null,
         emailStatus: 'unbound',
@@ -468,7 +476,7 @@ export function overviewSummary(overrides = {}) {
                 userVisible: false,
                 missing: ['host', 'from', 'link_base'],
             },
-            selfTotp: { enabled: true },
+            selfTotp: { enabled: true, passkeyCount: 0 },
             recentAudit: {
                 items: [
                     auditItem({ n: 2, type: 'login_succeeded', actor: { id: 'u1', username: ADMIN_SELF.username }, subject: null }),
@@ -748,6 +756,434 @@ export const EMAIL_UNAVAILABLE_503 = {
     json: { success: false, code: 'EMAIL_UNAVAILABLE', message: 'Email features are not available on this server' },
 };
 
+// --- R27: passkeys ------------------------------------------------------------
+
+/** A 32-byte challenge, base64url (43 characters, no padding). */
+export const PASSKEY_CHALLENGE = Buffer.alloc(32, 7).toString('base64url');
+
+/** The credential identifiers the verify options and the list fixture share. */
+export const PASSKEY_CREDENTIAL_IDS = ['Y3JlZC0x', 'Y3JlZC0y'];
+
+/** What the fake authenticator returns for navigator.credentials.get() (toJSON shape). */
+export const PASSKEY_ASSERTION = {
+    id: PASSKEY_CREDENTIAL_IDS[0],
+    rawId: PASSKEY_CREDENTIAL_IDS[0],
+    type: 'public-key',
+    response: {
+        clientDataJSON: 'Y2xpZW50RGF0YQ',
+        authenticatorData: 'YXV0aGVudGljYXRvckRhdGE',
+        signature: 'c2lnbmF0dXJl',
+        userHandle: null,
+    },
+};
+
+/** What the fake authenticator returns for navigator.credentials.create() (toJSON shape). */
+export const PASSKEY_REGISTRATION = {
+    id: 'Y3JlZC1uZXc',
+    rawId: 'Y3JlZC1uZXc',
+    type: 'public-key',
+    response: {
+        clientDataJSON: 'Y2xpZW50RGF0YQ',
+        attestationObject: 'YXR0ZXN0YXRpb24',
+        publicKey: 'cHVibGljS2V5',
+        publicKeyAlgorithm: -7,
+        transports: ['internal'],
+    },
+};
+
+/** POST /api/auth/passkey/request-login — the passwordless assertion options. */
+export const PASSKEY_LOGIN_OPTIONS = {
+    success: true,
+    data: {
+        publicKey: {
+            challenge: PASSKEY_CHALLENGE,
+            rpId: 'debatetimer.tonyxyz.com',
+            timeout: 300000,
+            userVerification: 'required',
+        },
+        expiresIn: 300,
+    },
+};
+
+/** POST /api/auth/passkey/request-verify — the second-factor options for this account. */
+export const PASSKEY_VERIFY_OPTIONS = {
+    success: true,
+    data: {
+        publicKey: {
+            challenge: PASSKEY_CHALLENGE,
+            rpId: 'debatetimer.tonyxyz.com',
+            timeout: 300000,
+            userVerification: 'required',
+            allowCredentials: PASSKEY_CREDENTIAL_IDS.map((id) => ({ type: 'public-key', id })),
+        },
+        expiresIn: 300,
+    },
+};
+
+/** POST /api/auth/passkey/setup — the registration options. */
+export const PASSKEY_SETUP_OPTIONS = {
+    success: true,
+    data: {
+        publicKey: {
+            rp: { id: 'debatetimer.tonyxyz.com', name: 'Debate Match Timer' },
+            user: { id: 'dXNlcmlk', name: 'boss', displayName: 'boss' },
+            challenge: PASSKEY_CHALLENGE,
+            pubKeyCredParams: [{ type: 'public-key', alg: -7 }, { type: 'public-key', alg: -257 }],
+            timeout: 300000,
+            excludeCredentials: [],
+            attestation: 'none',
+            authenticatorSelection: { residentKey: 'required', userVerification: 'required' },
+        },
+        expiresIn: 300,
+    },
+};
+
+export const PASSKEY_ITEM = {
+    id: PASSKEY_CREDENTIAL_IDS[0],
+    name: '我的手机',
+    addedAt: Date.UTC(2026, 11, 25, 9, 0, 0),
+    lastUsedAt: Date.UTC(2026, 11, 26, 9, 0, 0),
+};
+
+/** One passkey row as PASSKEY-LIST returns it; override whatever a spec needs. */
+export function passkeyItem(overrides = {}) {
+    return {
+        id: PASSKEY_CREDENTIAL_IDS[0],
+        name: '我的手机',
+        addedAt: Date.UTC(2026, 11, 25, 9, 0, 0),
+        lastUsedAt: Date.UTC(2026, 11, 26, 9, 0, 0),
+        ...overrides,
+    };
+}
+
+/** GET /api/auth/passkey/list — two entries, one never used (account spec §5.1a). */
+export const PASSKEY_LIST = {
+    success: true,
+    data: {
+        limit: 5,
+        passkeys: [
+            PASSKEY_ITEM,
+            {
+                id: PASSKEY_CREDENTIAL_IDS[1],
+                name: '笔记本',
+                addedAt: Date.UTC(2026, 11, 25, 9, 10, 0),
+                lastUsedAt: null,
+            },
+        ],
+    },
+};
+
+/** GET /api/auth/passkey/list with nothing added. */
+export const PASSKEY_EMPTY = { success: true, data: { limit: 5, passkeys: [] } };
+
+/** GET /api/auth/passkey/list at the limit (five rows). */
+export const PASSKEY_FULL = {
+    success: true,
+    data: {
+        limit: 5,
+        passkeys: Array.from({ length: 5 }, (_, index) => passkeyItem({
+            id: `Y3JlZC0${index + 1}`,
+            name: `Key ${index + 1}`,
+            addedAt: Date.UTC(2026, 11, 25, 9, index, 0),
+            lastUsedAt: index === 0 ? Date.UTC(2026, 11, 26, 9, 0, 0) : null,
+        })),
+    },
+};
+
+/** POST /api/auth/passkey/setup/confirm-style success: the new list. */
+export function passkeyList(passkeys = PASSKEY_LIST.data.passkeys, limit = 5) {
+    return { success: true, data: { limit, passkeys } };
+}
+
+/** 401 PASSKEY-LOGIN: one uniform answer (no code, no attempts). */
+export const PASSKEY_LOGIN_401 = {
+    status: 401,
+    json: { success: false, message: 'Passkey verification failed' },
+};
+
+/** 400 CHALLENGE_INVALID: the challenge is spent or expired. */
+export const PASSKEY_CHALLENGE_400 = {
+    status: 400,
+    json: { success: false, code: 'CHALLENGE_INVALID', message: 'The passkey request has expired, please try again' },
+};
+
+/** 403 Account is disabled. */
+export const PASSKEY_DISABLED_403 = {
+    status: 403,
+    json: { success: false, message: 'Account is disabled' },
+};
+
+/** 429 per-IP limit with a Retry-After header (rateLimit.js body). */
+export const PASSKEY_RATE_429 = {
+    status: 429,
+    headers: { 'Retry-After': '119' },
+    json: { success: false, message: 'Too many requests, please retry later' },
+};
+
+/** 503 PASSKEY_UNAVAILABLE. */
+export const PASSKEY_UNAVAILABLE_503 = {
+    status: 503,
+    json: { success: false, code: 'PASSKEY_UNAVAILABLE', message: 'Passkey sign-in is not available on this server' },
+};
+
+/** 400 TICKET_INVALID on the second-factor passkey endpoints. */
+export const PASSKEY_TICKET_INVALID_400 = {
+    status: 400,
+    json: { success: false, code: 'TICKET_INVALID', message: 'Verification session expired or invalid' },
+};
+
+/** 401 PASSKEY-VERIFY with the remaining attempts. */
+export function passkeyVerify401(attemptsRemaining = 4) {
+    return {
+        status: 401,
+        json: {
+            success: false,
+            message: 'Passkey verification failed',
+            data: { attemptsRemaining },
+        },
+    };
+}
+
+/** 429 PASSKEY-VERIFY: the account's passkey attempt limit; the ticket is voided. */
+export const PASSKEY_VERIFY_429 = {
+    status: 429,
+    headers: { 'Retry-After': '119' },
+    json: { success: false, message: 'Too many verification attempts, please try again later' },
+};
+
+/** 400 PASSKEY_TAKEN. */
+export const PASSKEY_TAKEN_400 = {
+    status: 400,
+    json: { success: false, code: 'PASSKEY_TAKEN', message: 'This passkey is already added' },
+};
+
+/** 400 PASSKEY_VERIFICATION_FAILED. */
+export const PASSKEY_VERIFICATION_FAILED_400 = {
+    status: 400,
+    json: { success: false, code: 'PASSKEY_VERIFICATION_FAILED', message: 'Passkey verification failed, please try again or use another device' },
+};
+
+/** 400 PASSKEY_LIMIT_REACHED. */
+export const PASSKEY_LIMIT_REACHED_400 = {
+    status: 400,
+    json: { success: false, code: 'PASSKEY_LIMIT_REACHED', message: 'You can add at most 5 passkeys. Remove one to add another.' },
+};
+
+/** 400 PASSWORD_REQUIRED from PASSKEY-SETUP. */
+export const PASSKEY_PASSWORD_REQUIRED_400 = {
+    status: 400,
+    json: { success: false, code: 'PASSWORD_REQUIRED', message: 'Password is required to add a passkey' },
+};
+
+/** 400 wrong password from PASSKEY-SETUP / PASSKEY-REMOVE. */
+export const PASSKEY_WRONG_PASSWORD_400 = {
+    status: 400,
+    json: { success: false, message: 'Password is incorrect' },
+};
+
+/** 400 PASSWORD_REQUIRED from PASSKEY-REMOVE (always needs the password). */
+export const PASSKEY_REMOVE_PASSWORD_REQUIRED_400 = {
+    status: 400,
+    json: { success: false, code: 'PASSWORD_REQUIRED', message: 'Password is required to remove a passkey' },
+};
+
+/** 400 PASSKEY_NAME_INVALID from PASSKEY-SETUP / PASSKEY-CONFIRM / PASSKEY-RENAME. */
+export const PASSKEY_NAME_INVALID_400 = {
+    status: 400,
+    json: { success: false, code: 'PASSKEY_NAME_INVALID', message: 'Passkey name must be 1–64 characters' },
+};
+
+/** 404 PASSKEY_NOT_FOUND from PASSKEY-RENAME / PASSKEY-REMOVE. */
+export const PASSKEY_NOT_FOUND_404 = {
+    status: 404,
+    json: { success: false, code: 'PASSKEY_NOT_FOUND', message: 'Passkey not found' },
+};
+
+/** 403 PASSKEY_LAST_METHOD: an administrator's last passkey cannot be removed. */
+export const PASSKEY_LAST_METHOD_403 = {
+    status: 403,
+    json: {
+        success: false,
+        code: 'PASSKEY_LAST_METHOD',
+        message: 'Administrators need two-factor verification or a passkey. Add another passkey or turn on two-factor verification before removing this one.',
+    },
+};
+
+/**
+ * Replaces navigator.credentials and PublicKeyCredential in the page before
+ * the app boots (R27 D329, login PageSpec §5.14):
+ *
+ *   form 'autofill'     both probes answer true (conditional mediation on)
+ *   form 'button'       conditional mediation false, WebAuthn otherwise there
+ *   form 'unsupported'  no PublicKeyCredential and no navigator.credentials
+ *
+ * `behaviour` drives navigator.credentials.get: 'success' (a conditional
+ * call stays pending until aborted, as a browser waiting on autofill does),
+ * 'autofillSuccess' (a conditional call resolves at once — picking a listed
+ * passkey), 'cancel' (NotAllowedError), 'security' (SecurityError) or 'hang'.
+ * `createBehaviour` drives navigator.credentials.create: 'success', 'cancel',
+ * 'security', 'invalidState' or 'hang'.
+ *
+ * Every call is recorded in window.__passkeyCalls with its mediation, challenge
+ * (base64url), rpId, decoded allow/exclude credential ids, and an `aborted`
+ * flag that flips when the call's signal fires.
+ */
+export async function mockPasskeyCredentials(page, options = {}) {
+    const {
+        form = 'autofill',
+        behaviour = 'success',
+        createBehaviour = 'success',
+    } = options;
+    await page.addInitScript((config) => {
+        window.__passkeyCalls = [];
+        const toBytes = (value) => {
+            if (!value) {
+                return null;
+            }
+            if (typeof ArrayBuffer !== 'undefined' && value instanceof ArrayBuffer) {
+                return new Uint8Array(value);
+            }
+            if (ArrayBuffer.isView(value)) {
+                return new Uint8Array(value.buffer, value.byteOffset, value.byteLength);
+            }
+            return null;
+        };
+        const b64url = (value) => {
+            const bytes = toBytes(value);
+            if (!bytes) {
+                return null;
+            }
+            let binary = '';
+            for (const byte of bytes) {
+                binary += String.fromCharCode(byte);
+            }
+            return btoa(binary).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+        };
+        const describe = (method, callOptions = {}) => {
+            const publicKey = callOptions.publicKey ?? {};
+            const ids = (list) => (Array.isArray(list) ? list.map((item) => (
+                typeof item?.id === 'string' ? item.id : b64url(item?.id)
+            )) : null);
+            const record = {
+                method,
+                mediation: callOptions.mediation ?? 'optional',
+                hasSignal: Boolean(callOptions.signal),
+                aborted: false,
+                challenge: b64url(publicKey.challenge),
+                rpId: publicKey.rpId ?? publicKey.rp?.id ?? null,
+                timeout: publicKey.timeout ?? null,
+                userVerification: publicKey.userVerification
+                    ?? publicKey.authenticatorSelection?.userVerification ?? null,
+                allowCredentials: ids(publicKey.allowCredentials),
+                excludeCredentials: ids(publicKey.excludeCredentials),
+                userName: publicKey.user?.name ?? null,
+                residentKey: publicKey.authenticatorSelection?.residentKey ?? null,
+            };
+            window.__passkeyCalls.push(record);
+            if (callOptions.signal) {
+                const mark = () => {
+                    record.aborted = true;
+                };
+                if (callOptions.signal.aborted) {
+                    mark();
+                } else {
+                    callOptions.signal.addEventListener('abort', mark, { once: true });
+                }
+            }
+            return record;
+        };
+        const makeError = (name, message) => {
+            try {
+                return new DOMException(message, name);
+            } catch {
+                const error = new Error(message);
+                error.name = name;
+                return error;
+            }
+        };
+        const hang = (signal) => new Promise((resolve, reject) => {
+            const abort = () => reject(makeError('AbortError', 'The request was aborted.'));
+            if (signal?.aborted) {
+                abort();
+                return;
+            }
+            signal?.addEventListener('abort', abort, { once: true });
+        });
+        const wrap = (payload) => ({ ...payload, toJSON: () => payload });
+        if (config.form === 'unsupported') {
+            try {
+                Object.defineProperty(navigator, 'credentials', { value: undefined, configurable: true });
+            } catch {
+                // Navigator locked down in this engine; the probe below still fails.
+            }
+            try {
+                delete window.PublicKeyCredential;
+            } catch {
+                // Fall through to the assignment below.
+            }
+            try {
+                Object.defineProperty(window, 'PublicKeyCredential', { value: undefined, configurable: true });
+            } catch {
+                // Already gone.
+            }
+            return;
+        }
+        function FakePublicKeyCredential() {}
+        FakePublicKeyCredential.isConditionalMediationAvailable = () => Promise.resolve(config.form === 'autofill');
+        FakePublicKeyCredential.isUserVerifyingPlatformAuthenticatorAvailable = () => Promise.resolve(true);
+        window.PublicKeyCredential = FakePublicKeyCredential;
+        const credentials = {
+            async get(callOptions = {}) {
+                const conditional = callOptions.mediation === 'conditional';
+                describe('get', callOptions);
+                let mode = config.behaviour;
+                if (conditional && mode === 'success') {
+                    // A conditional request waits for the visitor to pick a
+                    // saved passkey, or to move on (then it is aborted).
+                    mode = 'hang';
+                }
+                if (mode === 'hang') {
+                    return hang(callOptions.signal);
+                }
+                if (mode === 'cancel') {
+                    throw makeError('NotAllowedError', 'The operation either timed out or was not allowed.');
+                }
+                if (mode === 'security') {
+                    throw makeError('SecurityError', 'This is an invalid domain.');
+                }
+                return wrap(config.assertion);
+            },
+            async create(callOptions = {}) {
+                describe('create', callOptions);
+                if (config.createBehaviour === 'hang') {
+                    return hang(callOptions.signal);
+                }
+                if (config.createBehaviour === 'cancel') {
+                    throw makeError('NotAllowedError', 'The operation either timed out or was not allowed.');
+                }
+                if (config.createBehaviour === 'security') {
+                    throw makeError('SecurityError', 'This is an invalid domain.');
+                }
+                if (config.createBehaviour === 'invalidState') {
+                    throw makeError('InvalidStateError', 'The authenticator is already registered.');
+                }
+                return wrap(config.registration);
+            },
+        };
+        try {
+            Object.defineProperty(navigator, 'credentials', { value: credentials, configurable: true });
+        } catch {
+            navigator.credentials = credentials;
+        }
+    }, {
+        form,
+        behaviour,
+        createBehaviour,
+        assertion: options.assertion ?? PASSKEY_ASSERTION,
+        registration: options.registration ?? PASSKEY_REGISTRATION,
+    });
+}
+
 /**
  * Installs the standard anonymous/auth API surface used by app bootstrap.
  *
@@ -815,4 +1251,11 @@ export async function mockBaseApi(page) {
         route.fulfill({ json: siteBrandingCurrent() }));
     await page.route('**/api/site/branding/logo**', (route) =>
         route.fulfill(LOGO_NOT_FOUND));
+    // The nine passkey endpoints (R27): the server with passkeys switched off
+    // answers 503 everywhere and an empty list. A spec registering its own
+    // route afterwards takes precedence.
+    await page.route('**/api/auth/passkey/list', (route) => route.fulfill({ json: PASSKEY_EMPTY }));
+    for (const action of ['request-login', 'login', 'request-verify', 'verify', 'setup', 'confirm', 'rename', 'remove']) {
+        await page.route(`**/api/auth/passkey/${action}`, (route) => route.fulfill(PASSKEY_UNAVAILABLE_503));
+    }
 }

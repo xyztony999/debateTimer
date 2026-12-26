@@ -2,6 +2,11 @@ import { describe, it, expect } from 'bun:test';
 import {
     DEFAULT_LOCKOUT_MINUTES,
     attemptsRemainingOf,
+    classifyPasskeyAddError,
+    classifyPasskeyAddFailure,
+    classifyPasskeyError,
+    classifyPasskeyFailure,
+    classifyPasskeySecondFactorFailure,
     classifyPasswordProofFailure,
     classifySecondFactorFailure,
     currentGateStep,
@@ -235,6 +240,113 @@ describe('noticeLanguage', () => {
         expect(noticeLanguage('en-US')).toBe('en');
         expect(noticeLanguage('de')).toBe('en');
         expect(noticeLanguage(undefined)).toBe('en');
+    });
+});
+
+describe('classifyPasskeyFailure (sign-in entry, FX-095)', () => {
+    it('rejected: 401 is one uniform answer without a code', () => {
+        expect(classifyPasskeyFailure({ success: false, status: 401, message: 'Passkey verification failed' }))
+            .toEqual({ kind: 'rejected', message: 'Passkey verification failed' });
+    });
+
+    it('expired: 400 CHALLENGE_INVALID', () => {
+        expect(classifyPasskeyFailure({
+            success: false, status: 400, code: 'CHALLENGE_INVALID', message: 'Challenge invalid',
+        })).toEqual({ kind: 'expired', message: 'Challenge invalid' });
+        // Another 400 is not the expired branch.
+        expect(classifyPasskeyFailure({ success: false, status: 400, message: 'bad shape' }).kind).toBe('failed');
+    });
+
+    it('disabled: 403', () => {
+        expect(classifyPasskeyFailure({ success: false, status: 403, message: 'Account is disabled' }))
+            .toEqual({ kind: 'disabled', message: 'Account is disabled' });
+    });
+
+    it('tooMany: 429 takes minutes from Retry-After or the default window', () => {
+        expect(classifyPasskeyFailure({ success: false, status: 429, retryAfterSec: 119, message: 'm' }))
+            .toEqual({ kind: 'tooMany', message: 'm', minutes: 2 });
+        expect(classifyPasskeyFailure({ success: false, status: 429, retryAfterSec: null, message: 'm' }))
+            .toEqual({ kind: 'tooMany', message: 'm', minutes: DEFAULT_LOCKOUT_MINUTES });
+    });
+
+    it('unavailable: 503', () => {
+        expect(classifyPasskeyFailure({ success: false, status: 503, code: 'PASSKEY_UNAVAILABLE', message: 'off' }))
+            .toEqual({ kind: 'unavailable', message: 'off' });
+    });
+
+    it('failed: network errors, 5xx and anything unforeseen', () => {
+        expect(classifyPasskeyFailure({ success: false, status: 500, message: 'boom' }))
+            .toEqual({ kind: 'failed', message: 'boom' });
+        expect(classifyPasskeyFailure({ success: false, message: 'Network Error' }))
+            .toEqual({ kind: 'failed', message: 'Network Error' });
+        expect(classifyPasskeyFailure(undefined)).toEqual({ kind: 'failed', message: '' });
+    });
+});
+
+describe('classifyPasskeySecondFactorFailure (FX-103)', () => {
+    it('expired: 400 TICKET_INVALID', () => {
+        expect(classifyPasskeySecondFactorFailure({
+            success: false, status: 400, code: 'TICKET_INVALID', message: 'Verification session expired',
+        })).toEqual({ kind: 'expired', message: 'Verification session expired' });
+    });
+
+    it('keeps the sign-in branches: 401, 403, 429, 503, other', () => {
+        expect(classifyPasskeySecondFactorFailure({ success: false, status: 401, message: 'x' }).kind).toBe('rejected');
+        expect(classifyPasskeySecondFactorFailure({ success: false, status: 403, message: 'x' }).kind).toBe('disabled');
+        expect(classifyPasskeySecondFactorFailure({ success: false, status: 429, retryAfterSec: 60, message: 'x' }))
+            .toEqual({ kind: 'tooMany', message: 'x', minutes: 1 });
+        expect(classifyPasskeySecondFactorFailure({ success: false, status: 503, message: 'x' }).kind).toBe('unavailable');
+        expect(classifyPasskeySecondFactorFailure({ success: false, status: 400, message: 'x' }).kind).toBe('failed');
+        // CHALLENGE_INVALID is not the ticket branch: the ticket is still
+        // valid, so this stays on the code form as the generic failure.
+        expect(classifyPasskeySecondFactorFailure({
+            success: false, status: 400, code: 'CHALLENGE_INVALID', message: 'x',
+        }).kind).toBe('failed');
+    });
+});
+
+describe('classifyPasskeyError (browser calls)', () => {
+    it('treats user dismissal and our abort as a cancel', () => {
+        expect(classifyPasskeyError({ name: 'NotAllowedError' })).toEqual({ kind: 'cancelled', name: 'NotAllowedError' });
+        expect(classifyPasskeyError({ name: 'AbortError' })).toEqual({ kind: 'cancelled', name: 'AbortError' });
+    });
+
+    it('SecurityError is the wrong-address branch', () => {
+        expect(classifyPasskeyError({ name: 'SecurityError' }))
+            .toEqual({ kind: 'wrongAddress', name: 'SecurityError' });
+    });
+
+    it('anything else is a failure', () => {
+        expect(classifyPasskeyError(new TypeError('nope'))).toEqual({ kind: 'failed', name: 'TypeError' });
+        expect(classifyPasskeyError(undefined)).toEqual({ kind: 'failed', name: '' });
+    });
+});
+
+describe('classifyPasskeyAddFailure / classifyPasskeyAddError (FX-224)', () => {
+    it('maps the 400 codes the add endpoints send', () => {
+        expect(classifyPasskeyAddFailure({ status: 400, code: 'PASSWORD_REQUIRED', message: 'm' }).kind).toBe('passwordRequired');
+        expect(classifyPasskeyAddFailure({ status: 400, message: 'Password is incorrect' }).kind).toBe('wrongPassword');
+        expect(classifyPasskeyAddFailure({ status: 400, code: 'PASSKEY_LIMIT_REACHED', message: 'm' }).kind).toBe('limitReached');
+        expect(classifyPasskeyAddFailure({ status: 400, code: 'PASSKEY_TAKEN', message: 'm' }).kind).toBe('taken');
+        expect(classifyPasskeyAddFailure({ status: 400, code: 'PASSKEY_VERIFICATION_FAILED', message: 'm' }).kind).toBe('verificationFailed');
+        expect(classifyPasskeyAddFailure({ status: 400, code: 'CHALLENGE_INVALID', message: 'm' }).kind).toBe('expired');
+        expect(classifyPasskeyAddFailure({ status: 400, code: 'PASSKEY_NAME_INVALID', message: 'm' }).kind).toBe('nameInvalid');
+        expect(classifyPasskeyAddFailure({ status: 400, message: 'something else' }).kind).toBe('other');
+    });
+
+    it('maps 503, gate required and other statuses', () => {
+        expect(classifyPasskeyAddFailure({ status: 503, message: 'm' }).kind).toBe('unavailable');
+        expect(classifyPasskeyAddFailure({ status: 403, code: 'GATE_REQUIRED', message: 'm' }).kind).toBe('gateRequired');
+        expect(classifyPasskeyAddFailure({ status: 500, message: 'm' }).kind).toBe('other');
+    });
+
+    it('maps browser errors', () => {
+        expect(classifyPasskeyAddError({ name: 'InvalidStateError' }).kind).toBe('taken');
+        expect(classifyPasskeyAddError({ name: 'SecurityError' }).kind).toBe('wrongAddress');
+        expect(classifyPasskeyAddError({ name: 'NotAllowedError' }).kind).toBe('cancelled');
+        expect(classifyPasskeyAddError({ name: 'AbortError' }).kind).toBe('cancelled');
+        expect(classifyPasskeyAddError({ name: 'UnknownError' }).kind).toBe('other');
+        expect(classifyPasskeyAddError(undefined).kind).toBe('other');
     });
 });
 

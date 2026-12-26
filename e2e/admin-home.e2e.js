@@ -200,6 +200,14 @@ test('the account row says when two-step is off and opens the account settings t
     await expect(page).toHaveURL(/\/settings\/account$/);
 });
 
+test('the account row says passkeys only with their count when the authenticator is off (R27)', async ({ page }) => {
+    await openHome(page, { summary: { selfTotp: { enabled: false, passkeyCount: 2 } } });
+
+    const account = page.getByRole('link', { name: 'Account and security for boss' });
+    await expect(account.getByText('Passkeys only (2); authenticator off', { exact: true })).toBeVisible();
+    await expect(account.getByText('Two-step verification off', { exact: true })).toHaveCount(0);
+});
+
 test('the home page asks only the overview aggregate', async ({ page }) => {
     const asked = [];
     page.on('request', (request) => {

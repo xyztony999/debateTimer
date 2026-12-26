@@ -177,6 +177,130 @@ export function classifyPasswordProofFailure(result) {
 }
 
 /**
+ * Failure of the passkey sign-in entry (login PageSpec FX-095): HTTP answers
+ * from request-login / passkey/login, sorted into the sentences the entry
+ * shows. 401 is one uniform answer on the passwordless path (unknown
+ * credential, failed verification, account attempt limit) — it has no code.
+ *
+ *   rejected      verification did not pass (401)
+ *   expired       the challenge is gone or spent (400 CHALLENGE_INVALID)
+ *   disabled      the account is disabled (403)
+ *   tooMany       rate-limited (429), wait `minutes`
+ *   unavailable   passkeys are off on this site (503)
+ *   failed        anything else
+ */
+export function classifyPasskeyFailure(result) {
+    const message = result?.message || '';
+    if (result?.status === 401) {
+        return { kind: 'rejected', message };
+    }
+    if (result?.status === 400 && result?.code === 'CHALLENGE_INVALID') {
+        return { kind: 'expired', message };
+    }
+    if (result?.status === 403) {
+        return { kind: 'disabled', message };
+    }
+    if (result?.status === 429) {
+        return { kind: 'tooMany', message, minutes: retryAfterMinutes(result?.retryAfterSec) };
+    }
+    if (result?.status === 503) {
+        return { kind: 'unavailable', message };
+    }
+    return { kind: 'failed', message };
+}
+
+/**
+ * Failure of the passkey option on the second-factor step (FX-103). Same
+ * answers as the sign-in entry except the ticket: 400 TICKET_INVALID sends
+ * the visitor back to the password step, and a 429 (account attempt limit,
+ * ticket already voided) does the same with the wait sentence.
+ */
+export function classifyPasskeySecondFactorFailure(result) {
+    const message = result?.message || '';
+    if (result?.status === 400 && result?.code === 'TICKET_INVALID') {
+        return { kind: 'expired', message };
+    }
+    if (result?.status === 401) {
+        return { kind: 'rejected', message };
+    }
+    if (result?.status === 403) {
+        return { kind: 'disabled', message };
+    }
+    if (result?.status === 429) {
+        return { kind: 'tooMany', message, minutes: retryAfterMinutes(result?.retryAfterSec) };
+    }
+    if (result?.status === 503) {
+        return { kind: 'unavailable', message };
+    }
+    return { kind: 'failed', message };
+}
+
+/**
+ * Browser errors raised by navigator.credentials.get / create.
+ * NotAllowedError (user dismissed the dialog, or it timed out) and AbortError
+ * (our own abort) are cancellations, not failures (FX-092, FX-223).
+ */
+export function classifyPasskeyError(error) {
+    const name = typeof error?.name === 'string' ? error.name : '';
+    if (name === 'NotAllowedError' || name === 'AbortError') {
+        return { kind: 'cancelled', name };
+    }
+    if (name === 'SecurityError') {
+        return { kind: 'wrongAddress', name };
+    }
+    return { kind: 'failed', name };
+}
+
+/**
+ * Failure while adding a passkey (account PageSpec FX-224), both the HTTP
+ * answers to PASSKEY-SETUP / PASSKEY-CONFIRM and the browser errors.
+ */
+export function classifyPasskeyAddFailure(result) {
+    const message = result?.message || '';
+    if (result?.status === 503) {
+        return { kind: 'unavailable', message };
+    }
+    if (result?.status === 403 && result?.code === 'GATE_REQUIRED') {
+        return { kind: 'gateRequired', message };
+    }
+    if (result?.status === 400) {
+        switch (result?.code) {
+            case 'PASSWORD_REQUIRED':
+                return { kind: 'passwordRequired', message };
+            case 'PASSKEY_LIMIT_REACHED':
+                return { kind: 'limitReached', message };
+            case 'PASSKEY_TAKEN':
+                return { kind: 'taken', message };
+            case 'PASSKEY_VERIFICATION_FAILED':
+                return { kind: 'verificationFailed', message };
+            case 'CHALLENGE_INVALID':
+                return { kind: 'expired', message };
+            case 'PASSKEY_NAME_INVALID':
+                return { kind: 'nameInvalid', message };
+            default:
+                return /password/i.test(message)
+                    ? { kind: 'wrongPassword', message }
+                    : { kind: 'other', message };
+        }
+    }
+    return { kind: 'other', message };
+}
+
+export function classifyPasskeyAddError(error) {
+    const name = typeof error?.name === 'string' ? error.name : '';
+    if (name === 'InvalidStateError') {
+        return { kind: 'taken', name };
+    }
+    if (name === 'SecurityError') {
+        return { kind: 'wrongAddress', name };
+    }
+    if (name === 'NotAllowedError' || name === 'AbortError') {
+        return { kind: 'cancelled', name };
+    }
+    return { kind: 'other', name };
+}
+
+/**
  * Splits the consent sentence around the words that name the privacy notice,
  * so those words can be the link that opens it.
  *   "I have read and agree to the Privacy Notice" + "Privacy notice"

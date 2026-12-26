@@ -147,7 +147,10 @@ export function FeedbackProvider({ children }) {
                     severity={snackbar.severity}
                     variant="filled"
                     elevation={6}
-                    sx={{ width: '100%' }}
+                    sx={{
+                        width: '100%',
+                        ...(snackbar.severity === 'success' ? { color: 'common.white' } : {}),
+                    }}
                 >
                     {snackbar.message}
                 </Alert>
@@ -178,6 +181,10 @@ export function FeedbackProvider({ children }) {
                         color={confirmState.confirmColor}
                         variant="contained"
                         autoFocus
+                        sx={(theme) => (confirmState.confirmColor === 'warning'
+                            && theme.palette.mode === 'light'
+                            ? { color: theme.palette.text.primary }
+                            : undefined)}
                     >
                         {confirmState.confirmLabel || t('common.confirm')}
                     </Button>

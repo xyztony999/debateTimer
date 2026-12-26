@@ -16,6 +16,8 @@ import { migrateLegacyConfigurations } from '../lib/migrateConfigurations.js';
 import {
     createEmailBindRateLimiter,
     createLoginRateLimiter,
+    createPasskeyAttemptLimiter,
+    createPasskeyRateLimiter,
     createPasswordResetEmailRateLimiter,
     createPasswordResetRequestRateLimiter,
     createRegisterEmailRateLimiter,
@@ -69,6 +71,16 @@ import { createPreloginTickets, TICKET_TTL_MS } from '../lib/preloginTickets.js'
 import { pendingGates } from '../lib/authGates.js';
 import { PRIVACY_NOTICE_VERSION } from '../lib/privacyNotices.js';
 import { parseObjectId } from '../lib/ids.js';
+import { createPasskeyChallenges } from '../lib/passkeyChallenges.js';
+import { createWebAuthn } from '../lib/webauthn.js';
+import { passkeyCount } from '../lib/passkeyStore.js';
+import { createPasskeyRouter } from './passkey.js';
+
+// Default readiness for isolated harnesses that did not inject a resolver:
+// passkeys count as unavailable, which keeps pendingGates identical to v1.4.
+const UNAVAILABLE_PASSKEY_RP = Object.freeze({
+    ready: false, rpId: null, origin: null, source: null, reason: 'not_configured', siteName: null,
+});
 
 const USERNAME_RE = /^[a-z0-9_]{3,32}$/;
 const RECENT_PASSWORD_WINDOW_MS = 600_000;
@@ -120,6 +132,15 @@ export function createAuthRouter({
     passwordResetEmailLimiter = createPasswordResetEmailRateLimiter(),
     emailBindLimiter = createEmailBindRateLimiter(),
     registerEmailLimiter = createRegisterEmailRateLimiter(),
+    // R27 passkeys: the resolver, challenge store, attempt limiter and the
+    // adapter factory are injectable so route tests need no real authenticator
+    // and isolated harnesses keep the pre-R27 behaviour (passkeys unavailable).
+    passkeyChallenges = createPasskeyChallenges(),
+    passkeyAttemptLimiter = createPasskeyAttemptLimiter(),
+    passkeyRateLimit = createPasskeyRateLimiter(),
+    resolvePasskey = async () => UNAVAILABLE_PASSKEY_RP,
+    passkeyReady,
+    webAuthnFactory = createWebAuthn,
 }) {
     const router = Router();
     const audit = createAuditRecorder(auditLogs);
@@ -161,13 +182,21 @@ export function createAuthRouter({
         };
     }
 
+    // Whether passkeys are usable for the pending-gates rule (R27): the
+    // caller-injected function, else derived from the per-request resolver.
+    const isPasskeyReady = typeof passkeyReady === 'function'
+        ? passkeyReady
+        : async () => Boolean((await resolvePasskey())?.ready);
+
     // The shape every "you are signed in" response shares (R20): the public
-    // projection plus the post-login steps the account still owes.
-    function sessionUser(userDoc) {
+    // projection plus the post-login steps the account still owes. Async
+    // since R27 (the administrator enrolment rule may consult passkey
+    // availability, which is read lazily only for that one case).
+    async function sessionUser(userDoc) {
         return {
             status: 'ok',
             ...publicUser(userDoc),
-            pending: pendingGates(userDoc),
+            pending: await pendingGates(userDoc, { totpReady: isTotpReady(), passkeyReady: isPasskeyReady }),
         };
     }
 
@@ -193,7 +222,10 @@ export function createAuthRouter({
     // Creates the session and records it. The audit write is awaited before
     // the cookie goes out, so a sign-in that cannot be recorded does not
     // hand out a session.
-    async function signIn(req, res, userDoc, { status = 200, extra = {} } = {}) {
+    // `method` (R27): how the session was established — 'password' for every
+    // password-based path (including a passkey used as the second factor) and
+    // 'passkey' for passwordless passkey sign-in (EP-IDENT-13).
+    async function signIn(req, res, userDoc, { status = 200, extra = {}, method = 'password' } = {}) {
         const token = await createSession(sessions, userDoc._id);
         await audit.record({
             type: 'login_succeeded',
@@ -202,9 +234,10 @@ export function createAuthRouter({
             req,
             actorUserId: userDoc._id,
             subjectUserId: userDoc._id,
+            detail: { method },
         });
         res.cookie(SESSION_COOKIE_NAME, token, getCookieOptions());
-        res.status(status).json({ success: true, data: { ...sessionUser(userDoc), ...extra } });
+        res.status(status).json({ success: true, data: { ...(await sessionUser(userDoc)), ...extra } });
     }
 
     router.get('/status', async (_req, res) => {
@@ -216,7 +249,17 @@ export function createAuthRouter({
             // anonymous forgot-password page and the settings email card keep
             // hiding. Async since R25: the decision reads the database.
             const state = await registrationState();
-            res.json({ success: true, data: { ...state, mailReady: await mailer.isMailReady(appSettings) } });
+            // passkeyReady (R27 D36): whether passkeys are usable on this
+            // server at all — no account information, anonymous read.
+            const passkey = await resolvePasskey();
+            res.json({
+                success: true,
+                data: {
+                    ...state,
+                    mailReady: await mailer.isMailReady(appSettings),
+                    passkeyReady: passkey?.ready === true,
+                },
+            });
         } catch (error) {
             console.error('GET /api/auth/status', error);
             res.status(500).json({ success: false, message: error.message });
@@ -343,7 +386,7 @@ export function createAuthRouter({
             const token = await createSession(sessions, user._id);
             res.cookie(SESSION_COOKIE_NAME, token, getCookieOptions());
             // The response shape does not change when an email rode along.
-            res.status(201).json({ success: true, data: sessionUser(user) });
+            res.status(201).json({ success: true, data: await sessionUser(user) });
 
             // After the response: deliver the verification mail (M-2
             // precedent). A failed delivery is logged redacted, drops the
@@ -432,7 +475,15 @@ export function createAuthRouter({
                 const ticket = tickets.issue(user._id);
                 res.json({
                     success: true,
-                    data: { status: 'totp_required', ticket, expiresIn: TICKET_TTL_MS / 1000 },
+                    data: {
+                        status: 'totp_required',
+                        ticket,
+                        expiresIn: TICKET_TTL_MS / 1000,
+                        // R27: how many passkeys the account has — only someone
+                        // who passed the password step sees this number; the
+                        // second-factor page shows its passkey entry when > 0.
+                        passkeyCount: passkeyCount(user),
+                    },
                 });
                 return;
             }
@@ -455,7 +506,7 @@ export function createAuthRouter({
         }
     });
 
-    router.get('/me', (req, res) => {
+    router.get('/me', async (req, res) => {
         try {
             if (!req.user) {
                 res.status(401).json({ success: false, message: 'Authentication required' });
@@ -464,7 +515,7 @@ export function createAuthRouter({
             // req.authUser is the full document when the real auth middleware
             // ran; without it there is nothing to derive, so no steps are owed.
             const data = req.authUser
-                ? { ...sessionUser(req.authUser), ...ownEmailFields(req.authUser) }
+                ? { ...(await sessionUser(req.authUser)), ...ownEmailFields(req.authUser) }
                 : { status: 'ok', ...req.user, pending: [] };
             res.json({ success: true, data });
         } catch (error) {
@@ -505,24 +556,34 @@ export function createAuthRouter({
         return true;
     }
 
-    router.get('/totp/status', authenticated, (req, res) => {
-        const user = req.authUser;
-        if (!user) {
-            fail(res, 401, 'Authentication required');
-            return;
+    router.get('/totp/status', authenticated, async (req, res) => {
+        try {
+            const user = req.authUser;
+            if (!user) {
+                fail(res, 401, 'Authentication required');
+                return;
+            }
+            const enabled = user.totp?.enabled === true;
+            // R27: the account's own passkey facts joined this endpoint
+            // (passkeyReady: usable on this server; passkeyCount: 0–5).
+            const passkey = await resolvePasskey();
+            res.setHeader('Cache-Control', 'no-store');
+            res.json({
+                success: true,
+                data: {
+                    available: isTotpReady(),
+                    enabled,
+                    enforced: user.role === 'admin',
+                    needsPassword: !needsPasswordProof(req),
+                    recoveryCodesRemaining: enabled ? countRecoveryCodes(user) : null,
+                    passkeyReady: passkey?.ready === true,
+                    passkeyCount: passkeyCount(user),
+                },
+            });
+        } catch (error) {
+            console.error('GET /api/auth/totp/status', error);
+            res.status(500).json({ success: false, message: error.message });
         }
-        const enabled = user.totp?.enabled === true;
-        res.setHeader('Cache-Control', 'no-store');
-        res.json({
-            success: true,
-            data: {
-                available: isTotpReady(),
-                enabled,
-                enforced: user.role === 'admin',
-                needsPassword: !needsPasswordProof(req),
-                recoveryCodesRemaining: enabled ? countRecoveryCodes(user) : null,
-            },
-        });
     });
 
     router.post('/totp/setup', authenticated, async (req, res) => {
@@ -988,11 +1049,13 @@ export function createAuthRouter({
             // One conditional update does everything (I16/I17): new password,
             // token consumed, in-flight email verification dropped with it —
             // a reset must not leave a pending takeover path behind.
+            // The completion clears every passkey of the account in the same
+            // write (R27 D330, I28): the authenticator binding stays.
             const result = await users.updateOne(
                 { _id: target._id, 'passwordReset.tokenHash': tokenHash, 'passwordReset.expiresAt': { $gt: now } },
                 {
                     $set: { passwordHash: await hashPassword(req.body.password) },
-                    $unset: { passwordReset: '', emailPending: '' },
+                    $unset: { passwordReset: '', emailPending: '', passkeys: '' },
                 },
             );
             if (result.modifiedCount !== 1) {
@@ -1225,6 +1288,23 @@ export function createAuthRouter({
             res.status(500).json({ success: false, message: error.message });
         }
     });
+
+    // --- Passkeys (R27, S-01-08) -------------------------------------------
+    // The nine passkey endpoints live in their own module and share this
+    // router's ticket store, limiters, audit writer and signIn tail.
+    router.use('/passkey', createPasskeyRouter({
+        users,
+        auditLogs,
+        requireAuth: authenticated,
+        tickets,
+        challenges: passkeyChallenges,
+        attemptLimiter: passkeyAttemptLimiter,
+        totpAttemptLimiter,
+        rateLimit: passkeyRateLimit,
+        resolvePasskey,
+        webAuthnFactory,
+        signIn,
+    }));
 
     return router;
 }

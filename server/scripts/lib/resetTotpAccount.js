@@ -9,7 +9,8 @@
  */
 import { normalizeUsername } from '../../lib/password.js';
 import { CONSENT, recordAudit } from '../../lib/auditLog.js';
-import { removeTotp } from '../../lib/totpStore.js';
+import { resetTwoFactor } from '../../lib/totpStore.js';
+import { passkeyCount } from '../../lib/passkeyStore.js';
 
 /**
  * @returns {{ok: boolean, reason?: 'not_found'|'not_enabled', username: string, userId?: object}}
@@ -20,11 +21,13 @@ export async function resetTotpByUsername({ users, sessions, auditLogs }, rawUse
     if (!user) {
         return { ok: false, reason: 'not_found', username };
     }
-    if (user.totp?.enabled !== true) {
+    // R27 D299: the precondition is an authenticator binding OR at least one
+    // passkey — the reset clears both.
+    if (user.totp?.enabled !== true && passkeyCount(user) === 0) {
         return { ok: false, reason: 'not_enabled', username, userId: user._id };
     }
 
-    const { sessionsDestroyed } = await removeTotp(users, sessions, user._id);
+    const { sessionsDestroyed } = await resetTwoFactor(users, sessions, user._id);
     await recordAudit(auditLogs, {
         type: 'totp_reset',
         result: 'success',

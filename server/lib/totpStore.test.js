@@ -10,7 +10,7 @@ import {
     consumeRecoveryCode,
     consumeTotpStep,
     countRecoveryCodes,
-    removeTotp,
+    resetTwoFactor,
     setPendingTotp,
 } from './totpStore.js';
 
@@ -152,7 +152,7 @@ test('the stored secret decrypts only for its own account', () => {
     expect(() => decryptSecret(new ObjectId(), envelope)).toThrow();
 });
 
-test('clearTotp removes the sub-document and keeps sessions; removeTotp also signs out', async () => {
+test('clearTotp removes the sub-document and keeps sessions; resetTwoFactor clears passkeys too and signs out', async () => {
     const doc = userWithTotp();
     const sessions = createFakeCollection([
         { tokenHash: 'a', userId, createdAt: new Date(), expiresAt: new Date() },
@@ -166,10 +166,23 @@ test('clearTotp removes the sub-document and keeps sessions; removeTotp also sig
     expect(await clearTotp(selfDisable, userId)).toBe(false); // nothing left to clear
     expect(await sessions.countDocuments({ userId })).toBe(2);
 
-    const reset = createFakeCollection([userWithTotp()]);
-    const result = await removeTotp(reset, sessions, userId);
+    // R27: resetTwoFactor removes the authenticator binding AND every passkey
+    // (`$unset` both, no empty array left behind), then signs out everywhere.
+    const passkeys = [
+        { id: 'cred-1', publicKey: 'pk-1', algorithm: 'ES256', counter: 0, name: 'phone', addedAt: 1, lastUsedAt: null },
+        { id: 'cred-2', publicKey: 'pk-2', algorithm: 'ES256', counter: 3, name: 'laptop', addedAt: 2, lastUsedAt: 9 },
+    ];
+    const reset = createFakeCollection([{ ...userWithTotp(), passkeys }]);
+    const result = await resetTwoFactor(reset, sessions, userId);
     expect(result).toEqual({ removed: true, sessionsDestroyed: 2 });
     expect(reset.raw(userId)).not.toHaveProperty('totp');
+    expect(reset.raw(userId)).not.toHaveProperty('passkeys');
     expect(await sessions.countDocuments({ userId })).toBe(0);
     expect(await sessions.countDocuments()).toBe(1); // somebody else's session is untouched
+
+    // A passkey-only account (no authenticator binding) is reset as well.
+    const passkeyOnly = createFakeCollection([{ _id: userId, username: 'pk', passkeys }]);
+    expect(await resetTwoFactor(passkeyOnly, createFakeCollection(), userId))
+        .toEqual({ removed: true, sessionsDestroyed: 0 });
+    expect(passkeyOnly.raw(userId)).not.toHaveProperty('passkeys');
 });

@@ -38,7 +38,8 @@ import {
     SITE_BRANDING_DOC_ID,
     validateSiteBrandingInput,
 } from '../lib/siteBranding.js';
-import { removeTotp } from '../lib/totpStore.js';
+import { resetTwoFactor } from '../lib/totpStore.js';
+import { passkeyCount } from '../lib/passkeyStore.js';
 import {
     buildLinkBase,
     buildTokenLink,
@@ -64,6 +65,9 @@ function toAdminUser(user) {
         createdAt: user.createdAt,
         // Boolean only: nothing else about the second factor leaves the server.
         totpEnabled: Boolean(user.totp?.enabled),
+        // R27 (DA-17): how many passkeys the account holds (0–5) — a count
+        // only; names, credential ids and public keys never leave S-01.
+        passkeyCount: passkeyCount(user),
         // Masked at read time, never stored (R23 DA-12, R24 DA-14). The
         // verified address shows as emailMasked with status "verified"; an
         // in-flight candidate shows (masked) as "pending"; no address at all
@@ -231,8 +235,12 @@ export function createAdminRouter({
                     // announcement" (P-05 ANN read semantics).
                     announcement: isActiveNow(announcementDoc) ? userView(announcementDoc) : null,
                     mail,
-                    // The signed-in admin's own two-factor state only.
-                    selfTotp: { enabled: Boolean(req.authUser?.totp?.enabled) },
+                    // The signed-in admin's own two-factor state only (R27:
+                    // passkeyCount joined enabled, DA-19).
+                    selfTotp: {
+                        enabled: Boolean(req.authUser?.totp?.enabled),
+                        passkeyCount: passkeyCount(req.authUser),
+                    },
                     recentAudit: {
                         items: recentDocs.map((doc) => toAuditItem(doc, usernames)),
                         total: auditTotal,
@@ -348,7 +356,13 @@ export function createAdminRouter({
                 return;
             }
 
-            await users.updateOne({ _id: userId }, { $set: updates });
+            // R27 D330: a direct password reset clears every passkey of the
+            // account in the same write (the authenticator binding stays).
+            const update = { $set: updates };
+            if (Object.hasOwn(updates, 'passwordHash')) {
+                update.$unset = { passkeys: '' };
+            }
+            await users.updateOne({ _id: userId }, update);
             if (updates.disabled || updates.passwordHash) {
                 await destroyUserSessions(sessions, userId);
             }
@@ -504,7 +518,10 @@ export function createAdminRouter({
                 res.status(404).json({ success: false, message: 'User not found' });
                 return;
             }
-            if (user.totp?.enabled !== true) {
+            // R27 (DA-18): the precondition is an authenticator binding OR at
+            // least one passkey; only when neither exists is two-factor
+            // verification "not enabled" (message unchanged).
+            if (user.totp?.enabled !== true && passkeyCount(user) === 0) {
                 res.status(400).json({
                     success: false,
                     message: 'Two-factor authentication is not enabled for this user',
@@ -512,7 +529,9 @@ export function createAdminRouter({
                 return;
             }
 
-            await removeTotp(users, sessions, userId);
+            // Removes the authenticator binding AND all passkeys, signs the
+            // account out everywhere; the audit event stays `totp_reset`.
+            await resetTwoFactor(users, sessions, userId);
             await audit.record({
                 type: 'totp_reset',
                 result: 'success',

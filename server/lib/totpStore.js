@@ -64,9 +64,17 @@ export async function clearTotp(users, userId) {
     return result.modifiedCount === 1;
 }
 
-/** Removes two-factor verification from an account and signs it out everywhere. */
-export async function removeTotp(users, sessions, userId) {
-    const removed = await clearTotp(users, userId);
+/**
+ * Removes two-factor verification from an account — the authenticator binding
+ * AND every passkey (`$unset` both, leaving no empty array) — and signs the
+ * account out everywhere. Shared by the administrator reset (D-01 A7) and the
+ * break-glass script (R27 D299; formerly removeTotp, which touched only totp).
+ */
+export async function resetTwoFactor(users, sessions, userId) {
+    const result = await users.updateOne(
+        { _id: userId },
+        { $unset: { totp: '', passkeys: '' } },
+    );
     const signedOut = await sessions.deleteMany({ userId });
-    return { removed, sessionsDestroyed: signedOut?.deletedCount ?? 0 };
+    return { removed: result.modifiedCount === 1, sessionsDestroyed: signedOut?.deletedCount ?? 0 };
 }

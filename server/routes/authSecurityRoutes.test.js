@@ -377,7 +377,7 @@ test('login with two-factor enabled returns a pre-login ticket and creates no se
         expect(res.headers.get('set-cookie')).toBeNull();
         expect(cookie).toBeNull();
         expect(body.data).toEqual({
-            status: 'totp_required', ticket: expect.stringMatching(/^[0-9a-f]{64}$/), expiresIn: 300,
+            status: 'totp_required', ticket: expect.stringMatching(/^[0-9a-f]{64}$/), expiresIn: 300, passkeyCount: 0,
         });
         expect(await w.sessionCount()).toBe(0);
         // Nothing is recorded as a sign-in until the second factor passed.
@@ -621,6 +621,7 @@ test('status / setup / confirm: enrolment stores only ciphertext and hands out t
         const before = (await (await w.call('GET', '/api/auth/totp/status', { cookie })).json()).data;
         expect(before).toEqual({
             available: true, enabled: false, enforced: false, needsPassword: false, recoveryCodesRemaining: null,
+            passkeyReady: false, passkeyCount: 0,
         });
 
         const setupRes = await w.call('POST', '/api/auth/totp/setup', { body: {}, cookie });
@@ -695,6 +696,7 @@ test('status / setup / confirm: enrolment stores only ciphertext and hands out t
         const after = (await (await w.call('GET', '/api/auth/totp/status', { cookie })).json()).data;
         expect(after).toEqual({
             available: true, enabled: true, enforced: false, needsPassword: false, recoveryCodesRemaining: 10,
+            passkeyReady: false, passkeyCount: 0,
         });
 
         const trail = await w.trail();

@@ -68,10 +68,11 @@ export async function resetPasswordByUsername({ users, sessions, auditLogs }, ra
 
     const passwordHash = await hashPassword(rawPassword);
     // One update carries the whole fact: new password, any active reset link
-    // consumed, any pending email verification dropped with it.
+    // consumed, any pending email verification dropped with it, and (R27
+    // D330) every passkey cleared — the authenticator binding stays.
     await users.updateOne({ _id: user._id }, {
         $set: { passwordHash },
-        $unset: { passwordReset: '', emailPending: '' },
+        $unset: { passwordReset: '', emailPending: '', passkeys: '' },
     });
     const signedOut = await sessions.deleteMany({ userId: user._id });
 

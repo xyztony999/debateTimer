@@ -136,6 +136,35 @@ export function createRegisterEmailRateLimiter(env = process.env) {
 }
 
 /**
+ * Passkey anonymous endpoints (R27, EP-PROTECT-05 `passkeyAnonymous`): the
+ * four pre-login passkey endpoints (request-login / login / request-verify /
+ * verify) share ONE per-IP bucket, 60 requests per 15 minutes by default.
+ * Mounted ahead of the handlers, so requests answered 503 (feature disabled)
+ * or 400 (bad challenge) count too.
+ */
+export function createPasskeyRateLimiter(env = process.env) {
+    return createRateLimiter({
+        windowMs: positiveNumber(env.AUTH_PASSKEY_RATE_WINDOW_MS, 900_000),
+        max: positiveNumber(env.AUTH_PASSKEY_RATE_MAX, 60),
+    });
+}
+
+/**
+ * Passkey verification failures, keyed per ACCOUNT (EP-PROTECT-05
+ * `passkeyAttempt`): 5 failures per 15 minutes by default. A second,
+ * independent instance of the attempt limiter — separate from the TOTP
+ * counter (TOTP_ATTEMPT_RATE_*), so one path being limited never blocks the
+ * other. Counted only once a credential resolves to an account; reset on
+ * success.
+ */
+export function createPasskeyAttemptLimiter(env = process.env) {
+    return createAttemptLimiter({
+        windowMs: positiveNumber(env.PASSKEY_ATTEMPT_RATE_WINDOW_MS, 900_000),
+        max: positiveNumber(env.PASSKEY_ATTEMPT_RATE_MAX, 5),
+    });
+}
+
+/**
  * POST /api/admin/mail/test — per-ACCOUNT brake on test sends (R24 add-on
  * D161, 5 per hour by default): every call is a real SMTP delivery. The key
  * is the account, not the IP — the admin surface is signed in, and an

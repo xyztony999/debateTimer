@@ -12,7 +12,15 @@ import { pendingGates } from '../lib/authGates.js';
  *                         CURRENT notice version. A stale version is refused
  *                         with 409 so the client re-reads the notice first.
  */
-export function createPrivacyRouter({ users, auditLogs, requireAuth }) {
+export function createPrivacyRouter({
+    users,
+    auditLogs,
+    requireAuth,
+    // R27: whether passkeys are usable on this server — consulted by the
+    // pending-gates rule only for an administrator with no second factor at
+    // all. Defaults to unavailable for isolated harnesses.
+    passkeyReady = () => false,
+}) {
     const router = Router();
     const audit = createAuditRecorder(auditLogs);
 
@@ -62,7 +70,7 @@ export function createPrivacyRouter({ users, auditLogs, requireAuth }) {
                 data: {
                     version,
                     consentedAt: consentedAt.getTime(),
-                    pending: pendingGates(fresh ?? user),
+                    pending: await pendingGates(fresh ?? user, { passkeyReady }),
                 },
             });
         } catch (error) {

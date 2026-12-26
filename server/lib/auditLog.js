@@ -29,8 +29,16 @@ const DAY_MS = 24 * 60 * 60 * 1000;
 
 const ROLE_VALUES = new Set(['admin', 'user']);
 const LIFECYCLE_VALUES = new Set(['enabled', 'disabled']);
-const REASON_VALUES = new Set(['invalid_credentials', 'account_disabled']);
-const METHOD_VALUES = new Set(['code', 'recovery_code']);
+// login_failed reasons (EP-AUDIT-03) — narrowed per event type below: the
+// passkey failure event has its own vocabulary (EP-AUDIT-04, R27).
+const LOGIN_FAILURE_REASON_VALUES = new Set(['invalid_credentials', 'account_disabled']);
+const PASSKEY_FAILURE_REASON_VALUES = new Set(['verification_failed', 'counter_regression', 'account_disabled']);
+// totp_failed method (EP-IDENT-05)…
+const TOTP_METHOD_VALUES = new Set(['code', 'recovery_code']);
+// …versus how a session was established (EP-IDENT-13, R27): login_succeeded.
+const LOGIN_METHOD_VALUES = new Set(['password', 'passkey']);
+// Which passkey sign-in path ran (EP-IDENT-14, R27): passkey_login_succeeded.
+const PASSKEY_LOGIN_PATH_VALUES = new Set(['passwordless', 'second_factor']);
 // How a two-factor change was made…
 const TOTP_CHANNEL_VALUES = new Set(['self', 'forced_enrollment', 'admin', 'cli']);
 // …where a password-reset link came from (EP-IDENT-10, R23): the password
@@ -100,8 +108,22 @@ function isCount(value) {
 
 const FIELD_VALIDATORS = {
     role: (v) => ROLE_VALUES.has(v),
-    reason: (v) => REASON_VALUES.has(v),
-    method: (v) => METHOD_VALUES.has(v),
+    // R27: reason is narrowed by event type — login_failed speaks EP-AUDIT-03
+    // (invalid_credentials / account_disabled), passkey_login_failed speaks
+    // EP-AUDIT-04 (verification_failed / counter_regression / account_disabled).
+    reason: (v, type) => (
+        type === 'passkey_login_failed'
+            ? PASSKEY_FAILURE_REASON_VALUES.has(v)
+            : LOGIN_FAILURE_REASON_VALUES.has(v)
+    ),
+    // R27: method is narrowed by event type — totp_failed uses EP-IDENT-05,
+    // login_succeeded uses EP-IDENT-13 (EP-AUDIT-01/P-04 API v1.7 PA-10/PA-11).
+    method: (v, type) => (
+        type === 'login_succeeded'
+            ? LOGIN_METHOD_VALUES.has(v)
+            : TOTP_METHOD_VALUES.has(v)
+    ),
+    path: (v) => PASSKEY_LOGIN_PATH_VALUES.has(v),
     channel: (v, type) => (
         type === 'privacy_consented'
             ? CONSENT_CHANNEL_VALUES.has(v)
@@ -131,7 +153,11 @@ const FIELD_VALIDATORS = {
     attemptedUsername: (v) => typeof v === 'string' && ATTEMPTED_USERNAME_RE.test(v),
     rebind: (v) => typeof v === 'boolean',
     recoveryCodeCount: isCount,
-    remaining: isCount,
+    // remaining reuses the count validator; the passkey events narrow it to
+    // 0–5 (the per-account cap) by event type (P-04 API v1.7 PA-10).
+    remaining: (v, type) => (
+        isCount(v) && ((type === 'passkey_added' || type === 'passkey_removed') ? v <= 5 : true)
+    ),
     deleted: isCount,
     anonymized: isCount,
     by: (v) => UNPUBLISH_BY_VALUES.has(v),
@@ -166,7 +192,9 @@ const FIELD_VALIDATORS = {
 /** event type -> the only `detail` keys it may carry. */
 export const AUDIT_DETAIL_KEYS = Object.freeze({
     registered: ['role'],
-    login_succeeded: [],
+    // R27: how the session was established (EP-IDENT-13 password / passkey);
+    // pre-R27 events have no detail and read as password sign-ins.
+    login_succeeded: ['method'],
     login_failed: ['reason', 'attemptedUsername'],
     totp_succeeded: [],
     totp_failed: ['method'],
@@ -221,6 +249,14 @@ export const AUDIT_DETAIL_KEYS = Object.freeze({
     // the mode; never the logo bytes or the site name itself.
     site_branding_updated: ['nameLength', 'hasLogo', 'color', 'publicBase', 'mode'],
     site_branding_cleared: [],
+    // Passkey events (R27, module S-01-08, EP-AUDIT-01 #33~#37). Details are
+    // summaries only: which path, why it failed, how many remain, how long
+    // the new name is — never a credential id, public key or full name.
+    passkey_login_succeeded: ['path'],
+    passkey_login_failed: ['reason'],
+    passkey_added: ['remaining'],
+    passkey_removed: ['remaining'],
+    passkey_renamed: ['nameLength'],
 });
 
 export const AUDIT_EVENT_TYPES = Object.freeze(Object.keys(AUDIT_DETAIL_KEYS));
@@ -229,7 +265,9 @@ export const AUDIT_EVENT_TYPES = Object.freeze(Object.keys(AUDIT_DETAIL_KEYS));
 // mail_test_sent joined in R24 (D162): the test send is the first admin-
 // triggered governance action whose FAILURE is an expected, recorded outcome —
 // the whole point of the test is to expose a broken channel configuration.
-const FAILURE_TYPES = new Set(['login_failed', 'totp_failed', 'mail_test_sent']);
+// passkey_login_failed joined in R27: a signature-counter regression is a
+// possible cloned-authenticator signal the account owner must be able to see.
+const FAILURE_TYPES = new Set(['login_failed', 'totp_failed', 'mail_test_sent', 'passkey_login_failed']);
 export const AUDIT_FAILURE_TYPES = Object.freeze([...FAILURE_TYPES]);
 
 /** Event types a regular account may see in "my sign-in history". */
@@ -245,6 +283,12 @@ export const AUDIT_SELF_TYPES = Object.freeze([
     'password_reset_issued',
     'password_reset_completed',
     'email_bind_completed',
+    // R27 (D298): passkey sign-ins and passkey additions/removals are account
+    // safety facts; renaming a passkey is noise and stays admin-only.
+    'passkey_login_succeeded',
+    'passkey_login_failed',
+    'passkey_added',
+    'passkey_removed',
 ]);
 
 export const AUDIT_ADMIN_MAX_PAGE_SIZE = 100;

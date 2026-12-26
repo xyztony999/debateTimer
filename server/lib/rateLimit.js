@@ -104,6 +104,11 @@ export function createAttemptLimiter({ windowMs = 900_000, max = 5 } = {}) {
                 retryAfterSec: blocked ? retryAfterSec(times, now) : 0,
             };
         },
+        /** How many more failures the key may accumulate in the window, without counting one. */
+        remaining(key) {
+            const now = Date.now();
+            return Math.max(0, max - alive(key, now).length);
+        },
         reset(key) {
             failures.delete(key);
         },

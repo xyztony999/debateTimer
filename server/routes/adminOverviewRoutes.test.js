@@ -56,6 +56,7 @@ async function startWorld({ admin = { totp: true, consented: true } } = {}) {
             ...(admin.totp
                 ? { totp: { enabled: true, secretEnc: 'x', iv: 'x', authTag: 'x', boundAt: new Date() } }
                 : {}),
+            ...(admin.passkeys ? { passkeys: admin.passkeys } : {}),
         }]),
         sessions: createFakeCollection(),
         configurations: createFakeCollection(),
@@ -198,7 +199,7 @@ test('A10 aggregates the seven overview items from live reads and writes no audi
         expect(data).not.toHaveProperty('mailReady');
         expect(data.templateCount).toBe(0);
         expect(data.publicTemplateCount).toBe(0);
-        expect(data.selfTotp).toEqual({ enabled: true });
+        expect(data.selfTotp).toEqual({ enabled: true, passkeyCount: 0 });
         expect(data.recentAudit.total).toBe(7);
         expect(data.recentAudit.items).toHaveLength(5); // pageSize=5 semantics
         expect(data.recentAudit.items[0]).toMatchObject({
@@ -222,10 +223,35 @@ test('A10 reads a withdrawn announcement as no announcement, and reflects the ad
         });
         const { data } = await (await w.call('GET', '/api/admin/overview/summary')).json();
         expect(data.announcement).toBeNull();
-        expect(data.selfTotp).toEqual({ enabled: false });
+        expect(data.selfTotp).toEqual({ enabled: false, passkeyCount: 0 });
         expect(data.registration.source).toBe('env'); // no admin write yet
     } finally {
         w.stop();
+    }
+});
+
+test('R27: A10 selfTotp reports the admin\'s own passkey count alongside enabled', async () => {
+    const keys = [
+        { id: 'cred-1', publicKey: 'pk-1', algorithm: 'ES256', counter: 0, name: 'phone', addedAt: 1, lastUsedAt: null },
+        { id: 'cred-2', publicKey: 'pk-2', algorithm: 'ES256', counter: 0, name: 'laptop', addedAt: 2, lastUsedAt: null },
+    ];
+    const passkeyOnly = await startWorld({ admin: { totp: false, consented: true, passkeys: keys } });
+    try {
+        const { data } = await (await passkeyOnly.call('GET', '/api/admin/overview/summary')).json();
+        expect(data.selfTotp).toEqual({ enabled: false, passkeyCount: 2 });
+        // Count only — no passkey details in the summary.
+        const body = JSON.stringify(data);
+        expect(body).not.toContain('pk-1');
+        expect(body).not.toContain('cred-1');
+    } finally {
+        passkeyOnly.stop();
+    }
+    const both = await startWorld({ admin: { totp: true, consented: true, passkeys: [keys[0]] } });
+    try {
+        const { data } = await (await both.call('GET', '/api/admin/overview/summary')).json();
+        expect(data.selfTotp).toEqual({ enabled: true, passkeyCount: 1 });
+    } finally {
+        both.stop();
     }
 });
 

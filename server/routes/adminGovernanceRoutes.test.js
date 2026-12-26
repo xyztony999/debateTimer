@@ -91,7 +91,7 @@ async function start() {
     const trail = async () => (await world.auditLogs.find({}).sort({ at: 1, _id: 1 }).toArray());
     const types = async () => (await trail()).map((event) => event.type);
 
-    async function seedUser({ username, role = 'user', totp = false, sessions = 0 }) {
+    async function seedUser({ username, role = 'user', totp = false, sessions = 0, passkeys = [] }) {
         const id = new ObjectId();
         const doc = {
             _id: id, username, role, disabled: false, createdAt: Date.now(),
@@ -102,6 +102,9 @@ async function start() {
                 enabled: true, ...encryptSecret(id, Buffer.alloc(20, 1)), boundAt: new Date(),
                 recoveryCodeHashes: [hashRecoveryCode('ABCDEFGHI0')],
             };
+        }
+        if (passkeys.length > 0) {
+            doc.passkeys = passkeys;
         }
         await world.users.insertOne(doc);
         for (let index = 0; index < sessions; index += 1) {
@@ -121,25 +124,44 @@ async function start() {
 
 // ------------------------------------------------------------------- users
 
-test('user list reports two-factor status as a boolean and nothing more', async () => {
+test('user list reports two-factor status as facts only (totpEnabled + passkeyCount 0–5)', async () => {
     const w = await start();
     try {
+        const passkey = (id) => ({
+            id, publicKey: `secret-public-key-${id}`, algorithm: 'ES256', counter: 0,
+            name: `my ${id}`, addedAt: 1, lastUsedAt: null,
+        });
         const plain = await w.seedUser({ username: 'plain' });
         const enrolled = await w.seedUser({ username: 'enrolled', totp: true });
+        const passkeyOnly = await w.seedUser({
+            username: 'passkey_only', passkeys: [passkey('cred-one'), passkey('cred-two')],
+        });
+        const both = await w.seedUser({
+            username: 'both', totp: true, passkeys: [passkey('cred-three')],
+        });
         const res = await w.call('GET', '/api/admin/users');
         expect(res.status).toBe(200);
         const { data } = await res.json();
         const byId = Object.fromEntries(data.map((row) => [row.id, row]));
         expect(byId[String(plain)]).toEqual({
             id: String(plain), username: 'plain', role: 'user', disabled: false,
-            createdAt: expect.any(Number), totpEnabled: false,
+            createdAt: expect.any(Number), totpEnabled: false, passkeyCount: 0,
             emailMasked: null, emailStatus: 'unbound', emailPendingMasked: null,
         });
         expect(byId[String(enrolled)].totpEnabled).toBe(true);
-        // The secret envelope, recovery hashes and consent record never leave.
-        expect(JSON.stringify(data)).not.toContain('secretEnc');
-        expect(JSON.stringify(data)).not.toContain('recoveryCodeHashes');
-        expect(JSON.stringify(data)).not.toContain('privacy');
+        expect(byId[String(enrolled)].passkeyCount).toBe(0);
+        expect(byId[String(passkeyOnly)]).toMatchObject({ totpEnabled: false, passkeyCount: 2 });
+        expect(byId[String(both)]).toMatchObject({ totpEnabled: true, passkeyCount: 1 });
+        // The secret envelope, recovery hashes, consent record — and every
+        // passkey detail (name, credential id, public key) — never leave S-01.
+        const body = JSON.stringify(data);
+        expect(body).not.toContain('secretEnc');
+        expect(body).not.toContain('recoveryCodeHashes');
+        expect(body).not.toContain('privacy');
+        expect(body).not.toContain('secret-public-key');
+        expect(body).not.toContain('cred-one');
+        expect(body).not.toContain('passkeys');
+        expect(body).not.toContain('my cred');
     } finally {
         w.stop();
     }
@@ -199,6 +221,43 @@ test('PATCH records each fact that actually changed — and nothing for a no-op'
         // An invalid id records nothing.
         expect((await w.call('PATCH', '/api/admin/users/not-an-id', { role: 'admin' })).status).toBe(400);
         expect(await w.trail()).toHaveLength(3);
+    } finally {
+        w.stop();
+    }
+});
+
+test('R27: PATCH with a new password clears every passkey and keeps the authenticator binding (D330)', async () => {
+    const w = await start();
+    try {
+        const withKeys = await w.seedUser({
+            username: 'withkeys', totp: true, sessions: 1,
+            passkeys: [
+                { id: 'cred-a', publicKey: 'pk-a', algorithm: 'ES256', counter: 0, name: 'phone', addedAt: 1, lastUsedAt: null },
+                { id: 'cred-b', publicKey: 'pk-b', algorithm: 'ES256', counter: 2, name: 'laptop', addedAt: 2, lastUsedAt: 3 },
+            ],
+        });
+        const reset = await w.call('PATCH', `/api/admin/users/${withKeys}`, { password: 'another-pass-1' });
+        expect(reset.status).toBe(200);
+        expect((await reset.json()).data.passkeyCount).toBe(0);
+        expect(w.world.users.raw(withKeys).passkeys).toBeUndefined();
+        expect(w.world.users.raw(withKeys).totp.enabled).toBe(true);
+        expect(await w.world.sessions.countDocuments({ userId: withKeys })).toBe(0);
+        const [event] = await w.trail();
+        expect(event).toMatchObject({
+            type: 'password_reset', result: 'success', actorUserId: bossId, subjectUserId: withKeys,
+        });
+        expect(event.detail).toEqual({});
+        // No passkey identifier, key or extra detail in the event.
+        expect(JSON.stringify(event)).not.toContain('cred-');
+        expect(JSON.stringify(event)).not.toContain('pk-');
+
+        // A role/status-only PATCH leaves the passkeys there.
+        const keepKeys = await w.seedUser({
+            username: 'keepkeys',
+            passkeys: [{ id: 'cred-k', publicKey: 'pk-k', algorithm: 'ES256', counter: 0, name: 'phone', addedAt: 1, lastUsedAt: null }],
+        });
+        await w.call('PATCH', `/api/admin/users/${keepKeys}`, { role: 'admin' });
+        expect(w.world.users.raw(keepKeys).passkeys).toHaveLength(1);
     } finally {
         w.stop();
     }
@@ -415,7 +474,13 @@ test('publishing, withdrawing and forced takedown are recorded; same-state reque
 test('an administrator resets another account\'s two-factor verification; never their own', async () => {
     const w = await start();
     try {
-        const member = await w.seedUser({ username: 'locked_out', totp: true, sessions: 2 });
+        const member = await w.seedUser({
+            username: 'locked_out', totp: true, sessions: 2,
+            passkeys: [
+                { id: 'cred-1', publicKey: 'pk-1', algorithm: 'ES256', counter: 0, name: 'phone', addedAt: 1, lastUsedAt: null },
+                { id: 'cred-2', publicKey: 'pk-2', algorithm: 'ES256', counter: 4, name: 'laptop', addedAt: 2, lastUsedAt: 5 },
+            ],
+        });
         const plain = await w.seedUser({ username: 'no_2fa' });
 
         expect((await w.call('POST', '/api/admin/totp/reset', { userId: String(bossId) })).status).toBe(400);
@@ -427,12 +492,74 @@ test('an administrator resets another account\'s two-factor verification; never 
         const res = await w.call('POST', '/api/admin/totp/reset', { userId: String(member) });
         expect(res.status).toBe(200);
         expect((await w.world.users.raw(member)).totp).toBeUndefined();
+        // R27 D299: the reset clears every passkey too.
+        expect((await w.world.users.raw(member)).passkeys).toBeUndefined();
         expect(await w.world.sessions.countDocuments({ userId: member })).toBe(0);
         const [event] = await w.trail();
         expect(event).toMatchObject({ type: 'totp_reset', actorUserId: bossId, subjectUserId: member, detail: { channel: 'admin' } });
+        expect(Object.keys(event.detail)).toEqual(['channel']);
+        expect(JSON.stringify(event)).not.toContain('cred-');
 
-        // Nothing left to reset.
+        // Nothing left to reset (neither authenticator binding nor passkey).
         expect((await w.call('POST', '/api/admin/totp/reset', { userId: String(member) })).status).toBe(400);
+    } finally {
+        w.stop();
+    }
+});
+
+test('R27: deleting an account removes its passkeys with the account document (no extra step)', async () => {
+    const w = await start();
+    try {
+        const victim = await w.seedUser({
+            username: 'keyed_user',
+            passkeys: [
+                { id: 'cred-del-1', publicKey: 'pk-del-1', algorithm: 'ES256', counter: 0, name: 'phone', addedAt: 1, lastUsedAt: null },
+            ],
+        });
+        const res = await w.call('DELETE', `/api/admin/users/${victim}`);
+        expect(res.status).toBe(200);
+        expect(await w.world.users.findOne({ _id: victim })).toBeNull();
+        expect(w.world.users.raw(victim)).toBeNull();
+        // The audit trail carries no credential identifier or public key.
+        const trail = JSON.stringify(await w.trail());
+        expect(trail).not.toContain('cred-del-1');
+        expect(trail).not.toContain('pk-del-1');
+    } finally {
+        w.stop();
+    }
+});
+
+test('R27: a passkey-only account can be reset — precondition accepts passkeys and the reset clears them', async () => {
+    const w = await start();
+    try {
+        const passkeyOnly = await w.seedUser({
+            username: 'keys_only', sessions: 1,
+            passkeys: [
+                { id: 'cred-only', publicKey: 'pk-only', algorithm: 'ES256', counter: 0, name: 'phone', addedAt: 1, lastUsedAt: null },
+            ],
+        });
+        const plain = await w.seedUser({ username: 'nothing' });
+
+        const res = await w.call('POST', '/api/admin/totp/reset', { userId: String(passkeyOnly) });
+        expect(res.status).toBe(200);
+        expect((await res.json()).message).toBe('Two-factor verification reset for "keys_only"');
+        const stored = w.world.users.raw(passkeyOnly);
+        expect(stored.passkeys).toBeUndefined();
+        expect(stored.totp).toBeUndefined();
+        expect(await w.world.sessions.countDocuments({ userId: passkeyOnly })).toBe(0);
+        const [event] = await w.trail();
+        expect(event).toMatchObject({
+            type: 'totp_reset', result: 'success', actorUserId: bossId, subjectUserId: passkeyOnly,
+            detail: { channel: 'admin' },
+        });
+        // The event type and detail are unchanged — no passkey_removed, no count.
+        expect(Object.keys(event.detail)).toEqual(['channel']);
+
+        // Neither method at all is still refused with the same message.
+        const refused = await w.call('POST', '/api/admin/totp/reset', { userId: String(plain) });
+        expect(refused.status).toBe(400);
+        expect((await refused.json()).message).toBe('Two-factor authentication is not enabled for this user');
+        expect(await w.types()).toEqual(['totp_reset']);
     } finally {
         w.stop();
     }

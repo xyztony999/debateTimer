@@ -25,6 +25,7 @@ import { createGalleryRouter } from './routes/gallery.js';
 import { createEnforceGates } from './lib/authGates.js';
 import { findUnresolvedPlaceholders } from './lib/privacyNotices.js';
 import { reportTotpKeyStatus } from './lib/totpCrypto.js';
+import { reportPasskeyStatus, resolvePasskeyRp } from './lib/passkeyRp.js';
 
 const PORT = Number(process.env.PORT) || 3001;
 // 127.0.0.1 keeps the API behind a reverse proxy (Baota nginx). All-stack
@@ -127,6 +128,18 @@ async function start() {
         { 'emailPending.tokenHash': 1 },
         { partialFilterExpression: { 'emailPending.tokenHash': { $exists: true } } },
     );
+    // R27: passkey credential ids are globally unique (I20). Multikey unique
+    // index over users.passkeys[].id: one credential can belong to at most one
+    // account and appear at most once per account; passwordless login and the
+    // registration occupancy pre-check both seek this index (never a scan on
+    // the anonymous endpoint). Accounts without a `passkeys` field would be
+    // indexed as null, so the partial filter keeps them out — without it the
+    // unique constraint rejects the second account without passkeys (E11000)
+    // and the build over existing accounts fails (same pattern as email.address).
+    await users.createIndex(
+        { 'passkeys.id': 1 },
+        { unique: true, partialFilterExpression: { 'passkeys.id': { $exists: true } } },
+    );
     await sessions.createIndex({ tokenHash: 1 }, { unique: true });
     await sessions.createIndex({ expiresAt: 1 }, { expireAfterSeconds: 0 });
     await configurations.createIndex({ ownerId: 1, name: 1 }, { unique: true });
@@ -152,10 +165,16 @@ async function start() {
 
     const { attachUser, requireAuth, requireAdmin } = createAuthMiddleware({ users, sessions });
     app.use(attachUser);
+    // R27: passkey availability is resolved per request from the effective
+    // site public address (or the PASSKEY_* override pair) plus the privacy
+    // notice constants; the administrator enrolment gate only consults it for
+    // an admin with neither authenticator binding nor passkey.
+    const resolvePasskey = () => resolvePasskeyRp(appSettings);
+    const passkeyReady = async () => (await resolvePasskey()).ready;
     // Post-login gates (privacy-notice confirmation, administrator two-factor
     // enrolment) apply to the API only — static assets and the SPA shell stay
     // reachable so the client can load the page that completes the steps.
-    app.use('/api', createEnforceGates());
+    app.use('/api', createEnforceGates({ passkeyReady }));
 
     app.use('/api/auth', createAuthRouter({
         users,
@@ -164,6 +183,8 @@ async function start() {
         appSettings,
         auditLogs,
         requireAuth,
+        resolvePasskey,
+        passkeyReady,
     }));
     // (R23: the recovery endpoints' own limiters are wired inside the auth
     // router — the per-IP reset brake rides the route, the per-email and
@@ -174,6 +195,7 @@ async function start() {
         users,
         auditLogs,
         requireAuth,
+        passkeyReady,
     }));
     // Anonymous public surfaces get in-memory per-IP limits (SSE streams on
     // /display are long-lived and count once at connect). Thresholds are
@@ -240,6 +262,12 @@ async function start() {
         if (!reportTotpKeyStatus()) {
             console.error('Administrators will NOT be required to enroll until the key is configured.');
         }
+        // R27: one startup warning when passkeys are off (no usable site
+        // public address or unfilled privacy-notice placeholders) — never
+        // fatal; later changes are reflected per request without a restart.
+        resolvePasskeyRp(appSettings)
+            .then((result) => reportPasskeyStatus(result))
+            .catch((error) => console.error('Passkey status check failed:', error.message));
         const placeholders = findUnresolvedPlaceholders()
             .filter((token) => token !== '{{PRIVACY_EFFECTIVE_DATE}}');
         if (placeholders.length > 0) {

@@ -238,7 +238,7 @@ test('status: admin setting in app_settings overrides env', async () => {
     try {
         const dbBase = `http://127.0.0.1:${dbServer.address().port}`;
         const payload = await fetch(`${dbBase}/api/auth/status`).then((r) => r.json());
-        expect(payload.data).toEqual({ hasUsers: true, registrationOpen: true, mailReady: false }); // env unset — DB did it
+        expect(payload.data).toEqual({ hasUsers: true, registrationOpen: true, mailReady: false, passkeyReady: false }); // env unset — DB did it
     } finally {
         dbServer?.close();
     }
@@ -253,7 +253,7 @@ test('status and register: a closed admin setting beats ALLOW_REGISTRATION=true'
     try {
         const dbBase = `http://127.0.0.1:${dbServer.address().port}`;
         const payload = await fetch(`${dbBase}/api/auth/status`).then((r) => r.json());
-        expect(payload.data).toEqual({ hasUsers: true, registrationOpen: false, mailReady: false }); // DB wins over env
+        expect(payload.data).toEqual({ hasUsers: true, registrationOpen: false, mailReady: false, passkeyReady: false }); // DB wins over env
 
         const attempt = await fetch(`${dbBase}/api/auth/register`, {
             method: 'POST',
@@ -275,7 +275,7 @@ test('status: empty database stays open even with a closed admin setting', async
     try {
         const dbBase = `http://127.0.0.1:${dbServer.address().port}`;
         const payload = await fetch(`${dbBase}/api/auth/status`).then((r) => r.json());
-        expect(payload.data).toEqual({ hasUsers: false, registrationOpen: true, mailReady: false }); // first user must get in
+        expect(payload.data).toEqual({ hasUsers: false, registrationOpen: true, mailReady: false, passkeyReady: false }); // first user must get in
     } finally {
         dbServer?.close();
     }

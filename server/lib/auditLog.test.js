@@ -31,7 +31,8 @@ const admin = new ObjectId();
 const request = (ip) => ({ ip });
 const consentedDoc = { privacy: { version: PRIVACY_NOTICE_VERSION } };
 
-test('the whitelist covers the 35 agreed event types, each mapped to its allowed detail keys', () => {
+test('the whitelist covers the 40 agreed event types, each mapped to its allowed detail keys', () => {
+    expect(AUDIT_EVENT_TYPES).toHaveLength(40);
     expect([...AUDIT_EVENT_TYPES].sort()).toEqual([...AUDIT_SELF_TYPES, ...[
         'announce_published', 'announce_updated', 'announce_withdrawn',
         'audit_scrubbed', 'email_bind_requested',
@@ -43,6 +44,8 @@ test('the whitelist covers the 35 agreed event types, each mapped to its allowed
         'status_changed', 'template_deleted_by_admin',
         'totp_bound', 'totp_reset', 'totp_unbound', 'user_created',
         'user_deleted', 'registration_setting_changed',
+        // R27: passkey_renamed is admin-only noise (not in the self view).
+        'passkey_renamed',
     ]].sort());
     for (const type of AUDIT_EVENT_TYPES) {
         expect(Array.isArray(AUDIT_DETAIL_KEYS[type])).toBe(true);
@@ -50,6 +53,101 @@ test('the whitelist covers the 35 agreed event types, each mapped to its allowed
     // "Before / after" values exist for exactly three event types.
     const withFromTo = AUDIT_EVENT_TYPES.filter((type) => AUDIT_DETAIL_KEYS[type].includes('from'));
     expect(withFromTo.sort()).toEqual(['registration_setting_changed', 'role_changed', 'status_changed']);
+});
+
+test('R27 passkey events: summaries only, vocabularies narrowed by event type', () => {
+    // Detail whitelists: path / reason / remaining / nameLength — never a
+    // credential id, public key or full name.
+    expect(AUDIT_DETAIL_KEYS.login_succeeded).toEqual(['method']);
+    expect(AUDIT_DETAIL_KEYS.passkey_login_succeeded).toEqual(['path']);
+    expect(AUDIT_DETAIL_KEYS.passkey_login_failed).toEqual(['reason']);
+    expect(AUDIT_DETAIL_KEYS.passkey_added).toEqual(['remaining']);
+    expect(AUDIT_DETAIL_KEYS.passkey_removed).toEqual(['remaining']);
+    expect(AUDIT_DETAIL_KEYS.passkey_renamed).toEqual(['nameLength']);
+
+    // login_succeeded carries how the session was established (EP-IDENT-13);
+    // a pre-R27 event without the key still validates.
+    for (const method of ['password', 'passkey']) {
+        expect(buildAuditEvent({
+            type: 'login_succeeded', result: 'success', consent: CONSENT.CONSENTED, detail: { method },
+        }).detail.method).toBe(method);
+    }
+    expect(buildAuditEvent({
+        type: 'login_succeeded', result: 'success', consent: CONSENT.ANONYMOUS_ATTEMPT, detail: {},
+    }).detail).toEqual({});
+    for (const method of ['code', 'recovery_code', 'pin', '']) {
+        expect(() => buildAuditEvent({
+            type: 'login_succeeded', result: 'success', consent: CONSENT.CONSENTED, detail: { method },
+        })).toThrow(AuditShapeError);
+    }
+
+    for (const path of ['passwordless', 'second_factor']) {
+        expect(buildAuditEvent({
+            type: 'passkey_login_succeeded', result: 'success', consent: CONSENT.CONSENTED, detail: { path },
+        }).detail.path).toBe(path);
+    }
+    expect(() => buildAuditEvent({
+        type: 'passkey_login_succeeded', result: 'success', consent: CONSENT.CONSENTED, detail: { path: 'totp' },
+    })).toThrow(AuditShapeError);
+
+    // passkey_login_failed is failure-only and speaks EP-AUDIT-04; login_failed
+    // keeps EP-AUDIT-03 — the two reason vocabularies do not cross.
+    for (const reason of ['verification_failed', 'counter_regression', 'account_disabled']) {
+        expect(buildAuditEvent({
+            type: 'passkey_login_failed', result: 'failure', consent: CONSENT.ANONYMOUS_ATTEMPT,
+            actorUserId: null, subjectUserId: alice, detail: { reason },
+        }).detail.reason).toBe(reason);
+    }
+    expect(() => buildAuditEvent({
+        type: 'passkey_login_failed', result: 'success', consent: CONSENT.SYSTEM, detail: { reason: 'verification_failed' },
+    })).toThrow(AuditShapeError);
+    expect(() => buildAuditEvent({
+        type: 'passkey_login_failed', result: 'failure', consent: CONSENT.SYSTEM, detail: { reason: 'invalid_credentials' },
+    })).toThrow(AuditShapeError);
+    expect(() => buildAuditEvent({
+        type: 'login_failed', result: 'failure', consent: CONSENT.SYSTEM, detail: { reason: 'counter_regression' },
+    })).toThrow(AuditShapeError);
+
+    for (const [type, remaining] of [['passkey_added', 0], ['passkey_added', 5], ['passkey_removed', 2]]) {
+        expect(buildAuditEvent({
+            type, result: 'success', consent: CONSENT.CONSENTED, detail: { remaining },
+        }).detail.remaining).toBe(remaining);
+    }
+    for (const remaining of [6, -1, 1.5, '3']) {
+        expect(() => buildAuditEvent({
+            type: 'passkey_added', result: 'success', consent: CONSENT.CONSENTED, detail: { remaining },
+        })).toThrow(AuditShapeError);
+    }
+    expect(buildAuditEvent({
+        type: 'passkey_renamed', result: 'success', consent: CONSENT.CONSENTED, detail: { nameLength: 12 },
+    }).detail.nameLength).toBe(12);
+    expect(() => buildAuditEvent({
+        type: 'passkey_renamed', result: 'success', consent: CONSENT.CONSENTED, detail: { nameLength: -1 },
+    })).toThrow(AuditShapeError);
+
+    // Credential id, public key and the full name are un-storable everywhere.
+    for (const [type, detail] of [
+        ['passkey_added', { remaining: 1, credentialId: 'cred' }],
+        ['passkey_added', { remaining: 1, publicKey: 'pk' }],
+        ['passkey_removed', { remaining: 1, id: 'cred' }],
+        ['passkey_renamed', { nameLength: 1, name: 'my phone' }],
+        ['passkey_login_succeeded', { path: 'passwordless', credentialId: 'cred' }],
+    ]) {
+        expect(() => buildAuditEvent({ type, result: 'success', consent: CONSENT.SYSTEM, detail }))
+            .toThrow(AuditShapeError);
+    }
+    expect(() => buildAuditEvent({
+        type: 'passkey_login_failed', result: 'failure', consent: CONSENT.SYSTEM,
+        detail: { reason: 'verification_failed', publicKey: 'pk' },
+    })).toThrow(/detail key "publicKey" is not allowed/);
+
+    // Self view: 12 types — passkey sign-ins and add/remove are account safety
+    // facts; renaming is noise and stays admin-only.
+    expect([...AUDIT_SELF_TYPES]).toHaveLength(12);
+    for (const type of ['passkey_login_succeeded', 'passkey_login_failed', 'passkey_added', 'passkey_removed']) {
+        expect(AUDIT_SELF_TYPES).toContain(type);
+    }
+    expect(AUDIT_SELF_TYPES).not.toContain('passkey_renamed');
 });
 
 test('the mail template events (R24) record the key and lengths only, and the test send may fail', () => {

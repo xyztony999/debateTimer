@@ -45,6 +45,57 @@ test('resets an enrolled account, signs it out everywhere, records a CLI reset',
     });
 });
 
+test('R27: a passkey-only account resets too — passkeys cleared, sessions ended, same CLI audit event', async () => {
+    const id = new ObjectId();
+    const users = createFakeCollection([{
+        _id: id, username: 'passkey_admin', role: 'admin', disabled: false, createdAt: 1,
+        passkeys: [
+            { id: 'cred-1', publicKey: 'pk-1', algorithm: 'ES256', counter: 0, name: 'phone', addedAt: 1, lastUsedAt: null },
+            { id: 'cred-2', publicKey: 'pk-2', algorithm: 'ES256', counter: 4, name: 'laptop', addedAt: 2, lastUsedAt: 5 },
+        ],
+    }]);
+    const sessions = createFakeCollection([{
+        tokenHash: hashSessionToken('token-1'), userId: id, createdAt: new Date(), expiresAt: new Date(),
+    }]);
+    const auditLogs = createFakeCollection();
+
+    const result = await resetTotpByUsername({ users, sessions, auditLogs }, 'passkey_admin');
+    expect(result).toMatchObject({ ok: true, username: 'passkey_admin', sessionsDestroyed: 1 });
+    expect(users.raw(id).passkeys).toBeUndefined();
+    expect(users.raw(id).totp).toBeUndefined();
+    expect(await sessions.countDocuments({ userId: id })).toBe(0);
+    const events = await auditLogs.find({}).toArray();
+    expect(events).toHaveLength(1);
+    expect(events[0]).toMatchObject({
+        type: 'totp_reset', result: 'success', actorUserId: null, subjectUserId: id,
+        ip: null, detail: { channel: 'cli' },
+    });
+    expect(Object.keys(events[0].detail)).toEqual(['channel']);
+    expect(JSON.stringify(events[0])).not.toContain('cred-');
+    expect(JSON.stringify(events[0])).not.toContain('pk-');
+});
+
+test('R27: an account with both an authenticator binding and passkeys loses both in one reset', async () => {
+    const id = new ObjectId();
+    const users = createFakeCollection([{
+        _id: id, username: 'both', role: 'user', disabled: false, createdAt: 1,
+        totp: {
+            enabled: true, ...encryptSecret(id, randomBytes(20)), boundAt: new Date(),
+            recoveryCodeHashes: [],
+        },
+        passkeys: [
+            { id: 'cred-1', publicKey: 'pk-1', algorithm: 'ES256', counter: 0, name: 'phone', addedAt: 1, lastUsedAt: null },
+        ],
+    }]);
+    const auditLogs = createFakeCollection();
+    const result = await resetTotpByUsername({ users, sessions: createFakeCollection(), auditLogs }, 'both');
+    expect(result.ok).toBe(true);
+    expect(users.raw(id).totp).toBeUndefined();
+    expect(users.raw(id).passkeys).toBeUndefined();
+    const [event] = await auditLogs.find({}).toArray();
+    expect(event).toMatchObject({ type: 'totp_reset', detail: { channel: 'cli' } });
+});
+
 test('nothing to reset or nobody by that name: no change, no trace', async () => {
     const plain = new ObjectId();
     const users = createFakeCollection([{ _id: plain, username: 'plain', role: 'user', createdAt: 1 }]);

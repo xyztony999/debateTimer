@@ -31,6 +31,7 @@ import {
     AUDIT_EVENT_GROUPS,
     buildAuditQuery,
     detailEntries,
+    detailLabelKey,
     pageCount,
 } from '../../utils/auditView';
 import { formatDateTime } from '../../utils/dateTime';
@@ -54,6 +55,12 @@ function detailText(kind, raw, t) {
             return raw === 'ssl'
                 ? t('admin.mail.settings.securitySsl')
                 : t('admin.mail.settings.securityStarttls');
+        case 'method':
+            return t(`audit.detailValue.method.${raw}`);
+        case 'path':
+            return t(`audit.detailValue.path.${raw}`);
+        case 'passkeyReason':
+            return t(`audit.loginReason.${raw}`);
         case 'boolean':
             return raw === true ? t('common.yes') : t('common.no');
         case 'empty':
@@ -219,14 +226,17 @@ export default function AuditLogCard() {
             ip: item.ip
                 ? <Box component="span" sx={MONO}>{item.ip}</Box>
                 : DASH,
-            entries: detailEntries(item.type, item.detail),
+            entries: detailEntries(item.type, item.detail).map((entry) => ({
+                ...entry,
+                labelKey: detailLabelKey(item.type, entry.key),
+            })),
         });
         const renderEntries = (entries) => (
             <Stack spacing={0.5}>
                 {entries.map((entry) => (
                     <Typography key={entry.key} variant="body2">
                         <Typography component="span" variant="body2" color="text.secondary">
-                            {t(`audit.detail.${entry.key}`, { defaultValue: entry.key })}
+                            {t(entry.labelKey, { defaultValue: entry.key })}
                             {': '}
                         </Typography>
                         <Box component="span" sx={MONO}>

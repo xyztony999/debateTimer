@@ -20,6 +20,9 @@ const AuthContext = createContext({
     refresh: async () => {},
     adoptSession: async () => {},
     setPending: () => {},
+    markPasskeyUnavailable: () => {},
+    passkeySignIn: async () => ({ success: false }),
+    passkeyVerify: async () => ({ success: false }),
 });
 
 /**
@@ -97,6 +100,31 @@ export function AuthProvider({ children }) {
         setUser((prev) => (prev ? { ...prev, pending: Array.isArray(pending) ? pending : [] } : prev));
     }, []);
 
+    /**
+     * The server answered 503 PASSKEY_UNAVAILABLE while the visitor was trying
+     * to use a passkey: passkeys are off in this process, so the entry folds
+     * away for the rest of the page's life (login PageSpec FX-095).
+     */
+    const markPasskeyUnavailable = useCallback(() => {
+        setStatus((prev) => (prev?.passkeyReady === false ? prev : { ...prev, passkeyReady: false }));
+    }, []);
+
+    const passkeySignIn = useCallback(async (assertion) => {
+        const result = await authService.passkeyLogin(assertion);
+        if (result.success) {
+            await adoptSession(result.data);
+        }
+        return result;
+    }, [adoptSession]);
+
+    const passkeyVerify = useCallback(async (ticket, assertion) => {
+        const result = await authService.passkeyVerify(ticket, assertion);
+        if (result.success) {
+            await adoptSession(result.data);
+        }
+        return result;
+    }, [adoptSession]);
+
     const login = useCallback(async (username, password) => {
         const result = await authService.login(username, password);
         // A second-factor response (status 'totp_required') holds a ticket
@@ -138,8 +166,24 @@ export function AuthProvider({ children }) {
             refresh,
             adoptSession,
             setPending,
+            markPasskeyUnavailable,
+            passkeySignIn,
+            passkeyVerify,
         }),
-        [user, loading, status, login, register, logout, refresh, adoptSession, setPending],
+        [
+            user,
+            loading,
+            status,
+            login,
+            register,
+            logout,
+            refresh,
+            adoptSession,
+            setPending,
+            markPasskeyUnavailable,
+            passkeySignIn,
+            passkeyVerify,
+        ],
     );
 
     return (

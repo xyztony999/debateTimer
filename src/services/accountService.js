@@ -51,4 +51,65 @@ export const accountService = {
             'Two-step disable',
         );
     },
+
+    /**
+     * POST /api/auth/passkey/setup (R27 PASSKEY-SETUP) — registration options
+     * for adding a passkey. `password` only when the session is older than the
+     * recent sign-in window; `name` is trimmed by the caller. Any 401 / 403
+     * GATE_REQUIRED here is a real session/gate event and keeps the automatic
+     * redirect (unlike the second-factor calls above).
+     */
+    setupPasskey({ name, password } = {}) {
+        return unwrap(
+            apiClient.post('/api/auth/passkey/setup', {
+                ...(name !== undefined ? { name } : {}),
+                ...(password ? { password } : {}),
+            }),
+            'Passkey setup',
+        );
+    },
+
+    /**
+     * POST /api/auth/passkey/confirm (R27 PASSKEY-CONFIRM) — sends the
+     * browser's registration to finish adding the passkey. Success answers
+     * with the new list `{ limit, passkeys }`.
+     */
+    confirmPasskey(name, registration) {
+        return unwrap(
+            apiClient.post('/api/auth/passkey/confirm', { name, registration }),
+            'Passkey confirm',
+        );
+    },
+
+    /**
+     * GET /api/auth/passkey/list (R27 PASSKEY-LIST) — the account's own
+     * passkeys, `{ limit, passkeys: [{ id, name, addedAt, lastUsedAt }] }`.
+     * Gated: a 403 GATE_REQUIRED here takes the usual gate redirect.
+     */
+    fetchPasskeyList() {
+        return unwrap(apiClient.get('/api/auth/passkey/list'), 'Passkey list');
+    },
+
+    /**
+     * POST /api/auth/passkey/rename (R27 PASSKEY-RENAME) — `{ id, name }`,
+     * answers the new list. No password proof: renaming is not a downgrade.
+     */
+    renamePasskey(id, name) {
+        return unwrap(
+            apiClient.post('/api/auth/passkey/rename', { id, name }),
+            'Passkey rename',
+        );
+    },
+
+    /**
+     * POST /api/auth/passkey/remove (R27 PASSKEY-REMOVE) — `{ id, password }`,
+     * answers the new list. Always needs the password, however recent the
+     * sign-in was.
+     */
+    removePasskey(id, password) {
+        return unwrap(
+            apiClient.post('/api/auth/passkey/remove', { id, password }),
+            'Passkey remove',
+        );
+    },
 };

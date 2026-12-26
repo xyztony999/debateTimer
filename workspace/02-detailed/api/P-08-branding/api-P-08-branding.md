@@ -2,11 +2,11 @@
 
 | 属性 | 值 |
 |------|-----|
-| 版本 | v1.0 |
-| 日期 | 2026-12-21 |
+| 版本 | v1.1 |
+| 日期 | 2026-12-25 |
 | 模块编码 | P-08（平台支撑域；子模块 P-08-01 品牌配置管理、P-08-02 品牌解析与公开出口；文件夹 `P-08-branding`） |
-| 状态 | 【R26】D3 增量已实现（2026-12-22 交付，待发版） |
-| 输入 | P-08 PRD v1.0（含 §5.1 校验、§5.2 Logo、§5.3 两级配置、§5.4 对外地址关系、§5.5 保存与恢复、§5.6 siteMode 字段、§5.7 缓存、§5.8 审计、§5.9 匿名出口、§5.10 注入与降级、§5.12 安全边界、§13 D230~D236/D239~D242）+ AA v1.8 §2.4.8（D224~D226/D228）+ §2.4.7（D227）+ FL v1.10 §2.3.3.4（D229）+ P-07 PRD v1.0（D237）+ P-06 PRD v1.3（D232/D238）；本轮 D3 决策 D243~D255（§1.3 与 §6） |
+| 状态 | 【R26】D3 增量已发布（2026-12-22，PR #97）；v1.1【R27】设计稿、未实现——生效站点对外地址新增一个消费方（S-01 通行密钥），本模块接口与校验零变更 |
+| 输入 | P-08 PRD v1.0（含 §5.1 校验、§5.2 Logo、§5.3 两级配置、§5.4 对外地址关系、§5.5 保存与恢复、§5.6 siteMode 字段、§5.7 缓存、§5.8 审计、§5.9 匿名出口、§5.10 注入与降级、§5.12 安全边界、§13 D230~D236/D239~D242）+ AA v1.8 §2.4.8（D224~D226/D228）+ §2.4.7（D227）+ FL v1.10 §2.3.3.4（D229）+ P-07 PRD v1.0（D237）+ P-06 PRD v1.3（D232/D238）；本轮 D3 决策 D243~D255（§1.3 与 §6）；【R27】P-08 PRD v1.1 §5.4（D296）与 S-01 API v1.5 §3.4（D3 决策 D307——本文 DA-23 为其模块落点） |
 | 功能类型 | 主数据类（单实例单例管理 + 纯机制解析 + 匿名只读出口；无审批、无导出、无列表筛选；承 P-08 PRD 第三部分完备性检查） |
 | 实现索引（规划落点） | `server/lib/siteBranding.js`（新：读取视图/保存校验/生效解析/缓存/Logo PNG 头校验，形态沿 `server/lib/mailSettings.js` 先例）、`server/routes/admin.js` 扩展（三个管理端点）、`server/routes/siteBranding.js`（新路由文件：两个匿名公开端点，`server/index.js` 挂载并接限流器）、`server/lib/rateLimits.js` 扩展（品牌公开限流器）、`server/lib/auditLog.js`（白名单扩两事件与五校验器）、`server/.env.example`（三个兜底键 + 两个限流键）、`src/services/brandingService.js`（新：管理面与公开面读取）、`src/theme.js` 消费（运行时主色，D242）、后台「站点设置」区域扩展（D4）、`src/utils/auditView.js` 增 `brand` 分组；**不新增任何前后端依赖**（Logo 校验读文件头，不用图像库；不用 multipart 解析器） |
 
@@ -53,6 +53,7 @@
 | DA-20 | 对外地址的解析优先级：品牌配置的 `publicBaseUrl`（后台记录）→ `SITE_PUBLIC_URL`（env）→ `PUBLIC_ORIGIN`（env，既有键向后兼容）→ 无（`null`）。发信侧：后台发信记录 `linkBase` 整份最优先（R25 D174 不变）；发信走服务器默认配置时其链接基址 = 本解析结果（D232） | P-08 PRD §5.4；一层站点级登记 + 一层发信级覆盖，职责不重叠 |
 | DA-21 | env 映射与保存校验**共用同一规范化与校验函数**（主色 trim+正则+小写、地址同一来源校验）；env 值不合法视同未设置（不告警、不阻塞启动） | 沿 R25 W-5 教训（`server/lib/mailSettings.js:173-208` 的 `buildEnvEffective` 同款口径）；D231 |
 | DA-22 | `resolveSiteBranding()` 的进程内契约：`resolveSiteBranding(appSettings) → { source, settings:{siteName, primaryColor, publicBaseUrl}, logo:{width,height,size,updatedAt}\|null, siteMode, siteModeAvailable }`（供 P-06 取 `settings.siteName` 与 `settings.publicBaseUrl`、P-07 取 `siteMode`；不新增轮询） | D198 同款进程内契约先例；缓存见 DA-12 |
+| 【R27】DA-23 | 生效站点对外地址新增一个消费方：S-01 通行密钥的适用域与来源由 `resolveSiteBranding()` 解析出的 `settings.publicBaseUrl` 派生（适用域 = 主机名、来源 = 该地址）。本模块**不为此收紧保存校验**——`http://` 或 IP 形式的地址仍可保存，只是这样的地址下通行密钥停用；S-01 也不直接读后台品牌记录与环境变量链 | P-08 PRD v1.1 §5.4（D296）；S-01 API v1.5 §3.4（D37，全局 D307）。沿 R26 D253 的先例：邮件链接基址同样只消费本模块的解析结果 |
 
 **全局决策编号（接续自 D242，本文 DA 列为其模块落点）**：
 
@@ -71,6 +72,7 @@
 | D253 | P-06 API v1.3 行为注记（无契约变化）：MAIL-SET 生效配置解析中，来源为服务器默认配置时的链接基址改为**生效站点对外地址**（`SITE_PUBLIC_URL` → `PUBLIC_ORIGIN` 兜底链，D232）；后台发信记录的 `linkBase` 整份语义不变；`missing` 的 `link_base` 类别判定随兜底链（链上无合法值才算缺）；请求 / 响应 / 路径 / 错误零变更 |
 | D254 | 对外地址三层关系总述（写清「谁优先、是否同一字段」）：①「站点对外地址」（品牌配置 `publicBaseUrl`，本档）与「发信链接基址」（`mail_smtp.linkBase`，P-06）**不是同一字段**——前者是站点级登记（对外展示与兜底基址），后者是发信级覆盖；② 发信优先级：后台发信记录的 `linkBase`（整份，最优先）> 生效站点对外地址（服务器默认配置路径的链接基址）> 无（发信按未配置完整处理）；③ 站点对外地址自身的兜底：后台记录 > `SITE_PUBLIC_URL` > `PUBLIC_ORIGIN` > 无 |
 | D255 | 幂等与比较基准：BRANDING-SAVE 内容相对保存前的后台记录没变（六字段生效值 + Logo 沿用结果全同）→ 不写 `site_branding_updated`；首次保存一律写；BRANDING-CLEAR 无后台记录时幂等成功不写事件（DA-9/DA-10） |
+| 【R27】D307 | 生效站点对外地址新增一个消费方：S-01 通行密钥的适用域与来源由本模块 `resolveSiteBranding()` 的解析结果派生；本模块不为此收紧保存校验，接口与校验契约零变更（模块落点 DA-23，见上表 §1.3 首表） |
 
 ### 1.4 领域对象总览
 
@@ -90,7 +92,7 @@
 | P-04 审计日志 | BRANDING-SAVE / CLEAR 在业务写入成功后调用 `recordAudit`；白名单扩两事件、校验器扩五键（§4.4.7） | 遵奉者 |
 | D-02 系统配置 | 存储语义归 D-02（app_settings 单文档模式、备份随集合名单），字段校验与解析归本模块（D-02 PRD v1.4 FR-5） | 遵奉者 |
 | D-01 权限与用户治理 | 三个管理端点挂 admin 路由（requireAuth+requireAdmin 整体拦截）；「站点设置」区域呈现归属 D-01 治理面外壳内（区域分组归 D-02 语义，沿 R24 D122）；后台卡片首页摘要**不读品牌配置**（D-01 API 本轮零变更） | 遵奉者 |
-| S-01 账号与准入 | 无接口耦合：STATUS `mailReady` 语义不变（第二级、恒 false），品牌出口不经 STATUS（D249） | —（无集成） |
+| S-01 账号与准入 | 无接口耦合：STATUS `mailReady` 语义不变（第二级、恒 false），品牌出口不经 STATUS（D249）。【R27】通行密钥的适用域与来源取 `resolveSiteBranding()` 解析出的 `settings.publicBaseUrl` 派生——只消费解析结果，不读后台品牌记录与环境变量链；STATUS 新增的 `passkeyReady` 由 S-01 计算，品牌出口仍不经 STATUS | OHS（本模块提供生效配置的读取；R26 时无集成） |
 | S-01 登录后门控 | 三个管理端点挂载于门控中间件之后、无放行条目（`server/lib/authGates.js` 现无 `/admin` 条目）；匿名公开端点在 `/api` 门控之外按公开面处理（沿 display/gallery/privacy 先例——门控只作用于登录后的 API，`server/index.js:157` 的挂载点仅拦 `/api` 且公开读端点在各自路由内自管限流，与 privacy 路由同构） | 遵奉者 |
 | P-02 接口防护 | 管理三端点无新增限流器（DA-7）；公开两端点新增 `createSiteBrandingRateLimiter`（DA-8，EP-PROTECT-05 增 `siteBranding` 行） | 引用 |
 | 备份脚本 | `app_settings` 已在 `COLLECTIONS`（`server/scripts/backup.js:38`）；数值时间戳无需日期复活；无孤儿清洗（不存账号 id——`updatedBy` 为用户名字符串） | 遵奉者 |
@@ -231,6 +233,7 @@
 - 本模块解析出的 `settings.publicBaseUrl` 的消费方：匿名出口（经管理读取与公开端点间接呈现为站点地址的事实）、**发信的服务器默认配置路径**（P-06 生效配置解析改读本解析结果——`SITE_PUBLIC_URL` → `PUBLIC_ORIGIN` 兜底链，D232/D253）。
 - 发信侧优先级不变式：后台发信记录的 `linkBase`（整份）> 本模块解析结果 > 无（发信按未配置完整处理，`missing` 含 `link_base`）。管理员签发密码重置链接（D-01 A8）基址规则不变（R23 M-4），不读本模块。
 - 「站点对外地址」与「发信链接基址」**不是同一字段**：前者站点级登记（本模块），后者发信级覆盖（P-06-03）；只在「无后台发信记录」这一分支上后者**读取**前者。
+- 【R27】第三个消费方：S-01 通行密钥的适用域与来源，由 `settings.publicBaseUrl` 派生（适用域 = 主机名，来源 = 该地址；主机名不能是 IP 地址，来源须 `https` 或 `http://localhost`）。本模块的保存校验**不因此收紧**——`http://` 或 IP 形式的地址仍可保存（邮件链接等用途允许），只是这样的地址下通行密钥停用（S-01 API v1.5 §3.4）。站点对外地址换了主机名，旧域名下添加的通行密钥即不可用——凭据在协议上绑定添加时的域名，它们留在列表里可删除、不自动清除（P-08 PRD v1.1 §5.4）。
 
 #### 4.1.6 业务常量
 
@@ -378,7 +381,7 @@ IP 记录沿 P-04 §4.1.4 既有策略（管理员操作按操作者同意状态
 
 | 函数 | 签名 | 消费方 |
 |------|------|--------|
-| `resolveSiteBranding(appSettings)` | `→ { source, settings:{siteName, primaryColor, publicBaseUrl}, logo:{width,height,size,updatedAt}\|null, siteMode, siteModeAvailable }`（DA-22） | 本档三管理端点、P-06 渲染（`settings.siteName` / `settings.publicBaseUrl`——D238/D232）、P-07 形态判定（`siteMode`——D237）、后台前端经 BRANDING-CURRENT 间接消费 |
+| `resolveSiteBranding(appSettings)` | `→ { source, settings:{siteName, primaryColor, publicBaseUrl}, logo:{width,height,size,updatedAt}\|null, siteMode, siteModeAvailable }`（DA-22） | 本档三管理端点、P-06 渲染（`settings.siteName` / `settings.publicBaseUrl`——D238/D232）、P-07 形态判定（`siteMode`——D237）、后台前端经 BRANDING-CURRENT 间接消费；【R27】S-01 通行密钥的适用域与来源派生（`settings.publicBaseUrl`，D307） |
 | `invalidateSiteBrandingCache()` | `→ void` | BRANDING-SAVE / CLEAR 写库成功后调用（DA-12） |
 | `validateSiteBrandingInput(body, previous)` | `→ { siteName, primaryColor, publicBaseUrl, siteMode, logoMode, logoParsed?, changed }`；失败抛 `SiteBrandingInputError(message, field)`（status 400） | BRANDING-SAVE；env 映射复用其内的同一校验函数（DA-21） |
 
@@ -403,7 +406,7 @@ IP 记录沿 P-04 §4.1.4 既有策略（管理员操作按操作者同意状态
 | BRANDING-CLEAR | HTTP（管理员） | 同上 |
 | BRANDING-PUBLIC-CURRENT | HTTP（匿名） | 登录页 / 引导页等品牌区、标签页与 favicon 注入（前端消费点清单由 D4 定） |
 | BRANDING-PUBLIC-LOGO | HTTP（匿名） | 同上（`logoUrl` 指向） |
-| `resolveSiteBranding` | 进程内函数 | P-06 渲染（D238/D232）、P-07 形态判定（D237） |
+| `resolveSiteBranding` | 进程内函数 | P-06 渲染（D238/D232）、P-07 形态判定（D237）、S-01 通行密钥的适用域与来源派生（【R27】，DA-23） |
 | `invalidateSiteBrandingCache` | 进程内函数 | 本模块 SAVE / CLEAR |
 | `validateSiteBrandingInput` | 进程内函数 | BRANDING-SAVE；env 映射共用其校验函数 |
 
@@ -427,6 +430,7 @@ IP 记录沿 P-04 §4.1.4 既有策略（管理员操作按操作者同意状态
 
 | 版本 | 日期 | 变更类型 | 变更说明 | 目标节 |
 |------|------|---------|---------|--------|
+| v1.1 | 2026-12-25 | rule_added | 【R27】（设计稿、未实现；D3 决策 D307，本文 DA-23 为其模块落点）生效站点对外地址新增一个消费方：S-01 通行密钥的适用域与来源由 `resolveSiteBranding()` 解析出的 `settings.publicBaseUrl` 派生。本模块接口、请求与响应结构、保存校验、缓存、索引**零变更**——不为通行密钥收紧对外地址的保存校验（`http://` 或 IP 形式的地址仍可保存，只是这样的地址下通行密钥停用）；§1.5、§4.1.5、§4.4.8、§5.1 补登消费方 | §1.3、§1.5、§4.1.5、§4.4.8、§5.1 |
 | v1.0 | 2026-12-21 | copy_changed | 【W-4 就地修订（Gate 意见，版本号不变）】§1.3 DA-22 行内返回类型 `logo:{…, updatedAt}\|null` 的竖线转义为 `\|`（同文件 §4.4.8 同表达式此前已正确，可作样例）——表格列数恢复，契约零变更 | §1.3 |
 | v1.0 | 2026-12-21 | initial | 【R26】（设计稿、未实现；决策 D243~D255，接续自 D242）P-08 首份 API 设计：管理三端点 `/api/admin/site-branding/<current\|save\|clear>`（requireAuth+requireAdmin、不限流、字段级 400 带 `field`、整份覆盖与恢复默认幂等）+ 匿名两端点 `/api/site/branding/<current\|logo>`（per-IP 120/min 新限流器 `siteBranding`、五字段最小集、`Cache-Control: no-cache`、Logo PNG + nosniff、404 回落）；Logo base64 形态不做 multipart（D244）；siteMode 能力判定读 `STATIC_DIR`、静态托管下变更 400（D250）；与 STATUS 的关系（D249——`mailReady` 语义不变恒 false）；对外地址三层优先级（D254）；审计两事件接入（D251，P-04 API v1.6 落点）；枚举 EP-BRAND-01/02 入池 v1.8 §3.10、EP-AUDIT-01 扩 35、EP-PROTECT-05 增 `siteBranding`（D252）；P-06 API v1.3 行为注记（D253——env 链接基址兜底链）。领域模型=站点品牌配置聚合根（单例 `_id='site_branding'`，INV-1~INV-6） | 全文 |
 
@@ -436,6 +440,6 @@ IP 记录沿 P-04 §4.1.4 既有策略（管理员操作按操作者同意状态
 |---|--------|------|
 | M1 | 章节结构完整：第 1 章（1.1~1.5）、第 2 章标注裁剪、第 3 章（3.1~3.4）、第 4 章（4.1~4.5，4.2 简化、4.3 标注不适用）、第 5 章（5.1~5.3）、第 6 章更新记录 | ✅ |
 | M2 | 接口路径三段式：`/api/admin/site-branding/<current\|save\|clear>`、`/api/site/branding/<current\|logo>`——新增接口全部三段式（`logo` 为资源取值词，沿 `current`/`stream` 先例，D243 注明） | ✅ |
-| M3 | 枚举引用有定义：EP-BRAND-01/02（新增并已登记入池计划 enum-pool.md v1.8 §3.10）、EP-AUDIT-01（扩值 35，v1.8 §3.7）、EP-PROTECT-05（扩 `siteBranding`）、EP-IDENT-04（引用并注明不复用）——无未登记引用 | ✅ |
+| M3 | 枚举引用有定义：EP-BRAND-01/02（新增并已登记入池计划 enum-pool.md v1.8 §3.10）、EP-AUDIT-01（扩值 35，v1.8 §3.7）、EP-PROTECT-05（扩 `siteBranding`）、EP-IDENT-04（引用并注明不复用）——无未登记引用；【R27】零新增枚举引用（只是解析结果多一个消费方） | ✅ |
 | M4 | 占位符残留 | ✅ 无（🔒 章节无未替换的模板占位标记） |
-| M5 | 变更记录：§6 含 v1.0 initial 行 | ✅ |
+| M5 | 变更记录：§6 含 v1.1 行（2026-12-25【R27】设计稿）与 v1.0 initial 行 | ✅ |

@@ -1,4 +1,4 @@
-import React, { lazy, Suspense, useEffect, useState } from 'react';
+import React, { lazy, Suspense, useCallback, useEffect, useState } from 'react';
 import { Navigate, useNavigate, useSearchParams } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import Alert from '@mui/material/Alert';
@@ -16,12 +16,18 @@ import { useFeedback } from './context/FeedbackContext';
 import { registerCopyKeys } from './utils/authCopy';
 import { hasPendingGates, isTotpRequired, noticeLanguage, splitConsentLabel } from './utils/authFlow';
 import { safeNextPath } from './utils/safeNextPath';
+import {
+    hasPasskeySupport,
+    isConditionalMediationAvailable,
+} from './utils/webauthn';
 import { NOTICE_STATUS, usePrivacyNotice } from './components/account/usePrivacyNotice';
 
 // Only downloaded when needed (R20 §9.6): the notice dialog when it is first
-// opened, the second-factor step when the password step asks for it.
+// opened, the second-factor step when the password step asks for it, the
+// passkey entry only when the server and browser both support it (R27).
 const PrivacyNoticeDialog = lazy(() => import('./components/account/PrivacyNoticeDialog'));
 const TotpStep = lazy(() => import('./components/account/TotpStep'));
+const PasskeyEntry = lazy(() => import('./components/account/PasskeyEntry'));
 
 const STEP = Object.freeze({ CREDENTIALS: 'credentials', TOTP: 'totp' });
 const BASE = import.meta.env.BASE_URL || '/';
@@ -29,7 +35,7 @@ const BASE = import.meta.env.BASE_URL || '/';
 export default function LoginPage() {
     const { t, i18n } = useTranslation();
     const navigate = useNavigate();
-    const { user, loading, status, login, register } = useAuth();
+    const { user, loading, status, login, register, markPasskeyUnavailable } = useAuth();
     const { notify } = useFeedback();
     const [searchParams] = useSearchParams();
     const nextParam = searchParams.get('next');
@@ -44,9 +50,50 @@ export default function LoginPage() {
     const [mode, setMode] = useState('login');
 
     // Second-factor step: `ticket` proves the password step (server memory
-    // only); it lives here, never in storage or the URL.
+    // only); it lives here, never in storage or the URL. `passkeyCount` comes
+    // from the same LOGIN answer and decides whether that step offers a
+    // passkey instead of the code (FX-100).
     const [step, setStep] = useState(STEP.CREDENTIALS);
     const [ticket, setTicket] = useState(null);
+    const [totpPasskeyCount, setTotpPasskeyCount] = useState(0);
+
+    // Passkey sign-in entry (R27 FX-088~096): rendered only when the server
+    // reports passkeys ready, the browser can do WebAuthn, and the login form
+    // is on screen. Otherwise nothing is rendered and the form is unchanged.
+    const [autofillSupported, setAutofillSupported] = useState(false);
+    const [passkeyUnavailableNotice, setPasskeyUnavailableNotice] = useState(false);
+    const [conditionalAbortToken, setConditionalAbortToken] = useState(0);
+    const passkeyEligible = mode === 'login'
+        && step === STEP.CREDENTIALS
+        && status.passkeyReady === true
+        && hasPasskeySupport();
+
+    useEffect(() => {
+        let alive = true;
+        if (!passkeyEligible) {
+            setAutofillSupported(false);
+            return undefined;
+        }
+        isConditionalMediationAvailable().then((available) => {
+            if (alive) {
+                setAutofillSupported(available);
+            }
+        });
+        return () => {
+            alive = false;
+        };
+    }, [passkeyEligible]);
+
+    const handlePasskeyUnavailable = useCallback(() => {
+        markPasskeyUnavailable();
+        setPasskeyUnavailableNotice(true);
+    }, [markPasskeyUnavailable]);
+
+    const clearPasskeyUnavailableNotice = () => {
+        if (passkeyUnavailableNotice) {
+            setPasskeyUnavailableNotice(false);
+        }
+    };
 
     // Privacy notice (R20 D50): shown before the form, consented to on sign-up.
     const [noticeOpen, setNoticeOpen] = useState(false);
@@ -108,6 +155,12 @@ export default function LoginPage() {
         if (submittingDisabled) {
             return;
         }
+        clearPasskeyUnavailableNotice();
+        if (mode === 'login') {
+            // FX-096: submitting the password form aborts a pending
+            // conditional passkey request.
+            setConditionalAbortToken((count) => count + 1);
+        }
         setError('');
         setNoticeUpdated(false);
         setSubmitting(true);
@@ -159,6 +212,11 @@ export default function LoginPage() {
             if (result.success) {
                 if (isTotpRequired(result.data)) {
                     setTicket(result.data.ticket);
+                    setTotpPasskeyCount(
+                        Number.isInteger(result.data.passkeyCount) && result.data.passkeyCount > 0
+                            ? result.data.passkeyCount
+                            : 0,
+                    );
                     setPassword('');
                     setStep(STEP.TOTP);
                 }
@@ -173,6 +231,7 @@ export default function LoginPage() {
     const backToCredentials = () => {
         setStep(STEP.CREDENTIALS);
         setTicket(null);
+        setTotpPasskeyCount(0);
     };
 
     // The password step's proof ran out (or the server restarted): sign in
@@ -180,6 +239,14 @@ export default function LoginPage() {
     const handleTicketExpired = () => {
         backToCredentials();
         setError(t('auth.totp.expired'));
+    };
+
+    // The account hit the passkey attempt limit on the second-factor step;
+    // the server voided the ticket, so the visitor starts again from the
+    // password step with the same wait sentence as the code step (FX-103).
+    const handleTicketTooMany = (minutes) => {
+        backToCredentials();
+        setError(t('auth.totp.tooMany', { minutes, count: minutes }));
     };
 
     const registerCopy = registerCopyKeys(status.hasUsers);
@@ -194,8 +261,10 @@ export default function LoginPage() {
                 <Suspense fallback={<LinearProgress />}>
                     <TotpStep
                         ticket={ticket}
+                        passkeyCount={totpPasskeyCount}
                         onBack={backToCredentials}
                         onExpired={handleTicketExpired}
+                        onTooMany={handleTicketTooMany}
                     />
                 </Suspense>
             ) : (
@@ -225,10 +294,13 @@ export default function LoginPage() {
                     ) : null}
                     <TextField
                         required
-                        autoComplete="username"
+                        autoComplete={passkeyEligible && autofillSupported ? 'username webauthn' : 'username'}
                         label={t('auth.username')}
                         value={username}
-                        onChange={(e) => setUsername(e.target.value)}
+                        onChange={(e) => {
+                            clearPasskeyUnavailableNotice();
+                            setUsername(e.target.value);
+                        }}
                         helperText={t('auth.usernameHint')}
                     />
                     <TextField
@@ -237,7 +309,10 @@ export default function LoginPage() {
                         autoComplete={mode === 'register' ? 'new-password' : 'current-password'}
                         label={t('auth.password')}
                         value={password}
-                        onChange={(e) => setPassword(e.target.value)}
+                        onChange={(e) => {
+                            clearPasskeyUnavailableNotice();
+                            setPassword(e.target.value);
+                        }}
                         helperText={t('auth.passwordHint')}
                     />
                     {/* The optional sign-up email (R24 FX-52a~52b): register mode
@@ -336,11 +411,24 @@ export default function LoginPage() {
                     >
                         {mode === 'register' ? t('auth.register') : t('auth.login')}
                     </Button>
+                    {passkeyEligible ? (
+                        <Suspense fallback={null}>
+                            <PasskeyEntry
+                                autofill={autofillSupported}
+                                abortToken={conditionalAbortToken}
+                                onUnavailable={handlePasskeyUnavailable}
+                            />
+                        </Suspense>
+                    ) : passkeyUnavailableNotice ? (
+                        <Alert severity="error">{t('auth.passkey.unavailable')}</Alert>
+                    ) : null}
                     {status.registrationOpen && status.hasUsers ? (
                         <Button
                             type="button"
                             variant="text"
                             onClick={() => {
+                                clearPasskeyUnavailableNotice();
+                                setConditionalAbortToken((count) => count + 1);
                                 setError('');
                                 setNoticeUpdated(false);
                                 setMode((prev) => (prev === 'register' ? 'login' : 'register'));

@@ -446,6 +446,54 @@ test('admin: the users table shows each account’s two-step state and when it r
     await expect(carol.locator('td').nth(5)).toHaveText('—');
 });
 
+test('admin: the two-step column shows the two new passkey states, and a passkey-only row can be reset', async ({ page }) => {
+    let davePasskeys = 2;
+    const resetBodies = [];
+    await openAdmin(page, {
+        area: 'users',
+        before: async () => {
+            await page.route('**/api/admin/users', (route) => route.fulfill({
+                json: {
+                    success: true,
+                    data: [
+                        ADMIN_SELF,
+                        adminUser({ id: 'u2', username: 'bob', totpEnabled: true, passkeyCount: 1 }),
+                        adminUser({ id: 'u3', username: 'carol', totpEnabled: true, passkeyCount: 0 }),
+                        adminUser({ id: 'u4', username: 'dave', totpEnabled: false, passkeyCount: davePasskeys }),
+                    ],
+                },
+            }));
+            await page.route('**/api/admin/totp/reset', (route) => {
+                resetBodies.push(route.request().postDataJSON());
+                davePasskeys = 0;
+                return route.fulfill({ json: { success: true, message: 'Two-step verification reset for "dave"' } });
+            });
+        },
+    });
+
+    const bob = page.getByRole('row', { name: /bob/ });
+    await expect(bob.getByText('Authenticator + passkey', { exact: true })).toBeVisible();
+    await expect(bob.getByRole('button', { name: 'Reset two-step' })).toBeVisible();
+    const carol = page.getByRole('row', { name: /carol/ });
+    await expect(carol.getByText('On', { exact: true })).toBeVisible();
+    await expect(carol.getByRole('button', { name: 'Reset two-step' })).toBeVisible();
+
+    const dave = page.getByRole('row', { name: /dave/ });
+    await expect(dave.getByText('Passkey only', { exact: true })).toBeVisible();
+    const reset = dave.getByRole('button', { name: 'Reset two-step' });
+    await expect(reset).toBeVisible();
+
+    await reset.click();
+    const confirmation = page.getByRole('dialog', { name: 'Please confirm' });
+    await expect(confirmation.getByText(
+        'After the reset, dave will be signed out and their passkeys will be removed too. They must set up two-step verification again at their next sign-in. Reset?',
+    )).toBeVisible();
+    await confirmation.getByRole('button', { name: 'Confirm', exact: true }).click();
+    await expect.poll(() => resetBodies).toEqual([{ userId: 'u4' }]);
+    await expect(dave.getByText('Off', { exact: true })).toBeVisible();
+    await expect(dave.getByRole('button', { name: 'Reset two-step' })).toHaveCount(0);
+});
+
 test('admin: resetting two-step verification asks first, sends the account id, and reloads the table', async ({ page }) => {
     let bobOn = true;
     let userReads = 0;
@@ -470,7 +518,7 @@ test('admin: resetting two-step verification asks first, sends the account id, a
 
     await reset.click();
     await expect(confirmation.getByText(
-        'After the reset, bob will be signed out and must set up an authenticator again. Reset?',
+        'After the reset, bob will be signed out and their passkeys will be removed too. They must set up two-step verification again at their next sign-in. Reset?',
     )).toBeVisible();
     await confirmation.getByRole('button', { name: 'Cancel', exact: true }).click();
     await expect(confirmation).toHaveCount(0);
@@ -597,6 +645,45 @@ test('admin: the audit log lists who did what, on whom, and from where', async (
     await expect(card.getByText('Entered username: nosuch', { exact: true })).toBeVisible();
 
     await expect(card.getByText('Page 1 of 1, 4 entries')).toBeVisible();
+});
+
+test('admin: the audit log shows passkey details in their wording (R27 FX-43f)', async ({ page }) => {
+    await openAdmin(page, {
+        area: 'audit',
+        before: async () => {
+            await page.route('**/api/audit/logs/list**', (route) => route.fulfill({
+                json: auditPage([
+                    auditItem({ n: 5, type: 'login_succeeded', detail: { method: 'passkey' } }),
+                    auditItem({ n: 4, type: 'passkey_login_succeeded', detail: { path: 'passwordless' } }),
+                    auditItem({
+                        n: 3, type: 'passkey_login_failed', result: 'failure', ip: '198.51.100.*',
+                        detail: { reason: 'counter_regression' },
+                    }),
+                    auditItem({ n: 2, type: 'passkey_added', detail: { remaining: 3 } }),
+                    auditItem({ n: 1, type: 'passkey_renamed', detail: { nameLength: 12 } }),
+                ]),
+            }));
+        },
+    });
+
+    const card = auditCard(page);
+    const rows = card.getByRole('row');
+    // Expanding inserts a detail row right below, so collapse after each
+    // check to keep the item rows at their original positions.
+    const checks = [
+        [1, 'Method: Passkey'],
+        [2, 'Sign-in path: Passwordless'],
+        [3, 'Reason: Passkey may be cloned; sign-in refused'],
+        [4, 'Passkeys left: 3'],
+        [5, 'Name length: 12'],
+    ];
+    for (const [index, text] of checks) {
+        const details = rows.nth(index).getByRole('button', { name: 'Details' });
+        await details.click();
+        await expect(card.getByText(text, { exact: true })).toBeVisible();
+        await details.click();
+        await expect(card.getByText(text, { exact: true })).toHaveCount(0);
+    }
 });
 
 test('admin: audit filters are sent only on Apply, and turning a page sends them again', async ({ page }) => {

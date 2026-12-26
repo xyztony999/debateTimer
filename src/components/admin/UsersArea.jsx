@@ -31,6 +31,7 @@ import {
     updateUser,
 } from '../../services/adminService';
 import { formatDateTime } from '../../utils/dateTime';
+import { adminTotpState, canResetTotp } from '../../utils/passkeyView';
 import useMediaQuery from '@mui/material/useMediaQuery';
 import { useTheme } from '@mui/material/styles';
 import AreaHead from './AreaHead';
@@ -135,9 +136,10 @@ export default function UsersArea() {
     // for the confirm flows and their disabled states (FX-024 列序不变).
     const renderActions = (row) => (
         <>
-            {/* Only for someone else's account that has it on: the
-                administrator rebinds their own on the settings page. */}
-            {row.totpEnabled === true && row.id !== user?.id
+            {/* Someone else's account with an authenticator or a passkey
+                (FX-43b): the administrator rebinds their own on the
+                settings page instead. */}
+            {canResetTotp(row, user?.id)
                 ? (
                     <Button
                         size="small"
@@ -226,6 +228,14 @@ export default function UsersArea() {
             </Button>
         </>
     );
+
+    // The "Two-step" column's chip, four states (FX-43a): both methods,
+    // authenticator only (the pre-R27 wording), passkey only, or neither.
+    // Shared by the ledger table and the stacked view.
+    const renderTotpChip = (row) => {
+        const state = adminTotpState(row);
+        return <Chip size="small" color={state.color} label={t(state.labelKey)} />;
+    };
 
     // The two-line email cell content (FX-025a): the masked address — a
     // pending candidate when there is no verified one — over its status
@@ -337,13 +347,7 @@ export default function UsersArea() {
                                             {row.disabled ? t('admin.disabled') : t('admin.active')}
                                         </TableCell>
                                         <TableCell>{renderEmailCell(row)}</TableCell>
-                                        <TableCell>
-                                            <Chip
-                                                size="small"
-                                                color={row.totpEnabled === true ? 'success' : 'default'}
-                                                label={row.totpEnabled === true ? t('admin.totpOn') : t('admin.totpOff')}
-                                            />
-                                        </TableCell>
+                                        <TableCell>{renderTotpChip(row)}</TableCell>
                                         <TableCell title={formatDateTime(row.createdAt, i18n.language, 'full') ?? undefined}>
                                             {formatDateTime(row.createdAt, i18n.language) ?? '—'}
                                         </TableCell>
@@ -381,11 +385,7 @@ export default function UsersArea() {
                                         {row.username}
                                     </Typography>
                                     <Chip size="small" label={row.role === 'admin' ? t('admin.roleAdmin') : t('admin.roleUser')} />
-                                    <Chip
-                                        size="small"
-                                        color={row.totpEnabled === true ? 'success' : 'default'}
-                                        label={row.totpEnabled === true ? t('admin.totpOn') : t('admin.totpOff')}
-                                    />
+                                    {renderTotpChip(row)}
                                 </Stack>
                                 <Stack spacing={0.75} sx={{ mt: 1.5 }}>
                                     <Typography variant="body2">

@@ -179,7 +179,7 @@ test('the words naming the notice inside the consent sentence open the notice to
 
 test('register: a notice updated behind the visitor clears consent and shows the new text', async ({ page }) => {
     await anonymousVisitor(page);
-    const versions = [NOTICE_VERSION, '2026.12.1'];
+    const versions = [NOTICE_VERSION, '2027.1.1'];
     const noticeRequests = [];
     await page.route('**/api/privacy/notices/current**', (route) => {
         const version = versions[Math.min(noticeRequests.length, versions.length - 1)];
@@ -207,13 +207,13 @@ test('register: a notice updated behind the visitor clears consent and shows the
     // Asked again, against the new version.
     await expect(consent).not.toBeChecked();
     await expect(submit).toBeDisabled();
-    await expect.poll(() => noticeRequests).toEqual([NOTICE_VERSION, '2026.12.1']);
+    await expect.poll(() => noticeRequests).toEqual([NOTICE_VERSION, '2027.1.1']);
     await expect(consent).toBeEnabled();
 
     await consent.check();
     await submit.click();
     await expect.poll(() => bodies).toHaveLength(2);
-    expect(bodies[1]).toMatchObject({ agree: true, privacyVersion: '2026.12.1' });
+    expect(bodies[1]).toMatchObject({ agree: true, privacyVersion: '2027.1.1' });
 });
 
 test('register: a notice that fails to load leaves consent disabled and offers a retry', async ({ page }) => {
@@ -467,7 +467,7 @@ test('gate: a notice updated while it was being read is fetched again before con
     await useLanguage(page);
     await mockBaseApi(page);
     await page.route('**/api/auth/me', (route) => route.fulfill({ json: meResponse({ pending: ['privacy_consent'] }) }));
-    const versions = [NOTICE_VERSION, '2026.12.1'];
+    const versions = [NOTICE_VERSION, '2027.1.1'];
     const fetched = [];
     await page.route('**/api/privacy/notices/current**', (route) => {
         const version = versions[Math.min(fetched.length, versions.length - 1)];
@@ -479,7 +479,7 @@ test('gate: a notice updated while it was being read is fetched again before con
         consentBodies.push(route.request().postDataJSON());
         return consentBodies.length === 1
             ? route.fulfill(NOTICE_UPDATE_409)
-            : route.fulfill({ json: { success: true, data: { version: '2026.12.1', consentedAt: 1, pending: [] } } });
+            : route.fulfill({ json: { success: true, data: { version: '2027.1.1', consentedAt: 1, pending: [] } } });
     });
 
     await page.goto('/gate?next=%2Fgallery');
@@ -489,10 +489,10 @@ test('gate: a notice updated while it was being read is fetched again before con
     await accept.click();
 
     await expect(page.getByText(NOTICE_UPDATED)).toBeVisible();
-    await expect.poll(() => fetched).toEqual([NOTICE_VERSION, '2026.12.1']);
+    await expect.poll(() => fetched).toEqual([NOTICE_VERSION, '2027.1.1']);
     await expect(accept).toBeEnabled();
     await accept.click();
-    expect(consentBodies).toEqual([{ version: NOTICE_VERSION }, { version: '2026.12.1' }]);
+    expect(consentBodies).toEqual([{ version: NOTICE_VERSION }, { version: '2027.1.1' }]);
     await expect(page).toHaveURL(/\/gallery$/);
 });
 

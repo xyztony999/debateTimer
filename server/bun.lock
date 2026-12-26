@@ -5,6 +5,7 @@
     "": {
       "name": "debatetimer-api",
       "dependencies": {
+        "@passwordless-id/webauthn": "2.5.0",
         "bcryptjs": "^3.0.2",
         "cookie-parser": "^1.4.7",
         "cors": "^2.8.5",
@@ -18,6 +19,8 @@
   },
   "packages": {
     "@mongodb-js/saslprep": ["@mongodb-js/saslprep@1.6.6", "https://registry.npmmirror.com/@mongodb-js/saslprep/-/saslprep-1.6.6.tgz", { "dependencies": { "sparse-bitfield": "^3.0.3" } }, "sha512-8YBBSPM/akRk9Rw8UKWfI4v9vLsNVWq+93+Wp6eI4VW8gORXvht99dVQtAk7O5pX0YIxEMfXXi4XLIrJal7h6g=="],
+
+    "@passwordless-id/webauthn": ["@passwordless-id/webauthn@2.5.0", "https://registry.npmmirror.com/@passwordless-id/webauthn/-/webauthn-2.5.0.tgz", {}, "sha512-cE5fshNu+76SxUs+CYKDCy0AOZswzxUAWJ2ANmFINL77hwQAvoPlJJcBENAJ5ek+gFgOsIVlWpJ5m90iJOFdjw=="],
 
     "@types/webidl-conversions": ["@types/webidl-conversions@7.0.3", "https://registry.npmmirror.com/@types/webidl-conversions/-/webidl-conversions-7.0.3.tgz", {}, "sha512-CiJJvcRtIgzadHCYXw7dqEnMNRjhGZlYK05Mj9OyktqV8uVT8fD2BFOB7S1uwBE3Kj2Z+4UyPmFw/Ixgw/LAlA=="],
 

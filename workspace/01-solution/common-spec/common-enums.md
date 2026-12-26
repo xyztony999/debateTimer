@@ -2,10 +2,10 @@
 
 | 属性 | 值 |
 |------|-----|
-| 版本 | v1.7 |
+| 版本 | v1.8 |
 | 状态 | 稳定 |
-| 最后更新 | 2026-12-21 |
-| 上游 | enum-pool.md v1.8（定义与取值以总册为准，本册只登记**跨模块复用**子集与消费矩阵） |
+| 最后更新 | 2026-12-25 |
+| 上游 | enum-pool.md v1.9（定义与取值以总册为准，本册只登记**跨模块复用**子集与消费矩阵） |
 
 ## 1. 文档定位
 
@@ -39,7 +39,7 @@
 | EP-CONFIG-01 | 预置阶段 id（16 个稳定 id） | `sound_check`…`aff_closing` | `src/config/stageRegistry.js:22-41` | S-02（模板编辑/图标 `src/components/StageIcon.jsx:15-32`）、C-01（APPLY_STAGE）、C-02（applyStage 指令校验 `server/lib/timerSessions.js:239-244`）、S-04（记录 stageId/label 快照 `server/lib/matchLogs.js:94-95`）、D-02（预置导入 `server/scripts/presets/*.json`） |
 | EP-CONFIG-04 | 线路颜色 7 色白名单 | `#1e3a5f` 等 | `server/lib/configDocs.js:18-20` | S-02（调色板 `src/config/pidIcons.js:62-66`）、C-01/C-02（PID 呈现随配置快照下发 `server/lib/configDocs.js:268-282`） |
 | EP-I18N-01 | 界面语言 | `en` / `fr-CA` / `zh-Hans` | `src/i18n.js:24-25` | 全模块 UI（i18n 骨架）；S-02（多语言阶段名 `stageLabels` 键随语言）；C-01（TTS 语种链 `src/services/speech.js:12-16`）；【R20】隐私说明按界面语言下发（S-01 `GET /api/privacy/notices/current?lng=`）；【R23】验证邮件与重置邮件按请求语言发送（S-01 PASSWORD-RESET-REQUEST / EMAIL-REQUEST-VERIFICATION 的 `lng`，缺失或非法回退 `en`）；【R24】邮件模板的语言维度复用本枚举（P-06 六键标识的语言位、审计 `mail_template_*` 的 `detail.language`） |
-| EP-AUDIT-01【R20】 | 审计事件类型 `auditEventType` | 35 个取值（【R21】增 3 个公告事件；【R23】增 5 个找回与邮箱事件；【R24】增 2 个邮件模板事件；【R24 追加】增 1 个测试发送事件；【R25】增 2 个发信服务配置事件；【R26】增 2 个站点品牌事件），见总册 §3.7 | `server/lib/auditLog.js`（规划） | S-01（注册、登录、两步验证、同意事件；【R23】找回与邮箱事件）、D-01（账号治理、模板强制删除、两步验证重置；【R23】密码重置链接签发）、D-02（注册开关变更）、S-03（发布与下架）、P-04（存储与查询）、P-05【R21】（公告发布/修改/撤下事件）、P-06【R24】（邮件模板保存与恢复默认事件；【R24 追加】测试发送事件；【R25】发信服务配置保存与清除事件）、P-08【R26】（站点品牌保存与恢复默认事件） |
+| EP-AUDIT-01【R20】 | 审计事件类型 `auditEventType` | 40 个取值（【R21】增 3 个公告事件；【R23】增 5 个找回与邮箱事件；【R24】增 2 个邮件模板事件；【R24 追加】增 1 个测试发送事件；【R25】增 2 个发信服务配置事件；【R26】增 2 个站点品牌事件；【R27】增 5 个通行密钥事件），见总册 §3.7 | `server/lib/auditLog.js`（规划） | S-01（注册、登录、两步验证、同意事件；【R23】找回与邮箱事件；【R27】通行密钥五事件与 `login_succeeded` 的 `method`）、D-01（账号治理、模板强制删除、两步验证重置；【R23】密码重置链接签发）、D-02（注册开关变更）、S-03（发布与下架）、P-04（存储与查询）、P-05【R21】（公告发布/修改/撤下事件）、P-06【R24】（邮件模板保存与恢复默认事件；【R24 追加】测试发送事件；【R25】发信服务配置保存与清除事件）、P-08【R26】（站点品牌保存与恢复默认事件） |
 | EP-AUDIT-02【R20】 | 审计结果 `auditResult` | `success` / `failure` | P-04 PRD §7 | S-01（`login_failed` 与 `totp_failed` 取 failure）、P-04（列表筛选与本人视图的 IP 脱敏判定） |
 | EP-IDENT-06【R20】 | 两步验证操作渠道 `totpChannel` | `self` / `forced_enrollment` / `admin` / `cli` | S-01 API v1.1 §4.4；D-01 API v1.1 A7 | S-01（绑定、解绑）、D-01（管理员重置）、`server/scripts/reset-totp.js`（脚本重置）、P-04（事件的 `detail.channel`） |
 | EP-IDENT-10【R23】 | 密码重置通道 `passwordResetChannel` | `admin` / `email` / `script`（`users.passwordReset.channel` 子文档只取前两值） | S-01 API v1.2 §4.1/§3.4；D-01 API v1.2 A8/A9 | S-01（邮件自助签发、完成事件的 channel）、D-01（A8 签发）、`server/scripts/reset-password.js`（脚本通道）、P-04（`detail.channel` 校验器取值域 EP-IDENT-06 ∪ EP-IDENT-10，按 type 收窄） |
@@ -48,6 +48,9 @@
 | EP-MAIL-02【R25】 | 发信服务加密方式 `mailSecurity` | `starttls` / `ssl`（两项、不含「不加密」——D190 已于 2026-12-21 确认；总册 §3.9） | enum-pool.md v1.7 §3.9（规划落点 `server/lib/mailSettings.js`；写入器校验器在 `server/lib/auditLog.js`） | P-06（MAIL-SET-SAVE 入参、读取响应 `settings.security`、投递传输参数）、P-04（`mail_settings_updated.detail.security` 校验器） |
 | EP-MAIL-03【R25】 | 发信服务未配置原因类别 `mailSettingsIssue` | `host` / `from` / `link_base` / `password` | enum-pool.md v1.7 §3.9（规划落点 `server/lib/mailSettings.js`；只读派生、不落库） | P-06（MAIL-SET-CURRENT / SAVE / CLEAR 响应的 `missing`）、D-01（A10 `mail.missing` 只读展示） |
 | EP-BRAND-02【R26】 | 官网形态开关取值 `siteMode` | `site` / `app`（默认 `site`；总册 §3.10） | enum-pool.md v1.8 §3.10（规划落点 `server/lib/siteBranding.js`；写入校验器在 `server/lib/auditLog.js`） | P-08（品牌配置单例 `siteMode` 字段的存储与保存校验、BRANDING 响应、审计 `detail.mode` 校验器）、P-07（本进程托管页面时的根路径形态判定——取值的作用语义归 P-07，D227/D237） |
+| EP-IDENT-13【R27】 | 登录方式 `loginMethod` | `password` / `passkey` | enum-pool.md v1.9 §3.1（规划落点 `server/lib/auditLog.js` 的写入器校验器） | S-01（`login_succeeded` 的写入点——口令登录与免密通行密钥登录）、P-04（`login_succeeded.detail.method` 校验与本人视图读出；R27 之前的存量事件没有这个键） |
+| EP-IDENT-14【R27】 | 通行密钥登录路径 `passkeyLoginPath` | `passwordless` / `second_factor` | 同上 | S-01（`passkey_login_succeeded` 的写入点）、P-04（`detail.path` 校验） |
+| EP-AUDIT-04【R27】 | 通行密钥登录失败原因 `passkeyFailureReason` | `verification_failed` / `counter_regression` / `account_disabled` | 同上（§3.7） | S-01（`passkey_login_failed` 的写入点）、P-04（`detail.reason` 校验器按事件类型收窄——与 EP-AUDIT-03 各管一种事件） |
 
 ## 4. 消费矩阵（模块 × 枚举编号）
 
@@ -55,15 +58,15 @@
 |------|---------|
 | C-01 | EP-TIMER-01/02/03/04/06/07、EP-SESSION-01/10、EP-CONFIG-01/04、EP-I18N-01 |
 | C-02 | EP-SESSION-01/02/03/04/05/06/07/08/09/10/11、EP-TIMER-01/02/03/04/06、EP-CONFIG-01 |
-| S-01 | EP-IDENT-01/02/03；【R20】EP-IDENT-05~09、EP-AUDIT-01/02/03、EP-PROTECT-03、EP-I18N-01（隐私说明语言）；【R23】EP-IDENT-10/11、EP-AUDIT-01（找回与邮箱事件）、EP-PROTECT-01/05、EP-I18N-01（邮件语言）；【R24】EP-IDENT-11 扩值（register）、EP-PROTECT-05（registerEmail）、EP-MAIL-01、EP-I18N-01（模板语言）、EP-IDENT-12（三态判定语义源） |
+| S-01 | EP-IDENT-01/02/03；【R20】EP-IDENT-05~09、EP-AUDIT-01/02/03、EP-PROTECT-03、EP-I18N-01（隐私说明语言）；【R23】EP-IDENT-10/11、EP-AUDIT-01（找回与邮箱事件）、EP-PROTECT-01/05、EP-I18N-01（邮件语言）；【R24】EP-IDENT-11 扩值（register）、EP-PROTECT-05（registerEmail）、EP-MAIL-01、EP-I18N-01（模板语言）、EP-IDENT-12（三态判定语义源）；【R27】EP-IDENT-13 / EP-IDENT-14（登录方式与通行密钥登录路径——审计 detail 写入）、EP-AUDIT-01（通行密钥五事件）、EP-AUDIT-04（通行密钥登录失败原因）、EP-PROTECT-05（passkeyAnonymous、passkeyAttempt） |
 | S-02 | EP-TIMER-01、EP-CONFIG-01/02/03/04/05、EP-I18N-01 |
 | S-03 | EP-IDENT-01、EP-TIMER-01、EP-CONFIG-06/07；【R20】EP-AUDIT-01 |
 | S-04 | EP-TIMER-01/02/04/06（记录侧复用）、EP-PROTECT-02、EP-CONFIG-01 |
-| D-01 | EP-IDENT-01/03；【R20】EP-AUDIT-01、EP-IDENT-06；【R23】EP-IDENT-10、EP-AUDIT-01（password_reset_issued）；【R24】EP-IDENT-12（A1 emailStatus 投影）、EP-AUDIT-01（总览只读展示）；【R25】EP-IDENT-04、EP-MAIL-03（A10 `mail` 状态对象只读展示）、EP-AUDIT-01（发信服务配置两事件经首页只读展示） |
+| D-01 | EP-IDENT-01/03；【R20】EP-AUDIT-01、EP-IDENT-06；【R23】EP-IDENT-10、EP-AUDIT-01（password_reset_issued）；【R24】EP-IDENT-12（A1 emailStatus 投影）、EP-AUDIT-01（总览只读展示）；【R25】EP-IDENT-04、EP-MAIL-03（A10 `mail` 状态对象只读展示）、EP-AUDIT-01（发信服务配置两事件经首页只读展示）；【R27】EP-AUDIT-01（`totp_reset` 不变——A7 重置同时清空通行密钥） |
 | D-02 | EP-IDENT-02、EP-CONFIG-01/05；【R20】EP-AUDIT-01；EP-IDENT-04（注册开关来源，既有消费——【R25】起入本册） |
 | P-01 | EP-SESSION-01/02/03/04、EP-PROTECT-01（display 窗口） |
-| P-02 | EP-PROTECT-01/02；【R20】EP-PROTECT-03；【R23】EP-PROTECT-05 |
-| P-04【R20】 | EP-AUDIT-01/02/03、EP-IDENT-01（角色变更的前后值）、EP-PROTECT-04；【R23】EP-IDENT-10/11（detail 校验器）；【R24】EP-IDENT-11 扩值（register）、EP-MAIL-01/EP-I18N-01（邮件模板事件 detail 校验）；【R25】EP-MAIL-02（发信服务配置事件 `detail.security` 校验）；【R26】EP-BRAND-02（站点品牌事件 `detail.mode` 校验） |
+| P-02 | EP-PROTECT-01/02；【R20】EP-PROTECT-03；【R23】EP-PROTECT-05；【R27】EP-PROTECT-05（passkeyAnonymous、passkeyAttempt 两个限流器） |
+| P-04【R20】 | EP-AUDIT-01/02/03、EP-IDENT-01（角色变更的前后值）、EP-PROTECT-04；【R23】EP-IDENT-10/11（detail 校验器）；【R24】EP-IDENT-11 扩值（register）、EP-MAIL-01/EP-I18N-01（邮件模板事件 detail 校验）；【R25】EP-MAIL-02（发信服务配置事件 `detail.security` 校验）；【R26】EP-BRAND-02（站点品牌事件 `detail.mode` 校验）；【R27】EP-IDENT-13 / EP-IDENT-14 / EP-AUDIT-04（通行密钥相关事件的 detail 校验） |
 | P-05【R21】 | EP-ANN-01/02、EP-AUDIT-01（公告三事件） |
 | P-06【R24】 | EP-MAIL-01（模板类型封闭集合）、EP-I18N-01（模板语言）、EP-AUDIT-01（模板保存与恢复默认两事件；【R24 追加】测试发送事件 `mail_test_sent`）；【R25】EP-MAIL-02（加密方式）、EP-MAIL-03（未配置原因类别）、EP-IDENT-04（配置来源，复用）、EP-AUDIT-01（发信服务配置保存与清除两事件） |
 | P-07【R26】 | EP-BRAND-02（siteMode 生效值消费——形态判定；存储与校验在 P-08） |
@@ -79,6 +82,7 @@
 
 | 版本 | 日期 | 更新说明 |
 |------|------|---------|
+| v1.8 | 2026-12-25 | 【R27】（设计稿、未实现）：EP-AUDIT-01 取值 35 → **40**（S-01 通行密钥五事件 `passkey_login_succeeded` / `passkey_login_failed` / `passkey_added` / `passkey_removed` / `passkey_renamed`，随总册 v1.9；`login_succeeded` 增 `method`）；新入本册三组跨模块枚举——EP-IDENT-13（登录方式 `password` / `passkey`：S-01 写入 + P-04 校验两方）、EP-IDENT-14（通行密钥登录路径 `passwordless` / `second_factor`：同两方）、EP-AUDIT-04（通行密钥登录失败原因：同两方；EP-PROTECT-06 通行密钥参数为 S-01 单模块条目，只在总册）；消费矩阵更新 S-01 / D-01 / P-02 / P-04 四行 |
 | v1.7 | 2026-12-21 | 【R26】（设计稿、未实现）：EP-AUDIT-01 取值 33 → **35**（P-08 站点品牌保存与恢复默认两事件 `site_branding_updated` / `site_branding_cleared`，随总册 v1.8）；新入本册一组跨模块枚举——EP-BRAND-02（官网形态开关取值 `site`/`app`：P-08 存储与保存校验 + P-07 形态判定两方；EP-BRAND-01 配置来源三值为 P-08 单模块枚举，只在总册）；消费矩阵更新 P-04 行并新增 P-07/P-08 两行 |
 | v1.6 | 2026-12-21 | 【D190 已确认（负责人补充裁定 2026-12-21，就地，版本号不变）】EP-MAIL-02 取值集合确认为两项 `starttls` / `ssl`、不含「不加密」；§3 该行注记改为已确认，取值与消费矩阵不变 |
 | v1.6 | 2026-12-20 | R25（设计稿、未实现）：EP-AUDIT-01 取值 31 → **33**（P-06 发信服务配置保存与清除两事件 `mail_settings_updated` / `mail_settings_cleared`，随总册 v1.7）；新入本册三组跨模块枚举——EP-IDENT-04（配置生效来源 `env`/`admin`：D-02 注册开关既有消费 + P-06 发信服务配置复用 + D-01 A10 只读展示）、EP-MAIL-02（发信服务加密方式：P-06 入参与投递 + P-04 detail 校验；取值集合于 2026-12-21 确认为两项、不含「不加密」，D190）、EP-MAIL-03（发信服务未配置原因类别：P-06 响应 + D-01 A10 只读展示）；消费矩阵更新 D-01/D-02/P-04/P-06 四行 |

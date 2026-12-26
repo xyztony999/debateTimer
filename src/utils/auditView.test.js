@@ -4,6 +4,7 @@ import {
     AUDIT_EVENT_TYPES,
     buildAuditQuery,
     detailEntries,
+    detailLabelKey,
     detailValueKind,
     hasInvalidRange,
     localInputToEpochMs,
@@ -11,14 +12,22 @@ import {
 } from './auditView.js';
 
 describe('audit event types', () => {
-    it('lists the thirty-five server event types exactly once each', () => {
-        expect(AUDIT_EVENT_TYPES).toHaveLength(35);
-        expect(new Set(AUDIT_EVENT_TYPES).size).toBe(35);
+    it('lists the forty server event types exactly once each', () => {
+        expect(AUDIT_EVENT_TYPES).toHaveLength(40);
+        expect(new Set(AUDIT_EVENT_TYPES).size).toBe(40);
         for (const group of AUDIT_EVENT_GROUPS) {
             for (const type of group.types) {
                 expect(AUDIT_EVENT_TYPES).toContain(type);
             }
         }
+    });
+
+    it('appends the five passkey events to the auth group (R27)', () => {
+        const auth = AUDIT_EVENT_GROUPS.find((group) => group.id === 'auth');
+        expect(auth.types.slice(-5)).toEqual([
+            'passkey_login_succeeded', 'passkey_login_failed', 'passkey_added',
+            'passkey_removed', 'passkey_renamed',
+        ]);
     });
 
     it('keeps the nine groups in display order', () => {
@@ -157,5 +166,44 @@ describe('detailValueKind', () => {
             fromMasked: 'n***@example.com',
             hasPassword: true,
         }).map((entry) => entry.kind)).toEqual(['raw', 'raw', 'security', 'raw', 'boolean']);
+    });
+
+    it('maps the passkey sign-in method and path to their wording kinds (R27, FX-43f)', () => {
+        expect(detailValueKind('login_succeeded', 'method', 'password')).toBe('method');
+        expect(detailValueKind('login_succeeded', 'method', 'passkey')).toBe('method');
+        expect(detailValueKind('login_succeeded', 'method', 'something')).toBe('raw');
+        // The kinds belong to their event: another event's `method` stays raw.
+        expect(detailValueKind('registered', 'method', 'passkey')).toBe('raw');
+
+        expect(detailValueKind('passkey_login_succeeded', 'path', 'passwordless')).toBe('path');
+        expect(detailValueKind('passkey_login_succeeded', 'path', 'second_factor')).toBe('path');
+        expect(detailValueKind('passkey_login_succeeded', 'path', 'other')).toBe('raw');
+        expect(detailValueKind('something_else', 'path', 'passwordless')).toBe('raw');
+
+        expect(detailEntries('login_succeeded', { method: 'passkey' }))
+            .toEqual([{ key: 'method', raw: 'passkey', kind: 'method' }]);
+        expect(detailEntries('passkey_login_succeeded', { path: 'passwordless' }))
+            .toEqual([{ key: 'path', raw: 'passwordless', kind: 'path' }]);
+    });
+
+    it('shows a passkey failure reason with the sign-in history wording (FX-43f)', () => {
+        expect(detailValueKind('passkey_login_failed', 'reason', 'verification_failed')).toBe('passkeyReason');
+        expect(detailValueKind('passkey_login_failed', 'reason', 'counter_regression')).toBe('passkeyReason');
+        expect(detailValueKind('passkey_login_failed', 'reason', 'account_disabled')).toBe('passkeyReason');
+        expect(detailValueKind('passkey_login_failed', 'reason', 'something_else')).toBe('raw');
+        // Password failures keep showing the wire value as before.
+        expect(detailValueKind('login_failed', 'reason', 'invalid_credentials')).toBe('raw');
+    });
+});
+
+describe('detailLabelKey (FX-43f)', () => {
+    it('labels remaining as passkeys left only on the passkey add / remove events', () => {
+        expect(detailLabelKey('passkey_added', 'remaining')).toBe('audit.detail.remainingPasskeys');
+        expect(detailLabelKey('passkey_removed', 'remaining')).toBe('audit.detail.remainingPasskeys');
+        // Recovery-code events keep the existing "codes left" wording.
+        expect(detailLabelKey('totp_bound', 'remaining')).toBe('audit.detail.remaining');
+        expect(detailLabelKey('passkey_renamed', 'nameLength')).toBe('audit.detail.nameLength');
+        expect(detailLabelKey('passkey_login_succeeded', 'path')).toBe('audit.detail.path');
+        expect(detailLabelKey('login_succeeded', 'method')).toBe('audit.detail.method');
     });
 });

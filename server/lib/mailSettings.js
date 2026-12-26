@@ -53,10 +53,10 @@ import {
 
 export const MAIL_SETTINGS_DOC_ID = 'mail_smtp';
 export const MAIL_ISSUE_VALUES = Object.freeze(['host', 'from', 'link_base', 'password']);
-// Second-level condition: the current privacy notice covering email. This
-// round the notice is still 2026.11.1 and does not cover email, so the
-// user-facing mail surface stays hidden (D167 / D180); the constant lives
-// here rather than in privacyNotices.js.
+// Second-level condition: the current privacy notice covering email. The
+// current notice (2026.12.1) still does not cover email, so the user-facing
+// mail surface stays hidden (D167 / D180, R27 D272); the constant lives here
+// rather than in privacyNotices.js.
 export const MAIL_USER_VISIBLE = false;
 export const MAIL_HOST_MAX = 253;
 export const MAIL_USER_MAX = 254;
@@ -416,6 +416,8 @@ export function validateMailSettingsInput(body, previous) {
         throw inputError('Invalid account name', 'user');
     }
     const user = rawUser.trim();
+    // The pattern is meant to reject control characters, not match text with them.
+    // eslint-disable-next-line no-control-regex
     if (user.length > MAIL_USER_MAX || /[\u0000-\u001F\u007F]/.test(user)) {
         throw inputError('Invalid account name', 'user');
     }

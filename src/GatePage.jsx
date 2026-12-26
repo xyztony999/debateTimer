@@ -7,17 +7,21 @@ import Button from '@mui/material/Button';
 import LinearProgress from '@mui/material/LinearProgress';
 import Stack from '@mui/material/Stack';
 import Typography from '@mui/material/Typography';
+import useMediaQuery from '@mui/material/useMediaQuery';
 import AuthShell from './components/AuthShell';
+import PasskeyAddPanel from './components/account/PasskeyAddPanel';
 import PrivacyNoticeBody from './components/account/PrivacyNoticeBody';
 import TotpEnrollPanel from './components/account/TotpEnrollPanel';
 import { NOTICE_STATUS, usePrivacyNotice } from './components/account/usePrivacyNotice';
 import { authService } from './services/authService';
 import { accountService } from './services/accountService';
 import { privacyService } from './services/privacyService';
+import { useFeedback } from './context/FeedbackContext';
 import { useAuth } from './context/AuthContext';
 import { GATE, currentGateStep } from './utils/authFlow';
 import { GATE_SYNC_PARAM } from './utils/authRedirect';
 import { gateExitPath } from './utils/safeNextPath';
+import { hasPasskeyCreationSupport } from './utils/webauthn';
 
 const BASE = import.meta.env.BASE_URL || '/';
 
@@ -71,7 +75,7 @@ function PrivacyConsentStep({ onAccepted, onDecline }) {
                 <Typography variant="h5" component="h1" sx={{ fontWeight: 600 }}>
                     {t('privacy.gate.title')}
                 </Typography>
-                <Typography variant="body2" color="text.secondary" sx={{ lineHeight: 1.6 }}>
+                <Typography variant="body2" sx={{ color: 'text.secondary', lineHeight: 1.6 }}>
                     {t('privacy.gate.subtitle')}
                 </Typography>
             </Stack>
@@ -81,7 +85,7 @@ function PrivacyConsentStep({ onAccepted, onDecline }) {
                     <PrivacyNoticeBody notice={notice} />
                 ) : status === NOTICE_STATUS.ERROR ? (
                     <Stack spacing={1.5}>
-                        <Typography variant="body2" color="text.secondary" sx={{ lineHeight: 1.6 }}>
+                        <Typography variant="body2" sx={{ color: 'text.secondary', lineHeight: 1.6 }}>
                             {t('auth.privacyLoadFailed')}
                         </Typography>
                         <Button variant="outlined" size="small" onClick={load} sx={{ alignSelf: 'flex-start' }}>
@@ -89,7 +93,7 @@ function PrivacyConsentStep({ onAccepted, onDecline }) {
                         </Button>
                     </Stack>
                 ) : (
-                    <Typography variant="body2" color="text.secondary">
+                    <Typography variant="body2" sx={{ color: 'text.secondary' }}>
                         {t('auth.privacyLoading')}
                     </Typography>
                 )}
@@ -100,7 +104,7 @@ function PrivacyConsentStep({ onAccepted, onDecline }) {
             <Button variant="text" color="inherit" disabled={busy} onClick={onDecline} sx={{ py: 0.5 }}>
                 {t('privacy.gate.decline')}
             </Button>
-            <Typography variant="caption" color="text.secondary" sx={{ textAlign: 'center', lineHeight: 1.6 }}>
+            <Typography variant="caption" sx={{ color: 'text.secondary', textAlign: 'center', lineHeight: 1.6 }}>
                 {t('privacy.gate.declineHint')}
             </Typography>
         </Stack>
@@ -109,13 +113,22 @@ function PrivacyConsentStep({ onAccepted, onDecline }) {
 
 /**
  * Step two: mandatory two-step setup for administrators. Reads the status
- * first (it says whether a password proof is needed), then runs the shared
- * enrollment panel (S-01 PageSpec §4.3).
+ * first (it says whether a password proof is needed and whether passkeys are
+ * on), then runs the shared enrollment panel(s) (S-01 PageSpec §4.3, §4.3a).
+ *
+ * R27: when both ways are available the administrator picks one of two equal
+ * outlined buttons — adding a passkey or binding an authenticator app — with
+ * no recommendation. Only one way available keeps the single-way behaviour:
+ * the authenticator panel exactly as before, or the passkey panel alone.
  */
 function TotpEnrollStep({ onDone }) {
     const { t } = useTranslation();
+    const { notify } = useFeedback();
+    const wide = useMediaQuery('(min-width:480px)');
     const [status, setStatus] = useState(null);
     const [state, setState] = useState('loading');
+    const [chosen, setChosen] = useState(null);
+    const [panelKey, setPanelKey] = useState(0);
     const requestSeqRef = useRef(0);
 
     const load = useCallback(async () => {
@@ -128,6 +141,7 @@ function TotpEnrollStep({ onDone }) {
         if (result.success) {
             setStatus(result.data);
             setState('ready');
+            setChosen(null);
         } else {
             setState('error');
         }
@@ -137,21 +151,25 @@ function TotpEnrollStep({ onDone }) {
         load();
     }, [load]);
 
-    const intro = (
-        <Stack spacing={0.75}>
-            <Typography variant="h5" component="h1" sx={{ fontWeight: 600 }}>
-                {t('account.totp.enrollTitle')}
-            </Typography>
-            <Typography variant="body2" color="text.secondary" sx={{ lineHeight: 1.6 }}>
-                {t('account.totp.enrollRequired')}
-            </Typography>
-        </Stack>
+    const heading = (
+        <Typography variant="h5" component="h1" sx={{ fontWeight: 600 }}>
+            {t('account.totp.enrollTitle')}
+        </Typography>
+    );
+
+    const description = (key) => (
+        <Typography variant="body2" sx={{ color: 'text.secondary', lineHeight: 1.6 }}>
+            {t(key)}
+        </Typography>
     );
 
     if (state === 'loading') {
         return (
             <Stack spacing={2.5}>
-                {intro}
+                <Stack spacing={0.75}>
+                    {heading}
+                    {description('account.totp.enrollRequired')}
+                </Stack>
                 <LinearProgress aria-label={t('account.totp.enrollTitle')} />
             </Stack>
         );
@@ -160,7 +178,10 @@ function TotpEnrollStep({ onDone }) {
     if (state === 'error') {
         return (
             <Stack spacing={2.5}>
-                {intro}
+                <Stack spacing={0.75}>
+                    {heading}
+                    {description('account.totp.enrollRequired')}
+                </Stack>
                 <Alert severity="error">{t('common.loadFailed')}</Alert>
                 <Button variant="outlined" onClick={load} sx={{ alignSelf: 'flex-start' }}>
                     {t('common.retry')}
@@ -169,12 +190,30 @@ function TotpEnrollStep({ onDone }) {
         );
     }
 
-    if (status?.available !== true) {
-        // Cannot happen while the server lists this step (it does not list it
-        // without a key); kept as a way out rather than a dead end.
+    const authenticatorAvailable = status?.available === true;
+    const passkeyAvailable = status?.passkeyReady === true && hasPasskeyCreationSupport();
+
+    const passkeyAdded = () => {
+        notify(t('account.passkey.added'), { severity: 'success' });
+        setChosen(null);
+        // Re-read the account: the pending list decides whether the privacy
+        // step appeared meanwhile or the account can move on (FX-157, FX-158).
+        onDone();
+    };
+
+    const passkeyUnavailable = () => {
+        setStatus((prev) => (prev ? { ...prev, passkeyReady: false } : prev));
+        setChosen(null);
+    };
+
+    if (!authenticatorAvailable && !passkeyAvailable) {
+        // Neither way is available: kept as a way out rather than a dead end.
         return (
             <Stack spacing={2.5}>
-                {intro}
+                <Stack spacing={0.75}>
+                    {heading}
+                    {description('account.totp.enrollRequired')}
+                </Stack>
                 <Alert severity="warning">{t('account.totp.unavailable')}</Alert>
                 <Button variant="contained" onClick={onDone} sx={{ alignSelf: 'flex-start' }}>
                     {t('account.totp.continue')}
@@ -183,10 +222,91 @@ function TotpEnrollStep({ onDone }) {
         );
     }
 
+    if (authenticatorAvailable && !passkeyAvailable) {
+        // Only the authenticator is available: identical to the pre-R27 page.
+        return (
+            <Stack spacing={2.5}>
+                <Stack spacing={0.75}>
+                    {heading}
+                    {description('account.totp.enrollRequired')}
+                </Stack>
+                <TotpEnrollPanel status={status} onDone={onDone} doneLabelKey="account.totp.finish" />
+            </Stack>
+        );
+    }
+
+    const defaultNameNumber = (Number.isInteger(status?.passkeyCount) && status.passkeyCount >= 0
+        ? status.passkeyCount
+        : 0) + 1;
+
+    if (!authenticatorAvailable && passkeyAvailable) {
+        // Only a passkey is available: the add panel directly.
+        return (
+            <Stack spacing={2.5}>
+                <Stack spacing={0.75}>
+                    {heading}
+                    {description('account.totp.enrollPasskeyOnly')}
+                </Stack>
+                <PasskeyAddPanel
+                    key={panelKey}
+                    status={status}
+                    defaultNameNumber={defaultNameNumber}
+                    onDone={passkeyAdded}
+                    onCancel={() => setPanelKey((n) => n + 1)}
+                    onUnavailable={passkeyUnavailable}
+                    onLimitReached={onDone}
+                    onGateRequired={onDone}
+                />
+            </Stack>
+        );
+    }
+
+    // Both ways are available: two equal outlined buttons, neither recommended.
     return (
         <Stack spacing={2.5}>
-            {intro}
-            <TotpEnrollPanel status={status} onDone={onDone} doneLabelKey="account.totp.finish" />
+            <Stack spacing={0.75}>
+                {heading}
+                {description('account.totp.enrollChoose')}
+            </Stack>
+            <Box
+                sx={{
+                    display: 'flex',
+                    flexDirection: wide ? 'row' : 'column',
+                    gap: 1.5,
+                }}
+            >
+                <Button
+                    type="button"
+                    variant="outlined"
+                    onClick={() => setChosen('passkey')}
+                    sx={{ flex: 1, py: 1.25 }}
+                >
+                    {t('account.passkey.add')}
+                </Button>
+                <Button
+                    type="button"
+                    variant="outlined"
+                    onClick={() => setChosen('authenticator')}
+                    sx={{ flex: 1, py: 1.25 }}
+                >
+                    {t('account.totp.enrollAuthenticator')}
+                </Button>
+            </Box>
+            {chosen === 'authenticator' ? (
+                <TotpEnrollPanel status={status} onDone={onDone} doneLabelKey="account.totp.finish" />
+            ) : null}
+            {chosen === 'passkey' ? (
+                <PasskeyAddPanel
+                    key={panelKey}
+                    status={status}
+                    defaultNameNumber={defaultNameNumber}
+                    onDone={passkeyAdded}
+                    onCancel={() => setChosen(null)}
+                    onUnavailable={passkeyUnavailable}
+                    onLimitReached={onDone}
+                    onGateRequired={onDone}
+                />
+            ) : null}
         </Stack>
     );
 }

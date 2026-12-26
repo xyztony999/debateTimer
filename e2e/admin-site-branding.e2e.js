@@ -82,6 +82,11 @@ test.describe('three source states and their prefill (FX-086)', () => {
         await expect(field.color(page)).toHaveValue('');
         await expect(field.url(page)).toHaveValue('');
         await expect(field.url(page)).toHaveAttribute('placeholder', 'https://debate.example.org');
+        // R27 FX-43g: the address field also says what a domain change does to passkeys.
+        await expect(page.getByText(
+            'If the site address changes, passkeys people have added stop working and must be added again.',
+            { exact: true },
+        )).toBeVisible();
         await expect(page.getByText('Not set', { exact: true })).toBeVisible();
         await expect(removeButton(page)).toHaveCount(0);
 

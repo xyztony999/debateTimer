@@ -81,6 +81,50 @@ export const authService = {
     },
 
     /**
+     * POST /api/auth/passkey/request-login (R27 PASSKEY-LOGIN-OPTIONS) — the
+     * browser call parameters for a passwordless sign-in: no account named,
+     * user verification required. Anonymous, so a failure must not redirect.
+     */
+    passkeyRequestLogin() {
+        return unwrap(
+            apiClient.post('/api/auth/passkey/request-login', undefined, skipRedirect),
+            'Passkey sign-in',
+        );
+    },
+
+    /**
+     * POST /api/auth/passkey/login (R27 PASSKEY-LOGIN) — sends the browser's
+     * assertion back. Success answers with a session user; a 401 means the
+     * passkey did not verify, not that a session expired.
+     */
+    passkeyLogin(assertion) {
+        return unwrap(
+            apiClient.post('/api/auth/passkey/login', { assertion }, skipRedirect),
+            'Passkey sign-in',
+        );
+    },
+
+    /** POST /api/auth/passkey/request-verify (R27 PASSKEY-VERIFY-OPTIONS) — second-factor options for `ticket`. */
+    passkeyRequestVerify(ticket) {
+        return unwrap(
+            apiClient.post('/api/auth/passkey/request-verify', { ticket }, skipRedirect),
+            'Passkey verification',
+        );
+    },
+
+    /**
+     * POST /api/auth/passkey/verify (R27 PASSKEY-VERIFY) — second factor with
+     * the passkey. Success answers with a session user; a 401 carries the
+     * remaining attempts, and a 429 ends this ticket.
+     */
+    passkeyVerify(ticket, assertion) {
+        return unwrap(
+            apiClient.post('/api/auth/passkey/verify', { ticket, assertion }, skipRedirect),
+            'Passkey verification',
+        );
+    },
+
+    /**
      * POST /api/auth/password/request-reset (R23) — asks for a reset email to
      * a verified address. The answer is the same whether or not the address
      * belongs to an account (D94), and errors carry no account information

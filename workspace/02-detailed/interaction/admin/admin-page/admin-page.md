@@ -2,15 +2,15 @@
 
 | 属性 | 值 |
 |------|-----|
-| 文档性质 | v1.0 部分为逆向归档：如实反映现有实现（组件、文案、交互均为现网事实）。v1.1 增量以【R20】标注，v1.2 增量以【R21】标注，v1.3 增量以【R23】标注，v1.4 增量以【R21-W3】标注（Gate 2 W3 用户裁定，已随代码实现）；v2.0 增量以【R24】标注（后台分区重构，已随 R24 上线——2026-12-20，PR #95）；v3.0 增量以【R25】标注（后台卡片首页与区域页、发信服务配置表单——已发布（2026-12-21，PR #96））；v4.0 增量以【R26】标注（站点设置区域的品牌定制块——已实现（2026-12-22 交付，待发版）） |
-| 版本 | v4.0 |
-| 状态 | 稳定（v1.0）+ 已发布（v1.1【R20】2026-11-24 PR #91；v1.2【R21】、v1.4【R21-W3】2026-12-19 PR #93；v1.3【R23】2026-12-19 PR #94，邮件通道待启用；v2.0【R24】2026-12-20 PR #95；v3.0【R25】已发布（2026-12-21，PR #96））+ v4.0【R26】已实现（2026-12-22 交付，待发版） |
-| 最后更新 | 2026-12-21 |
+| 文档性质 | v1.0 部分为逆向归档：如实反映现有实现（组件、文案、交互均为现网事实）。v1.1 增量以【R20】标注，v1.2 增量以【R21】标注，v1.3 增量以【R23】标注，v1.4 增量以【R21-W3】标注（Gate 2 W3 用户裁定，已随代码实现）；v2.0 增量以【R24】标注（后台分区重构，已随 R24 上线——2026-12-20，PR #95）；v3.0 增量以【R25】标注（后台卡片首页与区域页、发信服务配置表单——已发布（2026-12-21，PR #96））；v4.0 增量以【R26】标注（站点设置区域的品牌定制块——已发布（2026-12-22，PR #97））；v4.1 增量以【R27】标注（通行密钥带来的后台随动——设计稿、未实现） |
+| 版本 | v4.1 |
+| 状态 | 稳定（v1.0）+ 已发布（v1.1【R20】2026-11-24 PR #91；v1.2【R21】、v1.4【R21-W3】2026-12-19 PR #93；v1.3【R23】2026-12-19 PR #94，邮件通道待启用；v2.0【R24】2026-12-20 PR #95；v3.0【R25】已发布（2026-12-21，PR #96））+ v4.0【R26】已发布（2026-12-22，PR #97）；v4.1【R27】设计稿、未实现（2026-12-25） |
+| 最后更新 | 2026-12-26 |
 | 用户类型 | 管理员（唯一可见/可操作角色；页面级双守卫，见 §7） |
 | 覆盖页面 | 【R25 v3.0】后台两级：`/admin` 是卡片首页「所有设置」，六个区域页各自独立网址——`/admin/users` 用户、`/admin/templates` 赛制模板、`/admin/announcements` 公告、`/admin/mail` 邮件（含模板编辑视图；【R25】第一块改为发信服务配置表单）、`/admin/audit` 审计日志、`/admin/settings` 站点设置；外壳、卡片首页与区域页骨架见 §4.0（R24 的左侧导航七区域由 v3.0 取代，区域内容原样保留）；页面顶部另有全局公告横幅，规格在 announcement-banner PageSpec（七个网址的白名单以 announcement-banner 册为准）；【R23】用户表「邮箱」列与「重置密码」行操作、签发后的链接弹窗（§4.8）；【R24】用户表「邮箱状态」（§4.1） |
-| 上游依据 | FL v1.8 §2.3（后台左侧导航七区域与「后台总览」「邮件」两新菜单）；AA v1.6 §2.3.1（D-01 后台分区与只读总览）/ §2.4.6（P-06-01 邮件模板管理）；【R24】设计方案 R24-分区与邮件设计说明.md §1（视觉基线 D150、导航与路由模型 D151）、用户裁定 D116/D117、设计决策 D148/D149（A10/A1 增量）；api-D-01-admin.md v1.3（A1 含 `emailStatus`/`emailPendingMasked`、A10 总览聚合）、api-D-02-settings.md v1.2、api-S-03-gallery.md v1.1（GAL-UNPUBLISH）、api-S-01-auth.md v1.3（LOGOUT、TOTP-STATUS）、api-P-04-audit.md v1.4（AUDIT-LIST，EP-AUDIT-01 31 值）、api-P-05-announcement.md v1.1（ANN-DETAIL 含 `lastAction`、ANN-PUBLISH、ANN-UPDATE、ANN-WITHDRAW）、api-P-06-mail.md v1.1（MAIL-TPL-CURRENT/SAVE/RESET、MAIL-TEST【R24 追加】）；【R25】FL v1.9（管理员「所有设置」与「邮件」两行）、AA v1.7 §2.3.1（D-01 卡片首页 + 区域页）、设计方案 [R25-后台重设计与发信服务设计说明.md](../../../prd/R25-后台重设计与发信服务设计说明.md) §1（决策 D206~D219）、D-01 PRD v1.4 FR-10 修订注 / FR-11 / FR-12、P-06 PRD v1.2 §5.9；api-D-01-admin.md v1.4（A10 的 `mail` 状态对象与 `templateCount` / `publicTemplateCount`）、api-P-06-mail.md v1.2（MAIL-SET-CURRENT/SAVE/CLEAR、MAIL-TPL-CURRENT 的 `mail` 取代 `mailReady`、§4.4.12）、api-P-04-audit.md v1.5（EP-AUDIT-01 33 值、五个校验器）、select-pool v1.8（SP-14 标签定稿）；【R26】FL v1.10 §2.3.3.4「站点品牌」行、AA v1.8 §2.4.8（P-08-01，D224）与 §2.4.7（D227）、设计方案 [R26-站点品牌与部署形态定制设计说明.md](../../../prd/R26-站点品牌与部署形态定制设计说明.md) §1（决策 D256~D263）、P-08 PRD v1.0 §5、api-P-08-branding.md v1.0（BRANDING-CURRENT/SAVE/CLEAR）、api-P-04-audit.md v1.6（EP-AUDIT-01 35 值）、enum-pool v1.8 §3.10（EP-BRAND-01/02）、select-pool v1.9（SP-12 brand 分组） |
+| 上游依据 | FL v1.8 §2.3（后台左侧导航七区域与「后台总览」「邮件」两新菜单）；AA v1.6 §2.3.1（D-01 后台分区与只读总览）/ §2.4.6（P-06-01 邮件模板管理）；【R24】设计方案 R24-分区与邮件设计说明.md §1（视觉基线 D150、导航与路由模型 D151）、用户裁定 D116/D117、设计决策 D148/D149（A10/A1 增量）；api-D-01-admin.md v1.3（A1 含 `emailStatus`/`emailPendingMasked`、A10 总览聚合）、api-D-02-settings.md v1.2、api-S-03-gallery.md v1.1（GAL-UNPUBLISH）、api-S-01-auth.md v1.3（LOGOUT、TOTP-STATUS）、api-P-04-audit.md v1.4（AUDIT-LIST，EP-AUDIT-01 31 值）、api-P-05-announcement.md v1.1（ANN-DETAIL 含 `lastAction`、ANN-PUBLISH、ANN-UPDATE、ANN-WITHDRAW）、api-P-06-mail.md v1.1（MAIL-TPL-CURRENT/SAVE/RESET、MAIL-TEST【R24 追加】）；【R25】FL v1.9（管理员「所有设置」与「邮件」两行）、AA v1.7 §2.3.1（D-01 卡片首页 + 区域页）、设计方案 [R25-后台重设计与发信服务设计说明.md](../../../prd/R25-后台重设计与发信服务设计说明.md) §1（决策 D206~D219）、D-01 PRD v1.4 FR-10 修订注 / FR-11 / FR-12、P-06 PRD v1.2 §5.9；api-D-01-admin.md v1.4（A10 的 `mail` 状态对象与 `templateCount` / `publicTemplateCount`）、api-P-06-mail.md v1.2（MAIL-SET-CURRENT/SAVE/CLEAR、MAIL-TPL-CURRENT 的 `mail` 取代 `mailReady`、§4.4.12）、api-P-04-audit.md v1.5（EP-AUDIT-01 33 值、五个校验器）、select-pool v1.8（SP-14 标签定稿）；【R26】FL v1.10 §2.3.3.4「站点品牌」行、AA v1.8 §2.4.8（P-08-01，D224）与 §2.4.7（D227）、设计方案 [R26-站点品牌与部署形态定制设计说明.md](../../../prd/R26-站点品牌与部署形态定制设计说明.md) §1（决策 D256~D263）、P-08 PRD v1.0 §5、api-P-08-branding.md v1.0（BRANDING-CURRENT/SAVE/CLEAR）、api-P-04-audit.md v1.6（EP-AUDIT-01 35 值）、enum-pool v1.8 §3.10（EP-BRAND-01/02）、select-pool v1.9（SP-12 brand 分组）；【R27】D-01 PRD v1.5 FR-2 / FR-6 / FR-12、api-D-01-admin.md v1.5（A1 的 `passkeyCount`、A7 前置条件放宽并改调 `resetTwoFactor`、A10 的 `selfTotp.passkeyCount`）、api-P-04-audit.md v1.7（通行密钥五事件与 detail 新键，EP-AUDIT-01 40 值）、select-pool v2.0（SP-12 40 选项）、设计方案 [R27-通行密钥登录设计说明.md](../../../prd/R27-通行密钥登录设计说明.md) §1.3 ⑤（决策 D328） |
 | 实现锚点 | src/AdminPage.jsx（v2.0 改造为后台骨架 + 七区域）、src/services/adminService.js、src/services/GalleryService.js:76-92、src/components/ProtectedRoute.jsx、src/context/FeedbackContext.jsx、src/App.jsx（后台路由组）；【R20】`src/components/admin/AuditLogCard.jsx`、`src/services/auditService.js`；【R21】`src/components/admin/AnnouncementCard.jsx`、`src/services/announcementService.js`；【R23】`adminService.issuePasswordResetLink`；【R24】规划落点 后台导航骨架组件（永久 Drawer + temporary Drawer）、总览区域组件、邮件区域与模板编辑视图组件（新建，`src/components/admin/` 下）、`src/services/mailTemplateService.js`（新增，MAIL-TPL-* 三接口）；【R25】规划落点 后台外壳组件改写（AppBar 首位返回箭头、移除 Drawer 与导航、嵌套主题）、卡片首页组件（取代总览区域组件）、区域页头组件（返回链接 + h1）、发信服务配置卡片组件、`src/services/mailSettingsService.js`（新增，MAIL-SET-* 三接口）、`src/utils/mailSettings.js`（新增，预校验与三态判定）、`e2e/admin-home.e2e.js` 与 `e2e/mail-settings.e2e.js`（新增，见 §8.14） |
-| 交互确认方式 | d4 分册 Step 4 七项确认在本流水线运行中无交互用户，v1.0 以「逐项对代码核对」替代；v1.1 的【R20】增量依据用户裁定 D44、D45 与 R20 §11.1 的 Q6；v1.2 的【R21】增量依据用户裁定 D66/D67 与默认项 D71 及设计决策 D78~D82；v1.3 的【R23】增量依据用户裁定 D83/D87 与决策 D90/D99、D108~D111；v2.0 的【R24】增量依据用户裁定 D114/D116/D117（模板后台、后台七区域各自网址、frontend-design 方法）与设计决策 D148~D155、设计方案 §1 自查（D155），确认记录见 §8.0；v3.0 的【R25】增量依据用户裁定 D164~D169（AA v1.7 更新记录）与设计决策 D206~D219（设计方案 §1.7）、设计方案 §1.6 自查，确认记录见 §8.0 |
+| 交互确认方式 | d4 分册 Step 4 七项确认在本流水线运行中无交互用户，v1.0 以「逐项对代码核对」替代；v1.1 的【R20】增量依据用户裁定 D44、D45 与 R20 §11.1 的 Q6；v1.2 的【R21】增量依据用户裁定 D66/D67 与默认项 D71 及设计决策 D78~D82；v1.3 的【R23】增量依据用户裁定 D83/D87 与决策 D90/D99、D108~D111；v2.0 的【R24】增量依据用户裁定 D114/D116/D117（模板后台、后台七区域各自网址、frontend-design 方法）与设计决策 D148~D155、设计方案 §1 自查（D155），确认记录见 §8.0；v3.0 的【R25】增量依据用户裁定 D164~D169（AA v1.7 更新记录）与设计决策 D206~D219（设计方案 §1.7）、设计方案 §1.6 自查，确认记录见 §8.0；v4.0 的【R26】增量依据负责人裁定（2026-12-21，入口三轮选择题，以条目内容引用——AA v1.8 更新记录）与设计决策 D224~D229、D256~D263（设计方案 R26 §1），确认以设计方案的自查与本册 §9 v4.0 行的逐条对读替代；v4.1 的【R27】增量依据负责人裁定 D269~D273（2026-12-25，入口三轮选择题——AA v1.9 更新记录）与设计决策 D317~D329（设计方案 R27 §1.6、§1.5 自查），本册核查记录见 §9 输出自检记录的【R27】v4.1 核查行 |
 
 > 组件命名说明：本栈（react-vite-web）无 d4 分册中的 ScmListPage/ScmCardPage 组件映射（📎 该映射为 vue3-engine 参考实现），页面按本栈规约为 MUI 函数组件 + hooks（profiles/react-vite-web/skills/frontend-specs/SKILL.md「组件与状态」）。下文组件均以实际 MUI 组件名如实登记。
 
@@ -133,7 +133,7 @@ Action 后置统一行为：成功 → `refresh()` 全量重载数据源（Admin
 | 赛制模板 | `/admin/templates` | 模板台账卡（§4.2）+ 广场下架行操作 | §4.2 |
 | 公告 | `/admin/announcements` | 公告管理卡（§4.7） | §4.7 |
 | 邮件 | `/admin/mail` | （v2.0 新增区域：通道状态、邮件模板、找回密码说明三块；【R25】四块：发信服务配置表单、发信服务状态、邮件模板、找回密码说明） | §4.10/§4.11/§5.4 |
-| 审计日志 | `/admin/audit` | 审计日志卡（§4.6；筛选值域随 EP-AUDIT-01 **31** 值【R24 追加】→ **33** 值【R25】→ **35** 值【R26，brand 分组】） | §4.6 |
+| 审计日志 | `/admin/audit` | 审计日志卡（§4.6；筛选值域随 EP-AUDIT-01 **31** 值【R24 追加】→ **33** 值【R25】→ **35** 值【R26，brand 分组】→ **40** 值【R27，`auth` 分组 +5 通行密钥事件；实现回写 2026-12-26】） | §4.6 |
 | 站点设置 | `/admin/settings` | 注册开关卡（§5.2） | §5.2 |
 
 注记：`refresh()` 全量重载（§2 Action 后置行为）按区域拆分——用户区域拉 A1、赛制模板区域拉 A5、站点设置区域拉 D-02 S1，各区域**只拉自己要的数据**（后台与设置页分区裁定的同一原则；A10 总览自聚合）。各卡自管三态（审计卡/公告卡/邮件区域）不受影响。【R25】入口从左侧导航变为首页卡片，这条原则不变：首页只请求 A10，六个区域各拉各的；区域之间不再有常驻导航，回首页走区域页顶部的返回链接（FX-18n）。
@@ -207,6 +207,8 @@ Action 后置统一行为：成功 → `refresh()` 全量重载数据源（Admin
 
 流程：行按钮「重置密码」（`admin.resetPassword`）→ 全局确认框 → `issuePasswordResetLink`（D-01 A8）→ **链接结果 Dialog**。三步均为模态（确认框 resolve 前不发起请求；结果弹窗未关闭前按钮保持 issuing 禁用）。
 
+> 【D330 注】链接被使用并完成重置后，该账号的全部通行密钥一并清空（口令验证器绑定不动、全部会话失效；S-01 API v1.5 PASSWORD-RESET-COMPLETE，D330 修订 D286）；本页不新增提示文案。
+
 | # | 项 | 值 |
 |---|----|----|
 | FX-31 | 确认框 | `useFeedback().confirm`（沿「重置两步验证」模式）：title `settings.confirmTitle`，message `admin.confirmResetPassword`（含 `{{name}}` 用户名插值；语义=生成 24 小时一次性链接、旧链接作废），confirmLabel `admin.resetPassword`，confirmColor warning |
@@ -264,7 +266,7 @@ Action 后置统一行为：成功 → `refresh()` 全量重载数据源（Admin
 
 | 控件 | 组件 | 说明 |
 |------|------|------|
-| 事件类型 | Select（单选，缺省「全部」） | 选项见 select-pool SP-12；下拉分组随 SP-12 现行分组列全为**九组**（认证与两步验证 auth、隐私说明 privacy、账号治理 account、设置与内容 content、站内公告 announce【R21】、找回与邮箱 recovery【R23】、邮件 mail【R24】、站点品牌 brand【R26】、审计 audit），**35** 个选项。历史扩值链：v1.3 时记「五组」，随三轮扩值修订为「七组」（原五组 + recovery + mail）【Gate 1 第 3 轮 W-4：选项数 30→31 随追加需求 mail_test_sent 入组】→【R24 v2.0】以 SP-12 为准列八组 31 选项 →【R25】`mail` 分组增 `mail_settings_updated` / `mail_settings_cleared` 两事件，选项 31→33、八组不变（select-pool v1.8 SP-12；`src/utils/auditView.js:36` 的 `mail` 分组随之扩两值）→【R26】新增 `brand` 分组（`site_branding_updated` / `site_branding_cleared` 两事件，位于 mail 与 audit 之间），选项 33→**35**、八组→**九组**（select-pool v1.9 SP-12；`src/utils/auditView.js:44` 的 `brand` 分组、`auditView.test.js:15-31` 断言 35 与组序）【2026-12-22 Gate 2 W-2：本行原记「八组/33」系 R25 口径，随 R26 实现就地回写】 |
+| 事件类型 | Select（单选，缺省「全部」） | 选项见 select-pool SP-12；下拉分组随 SP-12 现行分组列全为**九组**（认证与两步验证 auth、隐私说明 privacy、账号治理 account、设置与内容 content、站内公告 announce【R21】、找回与邮箱 recovery【R23】、邮件 mail【R24】、站点品牌 brand【R26】、审计 audit），**40** 个选项。历史扩值链：v1.3 时记「五组」，随三轮扩值修订为「七组」（原五组 + recovery + mail）【Gate 1 第 3 轮 W-4：选项数 30→31 随追加需求 mail_test_sent 入组】→【R24 v2.0】以 SP-12 为准列八组 31 选项 →【R25】`mail` 分组增 `mail_settings_updated` / `mail_settings_cleared` 两事件，选项 31→33、八组不变（select-pool v1.8 SP-12；`src/utils/auditView.js:42` 的 `mail` 分组随之扩两值）→【R26】新增 `brand` 分组（`site_branding_updated` / `site_branding_cleared` 两事件，位于 mail 与 audit 之间），选项 33→**35**、八组→**九组**（select-pool v1.9 SP-12；`src/utils/auditView.js:48` 的 `brand` 分组、`auditView.test.js:15-31` 断言 35 与组序）【2026-12-22 Gate 2 W-2：本行原记「八组/33」系 R25 口径，随 R26 实现就地回写】→【R27】`auth` 分组增五个通行密钥事件（`passkey_login_succeeded` / `passkey_login_failed` / `passkey_added` / `passkey_removed` / `passkey_renamed`），选项 35→**40**、九组不变（select-pool v2.0 SP-12；`src/utils/auditView.js:17-49` 的 `auth` 分组 14 项、共 40 值 / 9 组，`auditView.test.js:16` 断言 40 与组序；P-04 API v1.7 EP-AUDIT-01 扩至 40）【R27 实现回写（2026-12-26）：本行原记「九组/35」系 R26 口径，随 R27 实现就地补登，与同册 §4.12 FX-43e 一致】 |
 | 用户名 | TextField size="small" | 精确匹配操作者或所涉账号的用户名；为空即不筛选 |
 | 开始时间、结束时间 | TextField `type="datetime-local"` size="small" | 按浏览器本地时间输入，提交时换算为 epoch 毫秒；为空即不限制该端。不为此引入日期选择器依赖 |
 | 结果 | Select（全部、成功、失败） | 见 select-pool SP-13 |
@@ -657,6 +659,59 @@ Action 后置统一行为：成功 → `refresh()` 全量重载数据源（Admin
 【R25 词条注】① 两条事件都只有「成功」一种结果（保存被拒不写事件、清除无记录不写事件），所以在审计日志卡的「结果」筛选里它们只会出现在「成功」档（SP-13）；② `audit.detail.security` 的取值不显示 wire 值，显示 SP-14 的选项标签（`admin.mail.settings.securityStarttls` / `securitySsl`，§5.4）；`audit.detail.hasPassword` 的取值是布尔，沿既有 `common.yes` / `common.no`；③ 本册停用的九键：`admin.nav.overview`、`admin.nav.openMenu`、`admin.mail.channel`、`admin.mail.channelOffBanner`、`admin.mail.channelOffHint`（上方 R24 词条表）与 `admin.overview.registration`、`admin.overview.currentAnnouncement`、`admin.overview.selfNote`、`admin.overview.quickLinks`（§4.9 末尾）；汇总见 §9 的 v3.0 行。
 
 文案遵循 frontend-rules R6：直白说清结果与下一步，不用感叹号，不堆砌 emoji；用户可见文字里不出现接口、字段、环境变量这类实现细节的词（「SMTP」「服务器默认配置」是管理员配置发信服务时本来就要用的说法）。
+
+### 4.12【R27 v4.1】通行密钥带来的后台随动（设计方案 R27 §1.3 ⑤；决策 D328；设计稿、未实现）
+
+后台不查看、也不管理他人的通行密钥（负责人裁定「不做」——D-01 PRD v1.5 §1.2：用户清单只给有无与数量，不返回名称、凭据标识与公钥）。本轮只有三处只读事实随动，外加审计词条定稿。接口依据：api-D-01-admin.md v1.5（A1 增 `passkeyCount`、A7 前置条件放宽、A10 的 `selfTotp` 增 `passkeyCount`）；审计依据：api-P-04-audit.md v1.7 §4.4.4~§4.4.6。
+
+行号接 §4.11 的 FX-42a~42k 之后，用 FX-43a~43g（七行分属用户表、首页、审计与站点设置四处，所以不挂在某一张卡的原行号下）。
+
+| # | 项 | 值 |
+|---|----|----|
+| FX-43a | 用户表「两步验证」列由两态变四态 | Chip 文字改由 `row.totpEnabled` 与 `row.passkeyCount` 共同决定（表格与堆叠卡两处同步，`src/components/admin/UsersArea.jsx:343-344`、`:386-387`）：`totpEnabled === true && passkeyCount > 0` → `admin.totpBoth`（success 色，现状色）；`totpEnabled === true` 且没有通行密钥 → `admin.totpOn`（「已开启 / On / Activée」，文字不变）；`totpEnabled !== true && passkeyCount > 0` → `admin.passkeyOnly`（default 色）；两者都没有 → `admin.totpOff`（「未开启 / Off / Désactivée」，文字不变）。`passkeyCount` 缺失（旧服务器）按 0 处理。列头 `admin.totpStatus` 不变 |
+| FX-43b | 「重置两步验证」按钮的可见性 | 由「`row.totpEnabled === true` 且不是自己的行」（`src/components/admin/UsersArea.jsx:140`）改为「口令验证器已开启，或 `passkeyCount > 0`」且不是自己的行（api-D-01-admin.md v1.5 A7 的前置条件）。自己那一行照旧不显示——管理员自己换设备走设置页 |
+| FX-43c | 重置的确认文案 | `admin.confirmResetTotp` 的三种文字改写（键名不变）：对方会被强制下线、**已添加的通行密钥也会一并清除**、再次登录时需要重新设置两步验证。管理员账号被重置后下次登录进强制绑定页，两条路任选其一（S-01-account PageSpec §4.3a）。成功提示 `admin.totpResetDone` 不变 |
+| FX-43d | 首页账号行的第三种状态 | `summary.selfTotp` 由 `{ enabled }` 扩为 `{ enabled, passkeyCount }`：`enabled === true` → `admin.home.selfTotpOn` 不变；`enabled !== true && passkeyCount > 0` → `admin.home.selfTotpPasskey`；两者都没有 → `admin.home.selfTotpOff` 不变（`src/components/admin/AdminHome.jsx:129`、`:196`）。整行仍是去 `/settings/account` 的链接（FX-18m）；`passkeyCount` 缺失按 0 |
+| FX-43e | 审计筛选与事件名 | 事件类型下拉仍九组，选项 **35 → 40**：`auth` 分组增 `passkey_login_succeeded`、`passkey_login_failed`、`passkey_added`、`passkey_removed`、`passkey_renamed`，顺序同 enum-pool v1.9 §3.7（`src/utils/auditView.js:16-51` 的分组表同步）。五个事件名词条 `audit.event.passkey_*` 在此定稿——select-pool v2.0 SP-12 登记的设计稿即此文案。结果筛选不变（`passkey_login_failed` 进失败档，SP-13） |
+| FX-43f | 审计详情的新键与新取值 | 详情展开按键名取词条 `audit.detail.<键>`（`src/components/admin/AuditLogCard.jsx:229`），取值怎么显示由 `detailValueKind(type, key, raw)` 决定（`src/utils/auditView.js:124-142`）。本轮增三处：① `login_succeeded` 多出 `method`（键名词条 `audit.detail.method` 已有）；取值 `password` / `passkey` 不原样显示，经新增的取值类型映射到 `audit.detailValue.method.*`；R27 之前写入的存量事件没有这个键，照常不显示。② 通行密钥登录成功行多出 `path`：键名 `audit.detail.path`，取值映射 `audit.detailValue.path.passwordless` / `.second_factor`。③ `passkey_added` / `passkey_removed` 的 `remaining` 是「剩余通行密钥数」，与恢复码事件里的 `remaining`（词条「剩余恢复码」）同名不同义——这两个事件下改用 `audit.detail.remainingPasskeys`（按键名之前先看事件类型）；`passkey_renamed` 的 `nameLength` 用 `audit.detail.nameLength`，数值原样显示。`passkey_login_failed` 的 `reason` 两个新取值（`verification_failed` / `counter_regression`）复用「我的登录记录」同一组词条 `audit.loginReason.*`（S-01-account PageSpec §5.6） |
+| FX-43g | 站点对外地址字段的说明 | §5.5 站点品牌表单里「站点对外地址」的说明文字增一句 `admin.siteBranding.publicUrlPasskeyNote`：更换域名后，用户已添加的通行密钥会失效、需要重新添加（S-01 PRD v1.6 §5.15「换域名后的既有凭据」）。只加说明，保存校验不收紧（api-P-08-branding.md v1.1 DA-23） |
+
+**词条**（新增 16 键；改写 1 键）。本轮不新增 Action（本册仍 28 项）。
+
+用户表与首页：
+
+| 键 | zh-Hans | en | fr-CA |
+|----|---------|----|-------|
+| `admin.totpBoth` | 验证器 + 通行密钥 | Authenticator + passkey | Application + clé d’accès |
+| `admin.passkeyOnly` | 仅通行密钥 | Passkey only | Clé d’accès uniquement |
+| `admin.home.selfTotpPasskey` | 仅通行密钥（{{count}} 个），验证器应用未开启 | Passkeys only ({{count}}); authenticator off | Clés d’accès uniquement ({{count}}) ; application d’authentification désactivée |
+| `admin.siteBranding.publicUrlPasskeyNote` | 更换域名后，用户已添加的通行密钥会失效，需要重新添加。 | If the site address changes, passkeys people have added stop working and must be added again. | Si l’adresse du site change, les clés d’accès déjà ajoutées cesseront de fonctionner et devront être ajoutées à nouveau. |
+
+改写（键名不变）：`admin.confirmResetTotp`——重置后，{{name}} 会被强制下线，已添加的通行密钥也会一并清除；再次登录时需要重新设置两步验证。确定重置吗？ / After the reset, {{name}} will be signed out and their passkeys will be removed too. They must set up two-step verification again at their next sign-in. Reset? / Après la réinitialisation, {{name}} sera déconnecté et ses clés d’accès seront également supprimées. Il devra configurer à nouveau la vérification en deux étapes à sa prochaine connexion. Réinitialiser ?
+
+审计事件名（`audit.event.*`，五键——SP-12 定稿）：
+
+| 键 | zh-Hans | en | fr-CA |
+|----|---------|----|-------|
+| `audit.event.passkey_login_succeeded` | 通行密钥登录成功 | Passkey sign-in succeeded | Connexion par clé d’accès réussie |
+| `audit.event.passkey_login_failed` | 通行密钥登录失败 | Passkey sign-in failed | Échec de la connexion par clé d’accès |
+| `audit.event.passkey_added` | 添加通行密钥 | Passkey added | Clé d’accès ajoutée |
+| `audit.event.passkey_removed` | 删除通行密钥 | Passkey removed | Clé d’accès supprimée |
+| `audit.event.passkey_renamed` | 修改通行密钥名称 | Passkey renamed | Clé d’accès renommée |
+
+审计详情的键名与取值（七键；取值类型的词条键名以代码阶段 `detailValueKind` 的既有命名为准，语义不变）：
+
+| 键 | zh-Hans | en | fr-CA |
+|----|---------|----|-------|
+| `audit.detail.path` | 登录路径 | Sign-in path | Voie de connexion |
+| `audit.detail.nameLength` | 名称长度 | Name length | Longueur du nom |
+| `audit.detail.remainingPasskeys` | 剩余通行密钥 | Passkeys left | Clés d’accès restantes |
+| `audit.detailValue.method.password` | 密码 | Password | Mot de passe |
+| `audit.detailValue.method.passkey` | 通行密钥 | Passkey | Clé d’accès |
+| `audit.detailValue.path.passwordless` | 免密登录 | Passwordless | Sans mot de passe |
+| `audit.detailValue.path.second_factor` | 两步验证的第二步 | Second step | Deuxième étape |
+
+【R27 词条合计】新增 **16 键**（用户表与首页 3 + 对外地址说明 1 + 事件名 5 + 详情键名与取值 7），改写 1 键（`admin.confirmResetTotp`）。按 src/locales 命名空间实测（en.json）：`audit.event.*` 35 → 40，与 EP-AUDIT-01 的 40 值一致；`admin.*` 现网 265 键 → 269 键。法文沿既有写法用弯引号（U+2019）。
 
 ## 5. 表单页（FX-052~112）
 
@@ -1064,6 +1119,10 @@ Action 后置统一行为：成功 → `refresh()` 全量重载数据源（Admin
 
 | 版本 | 日期 | 变更类型 | 变更说明 |
 |------|------|---------|---------|
+| v4.1 | 2026-12-26 | copy_changed | 【Gate 2 W-4 回写（就地，版本号不变；报告 05-reports/gate2-incremental-r27-passkey.md）】§4.0 路由表审计日志行与 §4.6 事件类型筛选行由 R26 口径「35 个选项 / 35 值」更正为 **40 个选项 / 40 值**：R27 `auth` 分组增五个通行密钥事件，九组不变；与同册 §4.12 FX-43e、select-pool v2.0 与实现（`src/utils/auditView.js` 40 值 / 9 组、`auditView.test.js` 断言 40）一致。词条、Action 与接口契约零变更 |
+| v4.1 | 2026-12-26 | copy_changed | 【负责人裁定修订（就地，版本号不变）】D330（2026-12-26 负责人裁定，修订 D286）：§4.8 补注——「重置密码」链接被使用并完成重置后目标账号的全部通行密钥一并清空（口令验证器绑定不动、全部会话失效；S-01 API v1.5 PASSWORD-RESET-COMPLETE），本页不新增提示文案、词条与 Action 零变更 |
+| v4.1 | 2026-12-25 | copy_changed | 【Gate 1 第 1 轮修订（就地，版本号不变；报告 05-reports/gate1-incremental-r27-passkey.md）】W-5：文档头「上游依据」补【R27】段（D-01 PRD v1.5 FR-2 / FR-6 / FR-12、api-D-01-admin.md v1.5 A1 / A7 / A10、api-P-04-audit.md v1.7、select-pool v2.0、设计方案 R27 §1.3 ⑤ 与决策 D328）；「交互确认方式」补 v4.0【R26】与 v4.1【R27】两段（此前止于 R25）；「文档性质」里 v4.1 一句移到 v4.0 之后（按版本倒序）。W-4①：词条 `admin.home.selfTotpPasskey` 的中文「口令验证器未开启」改为现有界面的叫法「验证器应用未开启」（en / fr 不变）。FX、Action 与其余词条零变更 |
+| v4.1 | 2026-12-25 | field_changed / copy_changed | 【R27】通行密钥带来的后台随动（设计稿、未实现；D-01 PRD v1.5 FR-2 / FR-6 / FR-12，api-D-01-admin.md v1.5 A1 / A7 / A10，api-P-04-audit.md v1.7；设计方案 [R27-通行密钥登录设计说明.md](../../../prd/R27-通行密钥登录设计说明.md) §1.3 ⑤，决策 D328）：新增 §4.12——用户表「两步验证」列由两态变四态（FX-43a，现有两态文字不变）、「重置两步验证」按钮在对方有通行密钥时也显示（FX-43b）、重置确认文案写明通行密钥一并清除（FX-43c，`admin.confirmResetTotp` 改写）、首页账号行第三种状态（FX-43d）、审计筛选 35 → 40 与五个事件名词条定稿（FX-43e）、审计详情的新键与新取值（FX-43f）、站点对外地址字段增换域名后果一句（FX-43g）；新增三语词条 16 键。后台不查看、不管理他人通行密钥；本册 Action 数不变（28） |
 | v4.0 | 2026-12-22 | copy_changed | 【Gate 2 第 1 轮 W-2 / W-3 回写登记（就地，版本号不变；2026-12-22 补更新记录行——I-4）】§4.6 事件类型筛选行由 R25 口径「八组 / 33 选项」更正为 **九组 / 35 选项**（含 `brand` 分组：`site_branding_updated` / `site_branding_cleared` 两事件——与实现 src/utils/auditView.js 及 auditView.test.js 断言一致，EP-AUDIT-01 33→35）；§8.14.1 补代码阶段实况：admin-home.e2e.js 维持不改的口径说明、新增 site-branding.e2e.js（公开面 10 例）、e2e 目录 18→20 文件。词条 43 键与键集零变更 |
 | v4.0 | 2026-12-21 | action_added / copy_changed | 【W-2 / W-3 修订（Gate 意见，就地，版本号不变）】§2 Action 定义表补【R26】三行（getSiteBranding / saveSiteBranding / clearSiteBranding——接口编码、动作、所在区域与涉及词条按 §5.5 写齐），并在 §2 末尾显式登记本册 Action 总数 25→**28** 项（v1.0 13 + R20 3 + R21 4 + R23 1 + 【R24 追加】1 + R25 3 + R26 3）；M2 自检行的「本册 Action 共十三项」系 D4 引入的错计数，更正为 **28**；§9 v4.0 行③同步「25→28」。§5.5 词条合计与 §9 v4.0 行⑤的分项拆解由「5+9+10+6+5+5+5=45」（算术与总数 43 矛盾）更正为按实际表行 **5+9+9+4+5+6+5=43**（Logo 控件 9、主色与预览 4、保存 / 清除 / 未保存 6）——两处同改；词条 43 键与键集零变更 |
 | v4.0 | 2026-12-21 | structural / action_added / field_added / copy_changed | 【R26】站点设置区域新增品牌定制块（设计稿、未实现；设计方案 [R26-站点品牌与部署形态定制设计说明.md](../../../prd/R26-站点品牌与部署形态定制设计说明.md) §1——frontend-design 方法（用户裁定沿 R24 D117 / R25 D165），决策 D256~D263 与全局决策 D243~D255 的界面落点）：①新增 §5.5 站点品牌表单（FX-085~100：一张卡一个保存、来源三态行 `sourceAdmin`/`sourceEnv`/`sourceDefault`（EP-BRAND-01，D247）、五行通栏布局、Logo 行内上传三态与客户端 PNG 魔数 / 512KB / 2048px 三检（D233/D244——base64 JSON 不做 multipart）、主色文本框 + 8 枚预置色票（D261）、双色小样卡三件套即时预览与即时对比度警告（D257/D258——警告不阻止，D235）、官网形态字段组含禁用态常驻原因句（D237/D250/D262）、客户端预校验与服务端字段级 400 共用文案（D245）、保存 / 恢复默认（确认、幂等）/ 区域级未保存守卫 / 焦点规则）；②§5.2 注册开关不变、§5.3 更新（Logo 为行内文件选择非附件组件）；③§2 新增三项 Action（getSiteBranding / saveSiteBranding / clearSiteBranding → api-P-08-branding.md v1.0 BRANDING-CURRENT / SAVE / CLEAR）——本册 Action 总数 25→**28** 项；④§8.14.1 新增站点品牌 e2e 逐文件调整清单（既有 18 文件中 mocks.js / admin-areas / admin-home 三处调整、新增 `admin-site-branding.e2e.js`、其余 14 份不改 + 四份单测）；⑤新增三语词条 **43 键**（`admin.siteBranding.*`：卡片头与来源 5 + 字段标签与说明 9 + Logo 控件 9 + 主色与预览 4 + 形态组 5 + 保存 / 清除 / 未保存 6 + 校验文案 5）；守卫标题与按钮复用 `admin.mail.unsavedTitle` / `unsavedLeave` / `unsavedStay` 与 `settings.confirmTitle`、失败兜底复用 `common.*`——不新增；全局品牌层零新增词条（名称与 Logo 是数据，见 site-branding PageSpec v1.0）；审计筛选三键（`audit.event.site_branding_*` ×2 + `audit.eventGroup.brand`）已登记 select-pool v1.9 设计稿、随代码阶段落 locales。接口契约零变更（本册只消费 D3 已成文的 BRANDING 三端点） |
@@ -1092,3 +1151,4 @@ Action 后置统一行为：成功 → `refresh()` 全量重载数据源（Admin
 | M4 | 占位符残留 | ✅ 无（`{{…}}` 是 i18n 插值占位；v3.0/v4.0 同——`{{count}}`、`{{missing}}`、`{{name}}`、`{{time}}` 等都是插值占位） |
 | M5 | 变更记录含本次更新行 | ✅ §9 v1.3 行；v1.4 行（【R21-W3】）；v2.0 两行（【R24】与【R24 追加】）；v3.0 两行（【R25】与 D190 就地注）；v4.0 行（【R26】） |
 | FX 抽核 | FX-023/FX-034/FX-055/FX-063/FX-123 逐条对照 AdminPage.jsx/ProtectedRoute.jsx 行号（v1.0）；【R20】FX-025、FX-067、§4.4 重置按钮、§4.6 逐条对照 api-D-01-admin.md v1.1、api-D-02-settings.md v1.1、api-P-04-audit.md；【R21】§4.7 校验规则逐条对照 api-P-05-announcement.md §4.4.2（500 字符、http(s)、级别、未来时刻）与 PRD §5.5 一致；【R21-G1 修订】§4.7 按钮可见性两条规则（W-3 用户裁定「发布始终可见」）与时间行按段拼接（W-4）经用户裁定复核，接口语义不变（ANN-UPDATE 对已撤下仍 409）；【R23】§4.8 与 api-D-01-admin.md v1.2 A8 逐条对读（body `{userId}`、400/404 分支、`resetLink`/`expiresIn` 响应、签发不销毁会话不触发 refresh）、邮箱列与 A1 的 `emailMasked`/`email` 子文档语义（S-01 API v1.2 §4.1）一致、审计五新词条与 enum-pool v1.4 §3.7 追加顺序一致；【R25】§5.4 十条 message / field 对读 api-P-06-mail.md v1.2 §4.4.10、§4.9 六卡对读 api-D-01-admin.md v1.4 §4.4.2、§4.10 块二四字段对读 api-P-06-mail.md v1.2 §4.4.9 读取视图 | ✅ 引用行号均经归档会话 Read 核实；【R21】【R23】校验口径经与 API 文档对读核实；【R25】§8.14 的行号经本设计会话 Read 复核 |
+| 【R27】v4.1 核查 | M1~M5 复核；FX-43a~43g 逐条对照 api-D-01-admin.md v1.5（A1 `passkeyCount`、A7 前置条件、A10 `selfTotp`）、api-P-04-audit.md v1.7 §4.4.4~§4.4.6、select-pool v2.0 SP-12 / SP-13 与设计方案 R27 §1.3 ⑤；代码锚点 `UsersArea.jsx:140`、`:343-344`、`:386-387`，`AdminHome.jsx:129`、`:196`，`AuditLogCard.jsx:229`，`auditView.js:16-51`、`:124-142` 本设计会话 Read 复核 | ✅ M1：第 4 章新增 4.12 一节，其余编号未变。M2：无新增 Action。M3：EP-AUDIT-01 扩至 **40** 值（enum-pool v1.9）、EP-IDENT-13 / 14 与 EP-AUDIT-04 只经审计详情与「我的登录记录」消费。M4：无占位符残留（`{{count}}`、`{{name}}` 是 i18n 插值）。M5：§9 v4.1 行在案。设计稿、未实现——代码阶段须重读 src/components/admin/UsersArea.jsx、AdminHome.jsx、AuditLogCard.jsx 与三个语言文件的 `admin` / `audit` 段 |

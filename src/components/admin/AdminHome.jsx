@@ -26,6 +26,7 @@ import TuneOutlinedIcon from '@mui/icons-material/TuneOutlined';
 import { useAuth } from '../../context/AuthContext';
 import { getOverviewSummary } from '../../services/adminService';
 import { formatDateTime } from '../../utils/dateTime';
+import { selfTotpSummary } from '../../utils/passkeyView';
 import {
     auditLatestAt,
     mailCardStatusKey,
@@ -126,7 +127,7 @@ export default function AdminHome() {
                 {state === 'ready' && summary ? (
                     <AccountRow
                         username={user?.username ?? ''}
-                        totpEnabled={Boolean(summary.selfTotp?.enabled)}
+                        selfTotp={summary.selfTotp}
                     />
                 ) : null}
             </Box>
@@ -151,13 +152,15 @@ export default function AdminHome() {
 
 /**
  * The account row (FX-18m): the signed-in account's name over its own
- * two-step state, one link to the settings page's account tab — the place
- * that can change it. Leaving the console runs the unsaved-work guard first.
+ * two-step state — on, passkeys only (with the count), or off (FX-43d) —
+ * one link to the settings page's account tab, the place that can change it.
+ * Leaving the console runs the unsaved-work guard first.
  */
-function AccountRow({ username, totpEnabled }) {
+function AccountRow({ username, selfTotp }) {
     const { t } = useTranslation();
     const navigate = useNavigate();
     const guard = useUnsavedGuard();
+    const totpState = selfTotpSummary(selfTotp);
 
     return (
         <Box
@@ -193,7 +196,7 @@ function AccountRow({ username, totpEnabled }) {
                 </Typography>
             </Stack>
             <Typography variant="caption" color="text.secondary">
-                {totpEnabled ? t('admin.home.selfTotpOn') : t('admin.home.selfTotpOff')}
+                {t(totpState.key, { count: totpState.count })}
             </Typography>
         </Box>
     );

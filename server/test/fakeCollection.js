@@ -89,13 +89,27 @@ function getPath(doc, path) {
 function setPath(doc, path, value) {
     const keys = path.split('.');
     let node = doc;
-    keys.slice(0, -1).forEach((key) => {
-        if (!isPlainObject(node[key])) {
-            node[key] = {};
+    keys.slice(0, -1).forEach((key, index) => {
+        const nextIsIndex = /^\d+$/.test(keys[index + 1]);
+        if (Array.isArray(node) && /^\d+$/.test(key)) {
+            const arrayIndex = Number(key);
+            if (node[arrayIndex] === null || node[arrayIndex] === undefined || typeof node[arrayIndex] !== 'object') {
+                node[arrayIndex] = nextIsIndex ? [] : {};
+            }
+            node = node[arrayIndex];
+            return;
+        }
+        if (!isPlainObject(node[key]) && !Array.isArray(node[key])) {
+            node[key] = nextIsIndex ? [] : {};
         }
         node = node[key];
     });
-    node[keys[keys.length - 1]] = clone(value);
+    const last = keys[keys.length - 1];
+    if (Array.isArray(node) && /^\d+$/.test(last)) {
+        node[Number(last)] = clone(value);
+    } else {
+        node[last] = clone(value);
+    }
 }
 
 function unsetPath(doc, path) {
@@ -141,9 +155,46 @@ function matchValue(value, condition) {
             case '$nin': return !(Array.isArray(operand) ? operand : []).some(
                 (candidate) => valuesEqual(value, candidate) || arrayContains(value, candidate),
             );
+            case '$elemMatch': {
+                if (!Array.isArray(value)) {
+                    return false;
+                }
+                if (isOperatorObject(operand)) {
+                    return value.some((item) => matchValue(item, operand));
+                }
+                return value.some((item) => isPlainObject(item) && matchesQuery(item, operand));
+            }
             default: throw new Error(`fakeCollection: unsupported operator ${operator}`);
         }
     });
+}
+
+// Values reached by a dot path, descending through arrays of objects the way
+// MongoDB does (`'passkeys.id': x` matches when any element's id equals x).
+function getValuesAtPath(doc, path) {
+    const segments = path.split('.');
+    const values = [];
+    let traversedArray = false;
+    const walk = (node, index) => {
+        if (index === segments.length) {
+            values.push(node);
+            return;
+        }
+        if (node === null || node === undefined) {
+            return;
+        }
+        const key = segments[index];
+        if (Array.isArray(node) && !/^\d+$/.test(key)) {
+            traversedArray = true;
+            for (const item of node) {
+                walk(item === null || item === undefined ? undefined : item[key], index + 1);
+            }
+            return;
+        }
+        walk(node[key], index + 1);
+    };
+    walk(doc, 0);
+    return { values, traversedArray };
 }
 
 export function matchesQuery(doc, query = {}) {
@@ -157,7 +208,20 @@ export function matchesQuery(doc, query = {}) {
         if (key === '$nor') {
             return !condition.some((sub) => matchesQuery(doc, sub));
         }
-        return matchValue(getPath(doc, key), condition);
+        if (key === '$expr') {
+            return Boolean(evaluate(condition, doc));
+        }
+        const { values, traversedArray } = getValuesAtPath(doc, key);
+        if (!traversedArray) {
+            return matchValue(values[0], condition);
+        }
+        // Through an array of objects: negated operators require every element
+        // to match the negation; every other operator matches when any does.
+        const negated = isPlainObject(condition) && Object.keys(condition).length > 0
+            && Object.keys(condition).every((op) => op === '$ne' || op === '$nin');
+        return negated
+            ? values.every((value) => matchValue(value, condition))
+            : values.some((value) => matchValue(value, condition));
     });
 }
 
@@ -180,6 +244,31 @@ function evaluate(expression, doc) {
             const [check, then, other] = expression.$cond;
             return evaluate(check, doc) ? evaluate(then, doc) : evaluate(other, doc);
         }
+        if (operator === '$size') {
+            const inner = evaluate(expression.$size, doc);
+            return Array.isArray(inner) ? inner.length : 0;
+        }
+        if (operator === '$ifNull') {
+            for (const side of expression.$ifNull) {
+                const resolved = evaluate(side, doc);
+                if (resolved !== null && resolved !== undefined) {
+                    return resolved;
+                }
+            }
+            return null;
+        }
+        if (operator === '$lt' || operator === '$lte' || operator === '$gt' || operator === '$gte') {
+            const [left, right] = expression[operator].map((side) => evaluate(side, doc));
+            const order = compare(left, right);
+            if (operator === '$lt') return order < 0;
+            if (operator === '$lte') return order <= 0;
+            if (operator === '$gt') return order > 0;
+            return order >= 0;
+        }
+        if (operator === '$ne') {
+            const [left, right] = expression.$ne.map((side) => evaluate(side, doc));
+            return !valuesEqual(left, right);
+        }
         return Object.fromEntries(Object.entries(expression).map(([key, inner]) => [key, evaluate(inner, doc)]));
     }
     if (Array.isArray(expression)) {
@@ -188,7 +277,49 @@ function evaluate(expression, doc) {
     return expression;
 }
 
-function applyUpdate(doc, update) {
+// Resolves the positional `$` placeholder in an update path (e.g.
+// `passkeys.$.name`) to the index of the first array element matching the
+// filter's conditions on that array. Returns null when nothing matches.
+function resolveUpdatePath(doc, path, filter) {
+    const keys = path.split('.');
+    const dollarIndex = keys.indexOf('$');
+    if (dollarIndex === -1) {
+        return path;
+    }
+    const arrayPath = keys.slice(0, dollarIndex).join('.');
+    const array = getPath(doc, arrayPath);
+    if (!Array.isArray(array) || array.length === 0) {
+        return null;
+    }
+    const conditions = [];
+    for (const [key, condition] of Object.entries(filter ?? {})) {
+        if (key.startsWith('$')) {
+            continue;
+        }
+        if (key === arrayPath) {
+            if (isPlainObject(condition) && Object.hasOwn(condition, '$elemMatch')) {
+                conditions.push((item) => matchesQuery(item, condition.$elemMatch));
+            } else if (isOperatorObject(condition)) {
+                conditions.push((item) => matchValue(item, condition));
+            } else {
+                conditions.push((item) => valuesEqual(item, condition)
+                    || (isPlainObject(item) && matchesQuery(item, condition)));
+            }
+        } else if (key.startsWith(`${arrayPath}.`)) {
+            const sub = key.slice(arrayPath.length + 1);
+            conditions.push((item) => (isPlainObject(item)
+                ? matchesQuery(item, { [sub]: condition })
+                : matchValue(item, condition)));
+        }
+    }
+    const index = array.findIndex((item) => conditions.every((test) => test(item)));
+    if (index === -1) {
+        return null;
+    }
+    return [...keys.slice(0, dollarIndex), String(index), ...keys.slice(dollarIndex + 1)].join('.');
+}
+
+function applyUpdate(doc, update, filter = {}) {
     if (Array.isArray(update)) {
         for (const stage of update) {
             // MongoDB evaluates every expression of a stage against the
@@ -215,15 +346,31 @@ function applyUpdate(doc, update) {
         }
         return;
     }
+    // Positional `$` indices are resolved against the document as it was
+    // before this update started, not after earlier fields of the same $set
+    // already changed the predicate values.
+    const resolutionDoc = clone(doc);
     for (const [operator, spec] of Object.entries(update)) {
         for (const [path, operand] of Object.entries(spec)) {
             switch (operator) {
-                case '$set': setPath(doc, path, operand); break;
+                case '$set': {
+                    const resolved = resolveUpdatePath(resolutionDoc, path, filter);
+                    if (resolved !== null) {
+                        setPath(doc, resolved, operand);
+                    }
+                    break;
+                }
                 case '$setOnInsert': if (getPath(doc, path) === undefined) setPath(doc, path, operand); break;
                 case '$unset': unsetPath(doc, path); break;
                 case '$inc': {
                     const current = Number(getPath(doc, path)) || 0;
                     setPath(doc, path, current + operand);
+                    break;
+                }
+                case '$push': {
+                    const current = getPath(doc, path);
+                    const next = Array.isArray(current) ? [...current, clone(operand)] : [clone(operand)];
+                    setPath(doc, path, next);
                     break;
                 }
                 case '$pull': {
@@ -232,6 +379,11 @@ function applyUpdate(doc, update) {
                         const keep = current.filter((item) => {
                             if (isPlainObject(operand) && operand.$in) {
                                 return !operand.$in.some((candidate) => valuesEqual(item, candidate));
+                            }
+                            if (isPlainObject(operand) && !isOperatorObject(operand)) {
+                                // MongoDB treats an object operand as a query
+                                // on each element (`$pull: { passkeys: { id } }`).
+                                return !(isPlainObject(item) && matchesQuery(item, operand));
                             }
                             return !valuesEqual(item, operand);
                         });
@@ -328,7 +480,7 @@ export function createFakeCollection(seed = []) {
         return cursor;
     }
 
-    function update(filter, update, { upsert = false } = {}) {
+    function update(filter, updateSpec, { upsert = false } = {}, matchFilter = filter) {
         const targets = [...docs.values()].filter((doc) => matchesQuery(doc, filter));
         if (targets.length === 0 && upsert) {
             const seeded = {};
@@ -340,13 +492,13 @@ export function createFakeCollection(seed = []) {
             }
             const id = insert(seeded);
             const created = docs.get(keyOf(id));
-            applyUpdate(created, update);
+            applyUpdate(created, updateSpec, matchFilter);
             return { acknowledged: true, matchedCount: 0, modifiedCount: 1, upsertedId: id };
         }
         let modified = 0;
         for (const doc of targets) {
             const before = JSON.stringify(doc, replacer);
-            applyUpdate(doc, update);
+            applyUpdate(doc, updateSpec, matchFilter);
             if (JSON.stringify(doc, replacer) !== before) {
                 modified += 1;
             }
@@ -376,7 +528,8 @@ export function createFakeCollection(seed = []) {
         async updateOne(filter, updateSpec, options) {
             const first = [...docs.values()].find((doc) => matchesQuery(doc, filter));
             if (first) {
-                return update({ _id: first._id }, updateSpec, options);
+                // Keep the caller's filter alongside the _id for positional `$` resolution.
+                return update({ _id: first._id }, updateSpec, options, filter);
             }
             return options?.upsert ? update(filter, updateSpec, options) : { acknowledged: true, matchedCount: 0, modifiedCount: 0 };
         },

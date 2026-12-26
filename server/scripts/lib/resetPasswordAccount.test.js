@@ -38,6 +38,26 @@ const ACCOUNT = {
         expiresAt: new Date(Date.now() + 3_600_000),
         requestedAt: new Date(),
     },
+    // R27 D330: every passkey is cleared by a password reset; the
+    // authenticator binding (`totp`) stays untouched.
+    totp: {
+        enabled: true,
+        secretEnc: 'cipher',
+        iv: 'iv',
+        authTag: 'tag',
+        boundAt: new Date('2026-11-01T00:00:00.000Z'),
+        recoveryCodeHashes: ['c'.repeat(64)],
+    },
+    passkeys: [
+        {
+            id: 'cred-1', publicKey: 'pk-1', algorithm: 'ES256', counter: 0,
+            name: 'phone', addedAt: 1000, lastUsedAt: null,
+        },
+        {
+            id: 'cred-2', publicKey: 'pk-2', algorithm: 'EC256', counter: 3,
+            name: 'laptop', addedAt: 2000, lastUsedAt: 3000,
+        },
+    ],
 };
 
 describe('resetPasswordByUsername', () => {
@@ -58,7 +78,9 @@ describe('resetPasswordByUsername', () => {
         // The one-active-token rule and the combined protection (S-01 I16/I17).
         expect(stored.passwordReset).toBeUndefined();
         expect(stored.emailPending).toBeUndefined();
-        expect(stored.totp).toBeUndefined(); // the script never touches it
+        // R27 D330: passkeys cleared in the same write; authenticator binding untouched.
+        expect(stored.passkeys).toBeUndefined();
+        expect(stored.totp).toEqual(ACCOUNT.totp);
 
         const events = await w.auditLogs.find({}).toArray();
         expect(events).toHaveLength(1);
@@ -70,10 +92,13 @@ describe('resetPasswordByUsername', () => {
             ip: null,
             detail: { channel: 'script' },
         });
-        // No password value of any form may leak into the audit trail.
+        expect(Object.keys(events[0].detail)).toEqual(['channel']);
+        // No password value, credential id or public key may leak into the audit trail.
         const trail = JSON.stringify(events);
         expect(trail).not.toContain('brand-new-password');
         expect(trail).not.toContain('old-hash');
+        expect(trail).not.toContain('pk-1');
+        expect(trail).not.toContain('cred-1');
     });
 
     test('the same password rules as sign-up apply', async () => {

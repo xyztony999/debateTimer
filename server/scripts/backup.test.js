@@ -263,3 +263,46 @@ test('the mail service record rides in app_settings with its envelope only — n
         }
     }
 });
+
+test('R27: passkeys ride inside the account document through backup/restore unchanged', async () => {
+    // D287/D295: no new collection, no date revival — addedAt/lastUsedAt are
+    // epoch-ms numbers and the credential id field name is `id`, so neither
+    // reviveDates nor reviveDeep touches the embedded array.
+    const id = new ObjectId();
+    const passkeys = [
+        {
+            id: 'cred-abc', publicKey: 'MFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAE',
+            algorithm: 'ES256', counter: 5, name: '我的手机',
+            addedAt: 1766000000000, lastUsedAt: null,
+        },
+        {
+            id: 'cred-def', publicKey: 'MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8A',
+            algorithm: 'RS256', counter: 0, name: 'laptop',
+            addedAt: 1766000100000, lastUsedAt: 1766600000000,
+        },
+    ];
+    await withBackupDir({
+        'users.ndjson': docsToNdjson([{ _id: id, username: 'alice', createdAt: 1, passkeys }]),
+    }, async (dir) => {
+        const users = createFakeCollection([{ _id: 'stale', username: 'stale' }]);
+        const auditLogs = createFakeCollection();
+        const db = { collection: (name) => ({ users, audit_logs: auditLogs })[name] };
+
+        await restoreInto(db, dir);
+
+        const restored = await users.findOne({ username: 'alice' });
+        expect(restored._id).toBeInstanceOf(ObjectId);
+        expect(restored.passkeys).toEqual(passkeys);
+        expect(typeof restored.passkeys[0].addedAt).toBe('number');
+        expect(typeof restored.passkeys[1].addedAt).toBe('number');
+        expect(typeof restored.passkeys[1].lastUsedAt).toBe('number');
+        expect(restored.passkeys[0].lastUsedAt).toBeNull();
+        expect(restored.passkeys[0].id).toBe('cred-abc'); // not revived as an ObjectId
+        expect(Object.keys(restored.passkeys[0]).sort()).toEqual(
+            ['addedAt', 'algorithm', 'counter', 'id', 'lastUsedAt', 'name', 'publicKey'],
+        );
+        // The restored credential id still locates its account.
+        const found = await users.findOne({ 'passkeys.id': 'cred-abc' });
+        expect(String(found._id)).toBe(String(id));
+    });
+});

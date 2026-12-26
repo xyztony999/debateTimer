@@ -2,6 +2,7 @@ import { expect, test } from '@playwright/test';
 import {
     REGISTER_EMAIL_TAKEN_409,
     EMAIL_FORMAT_400,
+    NOTICE_VERSION,
     authStatus,
     meResponse,
     mockBaseApi,
@@ -70,7 +71,7 @@ test('with mail on, the register form offers the optional email and signs up wit
         username: 'newcomer',
         password: 'long enough secret',
         agree: true,
-        privacyVersion: '2026.11.1',
+        privacyVersion: NOTICE_VERSION,
         email: 'newcomer@example.com',
         lng: 'en',
     }]);
@@ -97,7 +98,7 @@ test('an empty email field signs up exactly as before: no email key in the reque
         username: 'newcomer',
         password: 'long enough secret',
         agree: true,
-        privacyVersion: '2026.11.1',
+        privacyVersion: NOTICE_VERSION,
     }]);
     // No verification sentence without an address (FX-52f).
     await expect(page.getByText(/A verification email was sent/)).toHaveCount(0);
@@ -120,7 +121,7 @@ test('without mail the register form is what it has always been', async ({ page 
         username: 'newcomer',
         password: 'long enough secret',
         agree: true,
-        privacyVersion: '2026.11.1',
+        privacyVersion: NOTICE_VERSION,
     }]);
     await expect(page).toHaveURL(/\/$/);
 });
@@ -138,7 +139,7 @@ test('an address the server refuses as taken is said in place, with both ways ou
         username: 'newcomer',
         password: 'long enough secret',
         agree: true,
-        privacyVersion: '2026.11.1',
+        privacyVersion: NOTICE_VERSION,
         email: 'busy@example.com',
         lng: 'en',
     }]);

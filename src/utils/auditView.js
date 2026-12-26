@@ -10,8 +10,9 @@
  * `recovery` group with the five password-recovery and email events; R24
  * added the `mail` group with the two template events of module P-06 and the
  * test send; R25 appended the two mail service settings events; R26 added
- * the `brand` group with the two site-branding events of module P-08
- * (EP-AUDIT-01 at 35 values).
+ * the `brand` group with the two site-branding events of module P-08;
+ * R27 appended the five passkey events to the `auth` group (EP-AUDIT-01 at
+ * 40 values).
  */
 export const AUDIT_EVENT_GROUPS = Object.freeze([
     {
@@ -19,6 +20,8 @@ export const AUDIT_EVENT_GROUPS = Object.freeze([
         types: [
             'registered', 'login_succeeded', 'login_failed', 'totp_succeeded', 'totp_failed',
             'recovery_code_used', 'totp_bound', 'totp_unbound', 'totp_reset',
+            'passkey_login_succeeded', 'passkey_login_failed', 'passkey_added',
+            'passkey_removed', 'passkey_renamed',
         ],
     },
     { id: 'privacy', types: ['privacy_consented'] },
@@ -110,6 +113,9 @@ export function buildAuditQuery(filters, page = 1) {
 const ROLES = new Set(['admin', 'user']);
 const LIFECYCLE = new Set(['enabled', 'disabled']);
 const MAIL_SECURITY = new Set(['starttls', 'ssl']);
+const LOGIN_METHODS = new Set(['password', 'passkey']);
+const PASSKEY_LOGIN_PATHS = new Set(['passwordless', 'second_factor']);
+const PASSKEY_FAILURE_REASONS = new Set(['verification_failed', 'counter_regression', 'account_disabled']);
 
 /**
  * How one `detail` value is shown:
@@ -117,6 +123,9 @@ const MAIL_SECURITY = new Set(['starttls', 'ssl']);
  *   lifecycle  'enabled' / 'disabled'      → the status wording of the users table
  *   switch     true / false (registration) → "Open" / "Closed"
  *   security   'starttls' / 'ssl'          → the encryption option labels (SP-14)
+ *   method     'password' / 'passkey'      → audit.detailValue.method.* (FX-43f)
+ *   path       'passwordless' / 'second_factor' → audit.detailValue.path.*
+ *   passkeyReason  passkey_login_failed.reason → audit.loginReason.* (FX-43f)
  *   boolean    any other true / false      → "Yes" / "No"
  *   empty      null                        → a dash
  *   raw        anything else, as it is
@@ -138,7 +147,30 @@ export function detailValueKind(type, key, raw) {
     if (key === 'security') {
         return MAIL_SECURITY.has(raw) ? 'security' : 'raw';
     }
+    // R27 (FX-43f): login_succeeded.method and passkey_login_succeeded.path
+    // are shown with their wording, never as the wire value.
+    if (type === 'login_succeeded' && key === 'method') {
+        return LOGIN_METHODS.has(raw) ? 'method' : 'raw';
+    }
+    if (type === 'passkey_login_succeeded' && key === 'path') {
+        return PASSKEY_LOGIN_PATHS.has(raw) ? 'path' : 'raw';
+    }
+    if (type === 'passkey_login_failed' && key === 'reason') {
+        return PASSKEY_FAILURE_REASONS.has(raw) ? 'passkeyReason' : 'raw';
+    }
     return typeof raw === 'boolean' ? 'boolean' : 'raw';
+}
+
+/**
+ * The wording key of one `detail` key (FX-43f): the same `remaining` key
+ * means "codes left" on recovery events but "passkeys left" on the two
+ * passkey add / remove events — the event type decides before the key.
+ */
+export function detailLabelKey(type, key) {
+    if ((type === 'passkey_added' || type === 'passkey_removed') && key === 'remaining') {
+        return 'audit.detail.remainingPasskeys';
+    }
+    return `audit.detail.${key}`;
 }
 
 /**

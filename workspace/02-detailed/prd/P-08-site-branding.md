@@ -4,9 +4,9 @@
 |------|-----|
 | 模块编码 | P-08（应用域：平台支撑域；子模块 P-08-01 品牌配置管理、P-08-02 品牌解析与公开出口） |
 | 版本 | v1.1 |
-| 状态 | 【R26】D2 增量已发布（2026-12-22，PR #97）；v1.1【R27】就地增量（设计稿、未实现）——站点对外地址同时决定通行密钥适用域的依赖登记 |
+| 状态 | 【R26】D2 增量已发布（2026-12-22，PR #97）；v1.1【R27】就地增量（已发布（2026-12-26，PR #98））——站点对外地址同时决定通行密钥适用域的依赖登记 |
 | 最后更新 | 2026-12-25 |
-| 文档性质 | 新增：P-08 首份 PRD。本轮设计已发布（2026-12-22，PR #97）；v1.1 增量部分以【R27】标注（设计稿、未实现） |
+| 文档性质 | 新增：P-08 首份 PRD。本轮设计已发布（2026-12-22，PR #97）；v1.1 增量部分以【R27】标注（已发布（2026-12-26，PR #98）） |
 | 上游依据 | AA v1.8 §2.4.8（P-08-01/P-08-02，用户裁定 2026-12-21 入口三轮选择题与设计决策 D224~D226、D228，AA v1.8 更新记录）；FL v1.10 §2.3.3.4「站点品牌」菜单（D229）；官网形态开关的功能语义归 P-07（D227，见 P-07 PRD v1.0）；本轮 D2 决策 D230~D236、D239~D242（§13；D237 在 P-07 PRD、D238 在 P-06 PRD）；【R27】AA v1.9 §2.4.8 / §2.4.8.1 / §2.4.8.2 与 §2.2.1.8（D276）、S-01 PRD v1.6 §5.15 / §5.17（D296、D297） |
 | 机制依赖 | app_settings 单文档模式（D-02，`server/scripts/backup.js:38` 集合名单已含）；两级配置解析与进程内缓存先例（`server/lib/mailSettings.js:268-291`，R25）；来源校验口径 `isValidPublicOrigin` / `publicLinkBase`（`server/lib/resetTokens.js:105-124`，R23 M-4）；审计写入器（P-04，`server/lib/auditLog.js`，白名单现 33 事件）；匿名路由限流先例（`server/lib/rateLimits.js:34-55`——display 60/min、gallery 120/min、privacy 60/min，env 可调）；部署形态探测 `STATIC_DIR`（`server/index.js:36`、`:223-225`，`server/lib/staticSite.js`）；内置品牌资产（`src/components/BrandMark.jsx` 内联 SVG、`vite.config.js:29-40` PWA manifest、`index.html:10-25` 标题与图标 meta、`src/theme.js:59-83` 主色令牌） |
 | 规划落点 | `server/lib/siteBranding.js`（新：读取/校验/生效解析/缓存，形态沿 `server/lib/mailSettings.js` 先例）、`server/routes/admin.js` 或独立路由扩展（管理端点，路径推荐 `/api/admin/site-branding/<current\|save\|clear>`，终稿 D3）、公开出口路由（新，路径推荐 `/api/site/branding/<current\|logo>`，终稿 D3）、`server/lib/rateLimits.js` 扩展（品牌公开限流器）、`server/.env.example`（三个新键）、`src/services/`（品牌读取）、`src/theme.js` 消费（运行时主色）、后台「站点设置」区域扩展 `src/components/admin/SettingsArea.jsx`、`src/locales/` 三语词条；**不新增任何前后端依赖**（PNG 校验读文件头，不用图像库） |
@@ -448,7 +448,7 @@ app_settings 单例文档 `_id='site_branding'`（沿 D-02 单文档模式；集
 
 **增量影响范围**（供 D3 变更摘要）：本模块为新增（P-08 首份 PRD）。对既有模块的影响：`app_settings` 新增一个单例文档（备份集合名单不变，无新索引）；审计白名单扩两事件（EP-AUDIT-01 33→**35**，P-04 PRD v1.5）；`server/.env.example` 新增三键（`SITE_NAME` / `SITE_PRIMARY_COLOR` / `SITE_PUBLIC_URL`）；P-06 发信的服务器默认配置路径链接基址改读生效站点对外地址（D232——兜底链 `SITE_PUBLIC_URL` → `PUBLIC_ORIGIN`，既有部署未设新键时行为逐字节不变）；邮件默认文案与内置测试文案的品牌字样参数化（D238，P-06 PRD v1.3）；管理路由新增三个行为 + 公开路由新增两个行为（路径终稿 D3）；后台「站点设置」区域扩展与前端品牌区接入（D4）；`src/theme.js` 工厂接入主色参数（D242，对外行为：未配置时零变化）。不改变任何既有接口的请求契约；`mailReady` 仍为 false、用户侧邮件界面继续隐藏。
 
-**【R27】增量影响范围**（v1.1，设计稿、未实现）：零接口、零字段、零枚举、零审计变化——只登记依赖（§5.4【R27】：生效站点对外地址同时决定通行密钥的适用域与来源，D276 / D296）。完备性复查：G1–G5、适用的 T 项与 N 项结论不变。
+**【R27】增量影响范围**（v1.1，已发布（2026-12-26，PR #98））：零接口、零字段、零枚举、零审计变化——只登记依赖（§5.4【R27】：生效站点对外地址同时决定通行密钥的适用域与来源，D276 / D296）。完备性复查：G1–G5、适用的 T 项与 N 项结论不变。
 
 ## 更新记录
 
